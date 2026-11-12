@@ -3,7 +3,7 @@ import type { SceneObject } from '../../types/scene'
 import { createLight } from '../lights/createLight'
 import { buildSceneObjectsFromSceneV1, planCentreFromSceneV1 } from '../scene/buildFromSceneV1'
 import { createModelObject, createPrimitiveObject, type PrimitiveShape } from '../scene/models'
-import { getMeta, patchPlacedMeta, type PlacedMeta, type Size3 } from '../scene/objectMeta'
+import { getMeta, patchPlacedMeta, type PlacedMeta } from '../scene/objectMeta'
 import { loadTexture, paintObject, textureObject } from '../scene/appearance'
 
 // Save/load of the 3D editor through the canonical scene-v1 (roadmap 6.1).
@@ -12,56 +12,17 @@ import { loadTexture, paintObject, textureObject } from '../scene/appearance'
 // while scene-v1 uses absolute plan coordinates. `offset` is the plan centre:
 // absolute = editor position + offset.
 
-// --- Client mirror of contracts/scene-v1.schema.json -------------------------
-export interface Vec2 {
-  x: number
-  z: number
-}
-export type Vec3 = Size3
-export interface SceneV1Asset {
-  id: string
-  name?: string
-  kind?: 'model' | 'primitive'
-  source?: string
-  catalogId?: string
-  baseSize?: Vec3
-  roomId?: string
-  transform: { position: Vec3; rotation: Vec3; scale: Vec3 }
-  materialId?: string
-}
-export interface SceneV1Light {
-  id: string
-  type: 'directional' | 'point' | 'spot'
-  color: string
-  intensity: number
-  position?: Vec3
-  target?: Vec3
-}
-export interface SceneV1Material {
-  id: string
-  name?: string
-  color?: string
-  roughness?: number
-  metalness?: number
-  textureUrl?: string
-}
-export interface SceneV1Room {
-  id: string
-  name?: string
-  type?: string
-  floorPolygon: Vec2[]
-  area?: number
-  materialId?: string
-}
-export interface SceneV1 {
-  version: 'scene-v1'
-  units: 'metre'
-  walls: unknown[]
-  rooms?: SceneV1Room[]
-  assets?: SceneV1Asset[]
-  lighting?: { ambient?: { color: string; intensity: number }; lights?: SceneV1Light[] }
-  materials?: SceneV1Material[]
-}
+// The scene-v1 contract types (generated; see types/contracts.ts).
+import type {
+  SceneV1,
+  SceneV1Asset,
+  SceneV1Light,
+  SceneV1Material,
+  SceneV1Room,
+  Vec2,
+  Vec3,
+} from '../../types/contracts'
+export type { SceneV1, SceneV1Asset, SceneV1Light, SceneV1Material, SceneV1Room, Vec2, Vec3 }
 
 export const EMPTY_SCENE: SceneV1 = { version: 'scene-v1', units: 'metre', walls: [] }
 

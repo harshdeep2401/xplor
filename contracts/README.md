@@ -85,6 +85,22 @@ The detection bridge reuses the same path. 3D edits are saved as versioned `scen
 
 These files are the single source; consumers load them rather than redefining the shape.
 
+## TypeScript types (generated)
+
+`contracts/ts/<contract>.ts` are **generated** from the schemas by `npm run contracts:types` in
+`server/` (`server/scripts/contractTypes.ts`, using `json-schema-to-typescript`). They are committed
+and must never be edited by hand: change the `.schema.json`, regenerate, commit both.
+`npm run contracts:types -- --check` (part of the server's `npm run check`, and a CI step) fails when
+they are out of date.
+
+- **Server:** `server/services/converter/types.ts` re-exports them under converter names
+  (`CanvasV2Wall`, `SceneAsset`, `DetectionWall`, …).
+- **Client:** `client/src/types/contracts.ts` re-exports them (`CanvasV2Wall`, `SceneV1Asset`, …).
+
+Both import them type-only, so nothing from `contracts/ts/` ends up in a bundle. The generator reads
+a normalised copy of each schema: a `$ref` with a sibling `description` stays the referenced type,
+`prefixItems` becomes a tuple, and `minItems`/`maxItems` are ignored (a polygon is `Vec2[]`).
+
 ## detection-v1: the swappable detector seam
 
 `detection-v1` is the plug-and-play boundary for image detection. Any detector, whether the

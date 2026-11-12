@@ -63,6 +63,11 @@ jobs:
         working-directory: server
       - run: npm run typecheck
         working-directory: server
+      # contracts/ts/ is generated from contracts/*.schema.json; fails if someone
+      # changed a schema without regenerating (npm run contracts:types).
+      - name: Contract types match the schemas
+        run: npm run contracts:types -- --check
+        working-directory: server
       # Known vulnerabilities in what ships (dev tools excluded). High or
       # critical fails the build; fix with `npm audit fix` or an upgrade.
       - run: npm audit --omit=dev --audit-level=high

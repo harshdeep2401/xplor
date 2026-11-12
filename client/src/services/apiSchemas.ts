@@ -1,9 +1,12 @@
 import { z } from 'zod'
+import type { Vec3 } from '../types/contracts'
 
 // Shapes of the API responses the editors depend on, checked when they arrive.
 // A server that sends something else (an old build, a proxy error page) then
 // fails with a clear message here instead of somewhere deep in the 3D editor.
-// Each mirrors a server type; keep them in step.
+// Each mirrors a server type; keep them in step. Where a shape is part of a
+// contract, `satisfies` ties it to the generated contract type (types/contracts.ts),
+// so a contract change that breaks it fails the typecheck.
 
 // One item of the furniture catalog. Mirrors server/services/recommender/types.ts
 // (CatalogItem), as listed by GET /api/assets.
@@ -24,7 +27,7 @@ export type CatalogAsset = z.infer<typeof catalogAssetSchema>
 export const assetsResponse = z.object({ assets: z.array(catalogAssetSchema) })
 
 // POST /api/projects/:id/suggestions. Mirrors server/services/recommender/types.ts.
-const vec3 = z.object({ x: z.number(), y: z.number(), z: z.number() })
+const vec3 = z.object({ x: z.number(), y: z.number(), z: z.number() }) satisfies z.ZodType<Vec3>
 
 export const furnitureSuggestionSchema = z.object({
   item: catalogAssetSchema,

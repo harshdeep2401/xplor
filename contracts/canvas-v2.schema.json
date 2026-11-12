@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://xplor.app/contracts/canvas-v2.schema.json",
   "title": "canvas-v2",
-  "description": "Structured 2D floor-plan input (the deterministic Path A source of truth). Plan coordinates are in canvas pixels; `scale.pixelsPerMetre` converts them to real-world metres. Vertical dimensions (wall/opening height, sill) have no pixel analogue and are given directly in metres. Doors and windows are PARAMETRIC: attached to a wall by id and positioned by a normalized offset along it, never by free x/y. This is the canonical target contract; the current editor still emits a bespoke flat `{elements:[]}` (see contracts/README.md) which the converter step migrates toward this shape.",
+  "description": "Structured 2D floor-plan input (the deterministic Path A source of truth). Plan coordinates are in canvas pixels; `scale.pixelsPerMetre` converts them to real-world metres. Vertical dimensions (wall/opening height, sill) have no pixel analogue and are given directly in metres. Doors and windows are PARAMETRIC: attached to a wall by id and positioned by a normalized offset along it, never by free x/y. The 2D editor emits this shape and new projects start as an empty canvas-v2; older projects may still hold the legacy flat `{elements:[]}` (canvas-v1, see contracts/README.md), which the converter migrates to this shape on read.",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "scale", "wallHeight", "walls"],

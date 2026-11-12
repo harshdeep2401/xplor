@@ -128,11 +128,16 @@ chore(deps): bump prisma to 6.4.1
     sentences: the first one is shown to the user. Failures answer 400 with
     `{ message, code: 'VALIDATION_FAILED', details: [{ path, message }] }`.
   - *Contracts stay JSON Schema* (`contracts/`, checked by Ajv) because the Python service shares them;
-    `contract(validateX, 'name')` in `schemas/common.ts` plugs one into a Zod schema.
+    `contract(validateX, 'name')` in `schemas/common.ts` plugs one into a Zod schema. Their **TypeScript
+    types are generated**, never hand-written: `npm run contracts:types` (server) writes `contracts/ts/*.ts`
+    (committed; don't edit). The server imports them through `services/converter/types.ts`, the client
+    through `src/types/contracts.ts`. After changing a schema, regenerate; `npm run check` and CI fail
+    if you forget. Editor-only working types (e.g. `EditorElement`) aren't contracts and stay separate.
   - *Other inputs:* the AI service's response, the furniture catalog file and `Asset.metadata` rows are
     parsed with Zod too.
   - *Client:* responses the editors depend on are checked with `parseResponse(schema, data, what)` from
-    `services/apiSchemas.ts`; keep those schemas in step with the server types they mirror.
+    `services/apiSchemas.ts`; keep those schemas in step with the server types they mirror, and where a
+    shape is part of a contract, tie it to the generated type with `satisfies z.ZodType<T>`.
 - **UI (client):**
   - **Tell the user, not the console.** Any user action that fails shows a toast:
     `toast.error(getApiErrorMessage(err, 'Could not …'))` from `components/toast/toast.ts`

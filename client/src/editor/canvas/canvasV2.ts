@@ -12,41 +12,15 @@ import type {
 // parametric openings. This mirrors the server-side converter's element→v2 mapping
 // (server/services/converter/normalizeCanvas.ts) so both agree on the geometry.
 
-// --- canvas-v2 shape (client mirror of the schema) ---
-export interface CanvasV2Point {
-  x: number
-  y: number
-}
-export interface CanvasV2Wall {
-  id: string
-  start: CanvasV2Point
-  end: CanvasV2Point
-  thickness: number
-  curvature?: number
-}
-export interface CanvasV2Opening {
-  id: string
-  type: 'door' | 'window'
-  wallId: string
-  offset: number
-  width: number
-  height: number
-  sillHeight?: number
-}
-export interface CanvasV2Label {
-  id: string
-  position: CanvasV2Point
-  text: string
-  fontSize?: number
-}
-export interface CanvasV2 {
-  version: 'canvas-v2'
-  scale: { pixelsPerMetre: number }
-  wallHeight: number
-  walls: CanvasV2Wall[]
-  openings?: CanvasV2Opening[]
-  labels?: CanvasV2Label[]
-}
+// The canvas-v2 contract types (generated; see types/contracts.ts).
+import type {
+  CanvasV2,
+  CanvasV2Point,
+  CanvasV2Wall,
+  CanvasV2Opening,
+  CanvasV2Label,
+} from '../../types/contracts'
+export type { CanvasV2, CanvasV2Point, CanvasV2Wall, CanvasV2Opening, CanvasV2Label }
 
 // Defaults for the VERTICAL dimensions of openings. A top-down 2D editor genuinely
 // cannot capture these, so we assign sensible real-world values per type (metres).

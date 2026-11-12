@@ -2,46 +2,16 @@ import * as THREE from 'three'
 import type { SceneObject } from '../../types/scene'
 import { computeWallPieces } from './wallPieces'
 import { setMeta } from './objectMeta'
+import type { SceneV1, SceneV1Room, SceneV1Wall } from '../../types/contracts'
 
 // Builds editor SceneObjects (Three.js meshes) from a canonical scene-v1 payload
 // produced by the backend converter: each wall becomes a group of boxes with its
 // door/window openings carved out, and each room a flat floor. Placed assets and
 // lights are loaded separately (editor/persist/sceneV1.ts).
 
-// Minimal client mirror of the parts of scene-v1 we render.
-interface SceneV1Vec2 {
-  x: number
-  z: number
-}
-interface SceneV1Opening {
-  center: number
-  width: number
-  height: number
-  sillHeight?: number
-}
-interface SceneV1Wall {
-  id: string
-  start: SceneV1Vec2
-  end: SceneV1Vec2
-  thickness: number
-  height: number
-  curvature?: number // metres – perpendicular bulge from the chord midpoint
-  openings?: SceneV1Opening[]
-}
-interface SceneV1Material {
-  id: string
-  color?: string
-}
-interface SceneV1Room {
-  id: string
-  name?: string
-  floorPolygon: SceneV1Vec2[]
-}
-interface SceneV1 {
-  walls?: SceneV1Wall[]
-  rooms?: SceneV1Room[]
-  materials?: SceneV1Material[]
-}
+// The parts of scene-v1 we render. Read defensively: the payload comes from
+// storage, so any part may be missing.
+type RenderedScene = Partial<Pick<SceneV1, 'walls' | 'rooms' | 'materials'>>
 
 const FALLBACK_WALL_COLOR = '#e8e8e8'
 const FLOOR_COLOR = '#cfcfcf'
@@ -49,7 +19,7 @@ const FLOOR_COLOR = '#cfcfcf'
 const FLOOR_Y = 0.01
 
 export function buildSceneObjectsFromSceneV1(scene: unknown): SceneObject[] {
-  const s = (scene ?? {}) as SceneV1
+  const s = (scene ?? {}) as RenderedScene
   const walls = s.walls ?? []
   const wallColor = s.materials?.[0]?.color ?? FALLBACK_WALL_COLOR
 
@@ -243,7 +213,7 @@ function planCentre(walls: SceneV1Wall[]): { x: number; z: number } {
 export function planBoundsFromSceneV1(
   scene: unknown,
 ): { width: number; length: number; height: number } | null {
-  const s = (scene ?? {}) as SceneV1
+  const s = (scene ?? {}) as RenderedScene
   const walls = s.walls ?? []
   const b = wallBBox(walls)
   if (!b) return null
