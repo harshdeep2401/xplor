@@ -27,7 +27,6 @@ function renderToolbar(selectedId: string | null = null) {
     exportGLTF: vi.fn(),
     exportGLB: vi.fn(),
     saveToBackend: vi.fn(),
-    onImportFromUrl: vi.fn(),
   }
   render(<Toolbar {...props} selectedId={selectedId} />)
   return props
@@ -42,6 +41,7 @@ describe('Toolbar', () => {
       ['Add Light', props.addLight],
       ['Delete Selected', props.deleteSelected],
       ['Export as GLB', props.exportGLB],
+      ['Export as GLTF', props.exportGLTF],
       ['Save Project', props.saveToBackend],
     ] as const) {
       await userEvent.click(screen.getByRole('button', { name }))

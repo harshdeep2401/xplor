@@ -1,6 +1,12 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { convertCanvasToScene, ConverterError, normalizeCanvas } from './index'
+import {
+  convertCanvasToScene,
+  ConverterError,
+  emptyCanvas,
+  normalizeCanvas,
+  validateCanvasV2,
+} from './index'
 import type { CanvasV1, SceneV1 } from './types'
 
 // A representative legacy canvas-v1 payload exercising every element type plus
@@ -84,10 +90,10 @@ test('converts a legacy canvas to the expected scene (golden)', () => {
   assert.deepEqual(scene, expectedScene)
 })
 
-test('a legacy canvas with no scale gets the defaults (40 px/m, 1 m walls)', () => {
+test('a legacy canvas with no scale gets the defaults (40 px/m, 2.7 m walls)', () => {
   const scene = convertCanvasToScene(legacyCanvas)
   const golden = convertCanvasToScene(legacyCanvas, GOLDEN_SCALE)
-  assert.ok(scene.walls.every((w) => w.height === 1))
+  assert.ok(scene.walls.every((w) => w.height === 2.7))
   // Same drawing at 40 px/m instead of 100: every length is 2.5× longer.
   const len = (w: { start: { x: number; z: number }; end: { x: number; z: number } }) =>
     Math.hypot(w.end.x - w.start.x, w.end.z - w.start.z)
@@ -135,4 +141,20 @@ test('rejects an invalid canvas-v2 payload at the boundary', () => {
     openings: [{ id: 'o', type: 'door', wallId: 'w', offset: 2, width: 40, height: 2.1 }],
   }
   assert.throws(() => convertCanvasToScene(bad), ConverterError)
+})
+
+test('emptyCanvas: a valid canvas-v2 with no walls, at the defaults or the given values', () => {
+  const blank = emptyCanvas()
+  assert.deepEqual(blank, {
+    version: 'canvas-v2',
+    scale: { pixelsPerMetre: 40 },
+    wallHeight: 2.7,
+    walls: [],
+  })
+  assert.equal(validateCanvasV2(blank), true)
+  assert.equal(normalizeCanvas(blank), blank)
+  assert.deepEqual(emptyCanvas({ pixelsPerMetre: 50, wallHeight: 2.4 }).scale, {
+    pixelsPerMetre: 50,
+  })
+  assert.equal(emptyCanvas({ wallHeight: 2.4 }).wallHeight, 2.4)
 })

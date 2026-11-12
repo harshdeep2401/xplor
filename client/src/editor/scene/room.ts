@@ -11,7 +11,7 @@ export interface RoomSize {
 
 // Height matches the default wall height (DEFAULT_WALL_HEIGHT_M in
 // editor/canvas/canvasV2.ts and the server's Project.defaultWallHeightM).
-export const DEFAULT_ROOM: RoomSize = { width: 10, length: 10, height: 1.0 }
+export const DEFAULT_ROOM: RoomSize = { width: 10, length: 10, height: 2.7 }
 
 // Grid-fit tuning: metres of breathing room around the plan, and the smallest
 // grid we'll ever show so tiny plans still have a usable floor.

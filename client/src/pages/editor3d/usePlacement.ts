@@ -66,18 +66,6 @@ export function usePlacement({ projectId, room, scene, offsetRef, floorPickRef }
     }
   }
 
-  const importUrl = async (url: string) => {
-    try {
-      const file = url.split(/[?#]/)[0].split('/').pop() || 'Model'
-      const name = decodeURIComponent(file).replace(/\.(glb|gltf)$/i, '')
-      addPlaced(await createModelObject({ source: url, name }))
-    } catch {
-      toast.error(
-        'Could not load a model from that link. Check the URL points to a .glb or .gltf file.',
-      )
-    }
-  }
-
   // Drop from the furniture library: the item is fitted to its real-world size
   // from the catalog, so it lands in scale, where it was released.
   const dropAsset = async (e: React.DragEvent) => {
@@ -150,5 +138,5 @@ export function usePlacement({ projectId, room, scene, offsetRef, floorPickRef }
     }
   }
 
-  return { importFile, importUrl, dropAsset, addSuggestion, setTexture }
+  return { importFile, dropAsset, addSuggestion, setTexture }
 }

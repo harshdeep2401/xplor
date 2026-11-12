@@ -7,6 +7,7 @@ import { currentUserId, getOwnedProject } from '../services/access'
 import { putObject, floorPlanKey } from '../services/storage'
 import {
   detectionToCanvas,
+  emptyCanvas,
   validateCanvasV2,
   validateDetectionV1,
   formatErrors,
@@ -18,10 +19,6 @@ import type { CreateProjectBody, SaveProjectBody } from '../schemas/projects'
 // and answered by middleware/errorHandler.ts. Projects that belong to someone
 // else are "not found" (services/access.ts).
 
-// The client still reads `_id` (from the MongoDB days), so every project goes
-// out with both.
-const withLegacyId = <T extends { id: string }>(project: T) => ({ ...project, _id: project.id })
-
 // POST /api/projects  Body: createProjectBody (name defaulted, sizes rounded)
 const createProject = async (req: Request<object, unknown, CreateProjectBody>, res: Response) => {
   const { name, canvasWidth, canvasHeight, type } = req.body
@@ -32,16 +29,16 @@ const createProject = async (req: Request<object, unknown, CreateProjectBody>, r
       canvasHeight: canvasHeight ?? 2000,
       type,
       userId: currentUserId(req),
-      canvas: { elements: [] },
+      canvas: emptyCanvas() as unknown as Prisma.InputJsonValue,
     },
   })
-  res.status(201).json({ message: 'Project created successfully', project: withLegacyId(project) })
+  res.status(201).json({ message: 'Project created successfully', project: project })
 }
 
 // GET /api/projects/:id
 const getProject = async (req: Request<IdParams>, res: Response) => {
   const project = await getOwnedProject(req.params.id, currentUserId(req))
-  res.status(200).json({ project: withLegacyId(project) })
+  res.status(200).json({ project: project })
 }
 
 // GET /api/projects  (newest first)
@@ -50,7 +47,7 @@ const getProjects = async (req: Request, res: Response) => {
     where: { userId: currentUserId(req) },
     orderBy: { updatedAt: 'desc' },
   })
-  res.status(200).json({ projects: projects.map(withLegacyId) })
+  res.status(200).json({ projects })
 }
 
 // PUT /api/projects/:id  Body: { canvas } (canvas-v2, from the 2D editor)
@@ -60,7 +57,7 @@ const saveProject = async (req: Request<IdParams, unknown, SaveProjectBody>, res
     where: { id: existing.id },
     data: { canvas: req.body.canvas as unknown as Prisma.InputJsonValue },
   })
-  res.status(200).json({ message: 'Project saved successfully', project: withLegacyId(project) })
+  res.status(200).json({ message: 'Project saved successfully', project: project })
 }
 
 // DELETE /api/projects/:id
@@ -201,7 +198,7 @@ const uploadFloorPlan = async (req: Request<IdParams>, res: Response) => {
 
   res.status(201).json({
     message: 'Floor plan uploaded, job created',
-    project: withLegacyId(updatedProject),
+    project: updatedProject,
     job,
   })
 }

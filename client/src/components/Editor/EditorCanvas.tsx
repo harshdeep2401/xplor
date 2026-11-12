@@ -4,8 +4,8 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { OrbitControls, TransformControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { SceneObject } from '../../types/scene'
-import { isFloor, isLocked } from '../../editor/scene/objectMeta'
-import { keepInRoom } from '../../editor/scene/room'
+import { getMeta, isFloor, isLocked } from '../../editor/scene/objectMeta'
+import { DEFAULT_ROOM, keepInRoom } from '../../editor/scene/room'
 
 function createRectGridGeometry(width: number, length: number, step = 1) {
   const safeStep = Math.max(0.1, step)
@@ -114,7 +114,6 @@ interface EditorCanvasProps {
   gridWidth?: number
   gridLength?: number
   gridHeight?: number
-  hasRoom?: boolean
   initialFocusId?: string
   // Bumped by the parent when a scene is (re)loaded; triggers a one-shot camera
   // frame around all objects. Rule 4: converted plans open fully in view.
@@ -141,8 +140,7 @@ const EditorCanvas: React.FC<EditorCanvasProps> = ({
   onTransform,
   gridWidth = 10,
   gridLength = 10,
-  gridHeight = 1.0,
-  hasRoom = false,
+  gridHeight = DEFAULT_ROOM.height,
   initialFocusId,
   frameKey,
   transformMode = 'translate',
@@ -169,10 +167,7 @@ const EditorCanvas: React.FC<EditorCanvasProps> = ({
     }
   }, [gl, camera, floorPickRef])
   // Auto-focus camera ONCE per focus target (prevents camera jumping on every object update).
-  const focusId = useMemo(() => {
-    if (initialFocusId) return initialFocusId
-    return objects.find((o) => o.name === 'Room')?.id ?? null
-  }, [initialFocusId, objects])
+  const focusId = initialFocusId ?? null
 
   const lastAutoFocusIdRef = useRef<string | null>(null)
 
@@ -322,8 +317,10 @@ const EditorCanvas: React.FC<EditorCanvasProps> = ({
   }
 
   // Everything the moving object can bump into: not itself, not floors.
-  const collidersFor = (id: string) =>
-    objects.filter((o) => o.id !== id && o.name !== 'Room' && !isFloor(o.object3d))
+  const collidersFor = (id: string) => objects.filter((o) => o.id !== id && !isFloor(o.object3d))
+
+  // Once the plan's walls are in, the grid steps back so the room reads first.
+  const hasWalls = objects.some((o) => getMeta(o.object3d)?.kind === 'wall')
 
   return (
     <>
@@ -333,17 +330,13 @@ const EditorCanvas: React.FC<EditorCanvasProps> = ({
       {/* Rectangular grid with consistent 1m cell spacing */}
       <group position={[0, 0.001, 0]}>
         <lineSegments geometry={gridGeometry}>
-          <lineBasicMaterial
-            color={hasRoom ? 0xffffff : 0xffffff}
-            transparent
-            opacity={hasRoom ? 0.45 : 0.7}
-          />
+          <lineBasicMaterial color={0xffffff} transparent opacity={hasWalls ? 0.45 : 0.7} />
         </lineSegments>
         <lineSegments geometry={gridCenterGeometry}>
           <lineBasicMaterial
-            color={hasRoom ? 0x2b2b2b : 0x5a5a5a}
+            color={hasWalls ? 0x2b2b2b : 0x5a5a5a}
             transparent
-            opacity={hasRoom ? 0.7 : 0.9}
+            opacity={hasWalls ? 0.7 : 0.9}
           />
         </lineSegments>
       </group>

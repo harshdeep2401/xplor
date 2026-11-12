@@ -28,7 +28,6 @@ type ToolbarProps = {
   exportGLB: () => void
   saveToBackend: () => void
   selectedId: string | null
-  onImportFromUrl: (url: string) => void
 }
 
 function Section({
@@ -56,6 +55,7 @@ const Toolbar: FC<ToolbarProps> = ({
   addLight,
   handleFile,
   deleteSelected,
+  exportGLTF,
   exportGLB,
   saveToBackend,
   selectedId,
@@ -161,6 +161,14 @@ const Toolbar: FC<ToolbarProps> = ({
               icon={<Download className="h-4 w-4" />}
             >
               Export as GLB
+            </Button>
+            <Button
+              size="sm"
+              className={rowButton}
+              onClick={exportGLTF}
+              icon={<Download className="h-4 w-4" />}
+            >
+              Export as GLTF
             </Button>
             <Button
               size="sm"

@@ -93,7 +93,6 @@ export default function EditorPage() {
           exportGLB={exports.glb.show}
           saveToBackend={doc.save}
           selectedId={scene.selectedId}
-          onImportFromUrl={place.importUrl}
         />
 
         <div
@@ -124,7 +123,6 @@ export default function EditorPage() {
                 gridWidth={room.width}
                 gridLength={room.length}
                 gridHeight={room.height}
-                hasRoom={scene.objects.some((o) => o.name === 'Room')}
                 frameKey={doc.frameKey}
                 transformMode={keys.transformMode}
                 floorPickRef={floorPickRef}

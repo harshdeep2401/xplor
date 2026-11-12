@@ -4,17 +4,7 @@
 import { afterAll, beforeEach } from 'vitest'
 import { prisma } from '../../config/db'
 
-const TABLES = [
-  'User',
-  'Project',
-  'Job',
-  'Scene',
-  'VrOutput',
-  'EditorSession',
-  'AuditLog',
-  'UserAsset',
-  'UserSubscription',
-]
+const TABLES = ['User', 'Project', 'Job', 'Scene', 'VrOutput', 'AuditLog', 'UserSubscription']
 
 beforeEach(async () => {
   await prisma.$executeRawUnsafe(

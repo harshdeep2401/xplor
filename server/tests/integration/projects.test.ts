@@ -30,7 +30,15 @@ describe('project CRUD', () => {
       .expect(201)
     const project = created.body.project
     expect(project).toMatchObject({ name: 'Flat', canvasWidth: 1200, type: '2d', userId: user.id })
-    expect(project._id).toBe(project.id)
+    expect(project).not.toHaveProperty('_id')
+    // New projects start as an empty canvas-v2 at the project's scale and wall height.
+    expect(project.canvas).toEqual({
+      version: 'canvas-v2',
+      scale: { pixelsPerMetre: 40 },
+      wallHeight: 2.7,
+      walls: [],
+    })
+    expect(project).toMatchObject({ scalePixelsPerMeter: 40, defaultWallHeightM: 2.7 })
 
     const second = await createProject(user, { name: 'Second', type: '3d', canvasWidth: 7.5 })
     const list = await api().get('/api/projects').set(user.auth).expect(200)

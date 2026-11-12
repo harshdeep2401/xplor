@@ -4,7 +4,7 @@ import { convertToScene } from './convertToScene'
 import { validateCanvasV2, validateSceneV1, formatErrors } from './validate'
 
 export * from './types'
-export { normalizeCanvas, type CanvasDefaults } from './normalizeCanvas'
+export { normalizeCanvas, emptyCanvas, type CanvasDefaults } from './normalizeCanvas'
 export { convertToScene } from './convertToScene'
 export { validateCanvasV2, validateSceneV1, validateDetectionV1, formatErrors } from './validate'
 export { detectionToCanvas } from './detectionToCanvas'

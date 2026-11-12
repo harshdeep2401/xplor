@@ -65,7 +65,7 @@ test('a new project’s room comes from the dashboard, else the default', () => 
     height: 3,
   })
   expect(roomFromNavigation({ width: 5, length: 4 })).toMatchObject({ width: 5, length: 4 })
-  expect(roomFromNavigation(null)).toEqual({ width: 10, length: 10, height: 1 })
+  expect(roomFromNavigation(null)).toEqual({ width: 10, length: 10, height: 2.7 })
 })
 
 test('new objects fill a grid near the middle; drops stay on the grid', () => {

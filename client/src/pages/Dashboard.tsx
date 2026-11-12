@@ -11,6 +11,7 @@ import Modal from '../components/ui/Modal'
 import { getUser, clearSession } from '../services/session'
 import type { SessionUser } from '../services/session'
 import type { Project, FloorPlanUploadResponse, ImportResult } from '../types/api'
+import { DEFAULT_ROOM } from '../editor/scene/room'
 import '../styles/dashboard.css'
 
 function Dashboard() {
@@ -23,7 +24,7 @@ function Dashboard() {
   const [canvasHeight, setCanvasHeight] = useState(2000)
   const [gridWidth, setGridWidth] = useState(10)
   const [gridLength, setGridLength] = useState(10)
-  const [gridHeight, setGridHeight] = useState(1.0)
+  const [gridHeight, setGridHeight] = useState(DEFAULT_ROOM.height)
   const [isCreating, setIsCreating] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
   const [importFile, setImportFile] = useState<File | null>(null)
@@ -90,7 +91,7 @@ function Dashboard() {
         canvasHeight: Number(canvasHeight),
         type: '2d',
       })
-      navigate(`/editor/2d/${data.project._id}`)
+      navigate(`/editor/2d/${data.project.id}`)
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'Could not create the project. Please try again.'))
     } finally {
@@ -107,7 +108,7 @@ function Dashboard() {
         canvasHeight: Number(gridLength),
         type: '3d',
       })
-      navigate(`/editor/3d/${data.project._id}`, {
+      navigate(`/editor/3d/${data.project.id}`, {
         state: {
           gridWidth: Number(gridWidth),
           gridLength: Number(gridLength),
@@ -138,7 +139,7 @@ function Dashboard() {
         name: projectName,
         type: '2d',
       })
-      projectId = created.project._id || created.project.id
+      projectId = created.project.id
 
       const form = new FormData()
       form.append('floorPlan', importFile)
@@ -245,11 +246,9 @@ function Dashboard() {
                 const dateString = new Date(project.updatedAt).toLocaleDateString()
                 return (
                   <div
-                    key={project._id || project.id}
+                    key={project.id}
                     className="project-card"
-                    onClick={() =>
-                      navigate(`/editor/${is3D ? '3d' : '2d'}/${project._id || project.id}`)
-                    }
+                    onClick={() => navigate(`/editor/${is3D ? '3d' : '2d'}/${project.id}`)}
                     style={{ cursor: 'pointer' }}
                   >
                     <div className={`project-thumbnail ${gradient}`}>

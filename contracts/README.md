@@ -58,8 +58,9 @@ version tag (`canvas-v2` → `canvas-v3`), never mutate a schema in place.
 
 ## Legacy canvas-v1 (still accepted on read)
 
-The 2D editor **emits `canvas-v2`** (autosave via `client/src/editor/canvas/canvasV2.ts`). Older projects
-may still hold the original flat shape — *canvas-v1* — in `project.canvas`:
+The 2D editor **emits `canvas-v2`** (autosave via `client/src/editor/canvas/canvasV2.ts`), and new
+projects are created with an empty `canvas-v2` (`emptyCanvas` in the server converter: 40 px/m, 2.7 m
+walls, no walls yet). Older projects may still hold the original flat shape — *canvas-v1* — in `project.canvas`:
 
 ```jsonc
 { "elements": [

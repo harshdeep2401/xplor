@@ -85,11 +85,10 @@ The Prisma schema (`server/prisma/schema.prisma`) targets PostgreSQL. IDs use `c
 | `User` | Identity, plan link, auth provider | `email @unique`, `password`, `googleId`, `authProvider`, `planId → SubscriptionPlan` |
 | `SubscriptionPlan` | Plan definition | `jobsPerMonth`, `adminLimit`, `screenLimit`, `furnitureLimit`, `priceMonthly/Yearly Decimal(10,2)`, `features Json` |
 | `UserSubscription` | Active subscription | `status`, `currentPeriodStart/End`, `jobsUsedThisPeriod`, `@@index([userId])` |
-| `Project` | A user's project | `userId → User` (cascade), `type ('2d'\|'3d')`, `canvas Json`, `status`, `floorPlanUrl`, `thumbnailUrl`, `@@index([userId])` |
+| `Project` | A user's project | `userId → User` (cascade), `type ('2d'\|'3d')`, `canvas Json` (canvas-v2; new projects start empty at 40 px/m, 2.7 m walls), `status`, `floorPlanUrl`, `thumbnailUrl`, `@@index([userId])` |
 | `Scene` | Versioned 3D scene | `projectId → Project` (cascade), `version Int`, `sceneData Json`, `isActive`, **`@@unique([projectId, version])`** |
 | `Job` | Metered unit of work | `userId`, `projectId`, `jobType`, `status`, `startedAt/completedAt`, `durationMinutes`, `errorMessage`, `metadata Json`, `@@index([userId]) @@index([status]) @@index([createdAt])` |
-| `EditorSession` | 1-hour session tracking | `userId`, `projectId`, `jobId?`, `autoSavedState Json`, `@@index([userId, projectId])` |
-| `Asset` / `UserAsset` | Asset library + custom uploads | `fileUrl`, `category`, `isPremium`; user link for custom uploads |
+| `Asset` | Furniture catalog | `fileUrl`, `category`, `isPremium` |
 | `VrOutput` | VR artifact | `projectId`, `jobId`, `outputUrl`, `format`, `fileSizeMb` |
 | `AuditLog` | Debug/analytics trail | `action`, `entityType`, `entityId`, `ipAddress`, `userAgent` |
 

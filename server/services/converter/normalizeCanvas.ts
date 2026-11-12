@@ -41,6 +41,16 @@ export function normalizeCanvas(raw: unknown, defaults: CanvasDefaults = {}): Ca
   return fromLegacy(asCanvasV1(raw), defaults)
 }
 
+// The drawing a new project starts with: canvas-v2 with no walls yet.
+export function emptyCanvas(defaults: CanvasDefaults = {}): CanvasV2 {
+  return {
+    version: 'canvas-v2',
+    scale: { pixelsPerMetre: defaults.pixelsPerMetre ?? DEFAULT_PIXELS_PER_METRE },
+    wallHeight: defaults.wallHeight ?? DEFAULT_WALL_HEIGHT_M,
+    walls: [],
+  }
+}
+
 function isCanvasV2(raw: unknown): raw is CanvasV2 {
   return (
     typeof raw === 'object' &&
