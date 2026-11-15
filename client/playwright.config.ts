@@ -47,6 +47,9 @@ if (mainDatabaseUrl && endpoint(mainDatabaseUrl) === endpoint(testDatabaseUrl)) 
 export const API_PORT = 5101
 export const APP_PORT = 5273
 export const API_URL = `http://localhost:${API_PORT}/api`
+// A stand-in for the AI service (e2e/fakeAiService.mjs); nothing real is called.
+export const FAKE_AI_PORT = 5301
+const FAKE_AI_SECRET = 'e2e-fake-ai-secret-0123456789-abcdefghij'
 
 // Settings for the API server under test; also used by globalSetup/Teardown.
 export const serverEnv = {
@@ -61,8 +64,8 @@ export const serverEnv = {
   // Each test signs up its own users from one address.
   RATE_LIMIT: 'off',
   UPLOAD_DIR: path.join(os.tmpdir(), 'xplor-e2e-uploads'),
-  // Floor-plan detection is faked in the tests that need it; nothing real is called.
-  FASTAPI_WEBHOOK_URL: 'http://127.0.0.1:9/process-floor-plan',
+  FASTAPI_WEBHOOK_URL: `http://127.0.0.1:${FAKE_AI_PORT}/process-floor-plan`,
+  FASTAPI_SECRET: FAKE_AI_SECRET,
   E2E: '1',
 }
 
@@ -95,6 +98,12 @@ export default defineConfig({
     },
   ],
   webServer: [
+    {
+      command: `node e2e/fakeAiService.mjs ${FAKE_AI_PORT} ${FAKE_AI_SECRET}`,
+      url: `http://127.0.0.1:${FAKE_AI_PORT}/status`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
     {
       command: 'npm start',
       cwd: serverDir,

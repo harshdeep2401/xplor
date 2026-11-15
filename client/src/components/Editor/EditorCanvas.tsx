@@ -4,106 +4,12 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { OrbitControls, TransformControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { SceneObject } from '../../types/scene'
-import { getMeta, isFloor, isLocked } from '../../editor/scene/objectMeta'
+import { getMeta, isLocked } from '../../editor/scene/objectMeta'
 import { DEFAULT_ROOM, keepInRoom } from '../../editor/scene/room'
-
-function createRectGridGeometry(width: number, length: number, step = 1) {
-  const safeStep = Math.max(0.1, step)
-  const halfW = width / 2
-  const halfL = length / 2
-
-  const vertices: number[] = []
-
-  // Lines parallel to X (vary Z)
-  const zSteps = Math.floor(length / safeStep)
-  for (let i = 0; i <= zSteps; i++) {
-    const z = -halfL + i * safeStep
-    vertices.push(-halfW, 0, z, halfW, 0, z)
-  }
-  const lastZ = -halfL + zSteps * safeStep
-  if (Math.abs(lastZ - halfL) > 1e-6) {
-    vertices.push(-halfW, 0, halfL, halfW, 0, halfL)
-  }
-
-  // Lines parallel to Z (vary X)
-  const xSteps = Math.floor(width / safeStep)
-  for (let i = 0; i <= xSteps; i++) {
-    const x = -halfW + i * safeStep
-    vertices.push(x, 0, -halfL, x, 0, halfL)
-  }
-  const lastX = -halfW + xSteps * safeStep
-  if (Math.abs(lastX - halfW) > 1e-6) {
-    vertices.push(halfW, 0, -halfL, halfW, 0, halfL)
-  }
-
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
-  return geometry
-}
-
-function createRectGridCenterLinesGeometry(width: number, length: number) {
-  const halfW = width / 2
-  const halfL = length / 2
-  const vertices = [
-    -halfW,
-    0,
-    0,
-    halfW,
-    0,
-    0, // X axis
-    0,
-    0,
-    -halfL,
-    0,
-    0,
-    halfL, // Z axis
-  ]
-
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
-  return geometry
-}
-
-// Position an orbit-style camera so `box` fits in view: pull back along a fixed
-// diagonal by a distance proportional to the box's largest dimension, and aim at
-// its centre. Shared by single-object focus and whole-scene frame-on-load.
-function frameCameraOnBox(camera: THREE.Camera, box: THREE.Box3) {
-  if (box.isEmpty()) return
-  const center = new THREE.Vector3()
-  box.getCenter(center)
-  const size = new THREE.Vector3()
-  box.getSize(size)
-  const maxDim = Math.max(size.x, size.y, size.z, 1)
-  const distance = maxDim * 1.2 + 2
-  const offset = new THREE.Vector3(distance, distance * 0.6, distance)
-  camera.position.copy(center.clone().add(offset))
-  camera.lookAt(center)
-  ;(camera as THREE.PerspectiveCamera).updateProjectionMatrix?.()
-}
-
-// Objects closer than this don't count as touching, so a TV standing on its
-// stand or a chair pushed against a wall isn't a collision.
-const TOUCH_TOLERANCE = 0.01
-// Rugs, mats and other flat things lie under furniture and never collide.
-const FLAT_HEIGHT = 0.05
-
-function solidBox(obj: THREE.Object3D): THREE.Box3 | null {
-  const box = new THREE.Box3().setFromObject(obj)
-  if (box.isEmpty() || box.max.y - box.min.y < FLAT_HEIGHT) return null
-  return box.expandByScalar(-TOUCH_TOLERANCE)
-}
-
-// Ids of the objects `obj` currently overlaps.
-function overlapping(obj: THREE.Object3D, others: SceneObject[]): Set<string> {
-  const hits = new Set<string>()
-  const box = solidBox(obj)
-  if (!box) return hits
-  for (const o of others) {
-    const other = solidBox(o.object3d)
-    if (other && box.intersectsBox(other)) hits.add(o.id)
-  }
-  return hits
-}
+import { frameCameraOnBox } from '../../editor/scene/camera'
+import { collidersFor, resolveMove } from '../../editor/scene/collision'
+import { createRectGridCenterLinesGeometry, createRectGridGeometry } from '../../editor/scene/grid'
+import { floorPoint, pickObject } from '../../editor/scene/pick'
 
 interface EditorCanvasProps {
   objects: SceneObject[]
@@ -150,18 +56,8 @@ const EditorCanvas: React.FC<EditorCanvasProps> = ({
 
   useEffect(() => {
     if (!floorPickRef) return
-    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
-    floorPickRef.current = (clientX, clientY) => {
-      const rect = gl.domElement.getBoundingClientRect()
-      const pointer = new THREE.Vector2(
-        ((clientX - rect.left) / rect.width) * 2 - 1,
-        -((clientY - rect.top) / rect.height) * 2 + 1,
-      )
-      const raycaster = new THREE.Raycaster()
-      raycaster.setFromCamera(pointer, camera)
-      const hit = raycaster.ray.intersectPlane(floor, new THREE.Vector3())
-      return hit ? { x: hit.x, z: hit.z } : null
-    }
+    floorPickRef.current = (clientX, clientY) =>
+      floorPoint(camera, gl.domElement.getBoundingClientRect(), clientX, clientY)
     return () => {
       floorPickRef.current = null
     }
@@ -235,43 +131,14 @@ const EditorCanvas: React.FC<EditorCanvasProps> = ({
     const handlePointerDown = (e: PointerEvent) => {
       const gizmo = gizmoRef.current
       if (gizmo && (gizmo.axis || gizmo.dragging)) return
-      const rect = gl.domElement.getBoundingClientRect()
-      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1
-      const y = -((e.clientY - rect.top) / rect.height) * 2 + 1
-      const pointer = new THREE.Vector2(x, y)
-      const raycaster = new THREE.Raycaster()
-      raycaster.setFromCamera(pointer, camera)
-
-      const targetObjects = objects.map((o) => o.object3d)
-      const intersects = raycaster.intersectObjects(targetObjects, true)
-
-      if (intersects.length > 0) {
-        let cur: THREE.Object3D | null = intersects[0].object
-
-        while (cur && cur.parent) {
-          const hit: THREE.Object3D = cur
-          const foundDirect = objects.find(
-            (o) => o.object3d === hit || hit.uuid === o.object3d.uuid,
-          )
-          if (foundDirect) {
-            onSelect(foundDirect.id)
-            return
-          }
-          cur = cur.parent
-        }
-
-        // Fallback, though the loop above should handle most cases
-        const found = objects.find(
-          (o) =>
-            o.object3d === intersects[0].object || intersects[0].object?.uuid === o.object3d.uuid,
-        )
-        if (found) {
-          onSelect(found.id)
-          return
-        }
-      }
-
-      onSelect(null)
+      const hit = pickObject(
+        camera,
+        gl.domElement.getBoundingClientRect(),
+        e.clientX,
+        e.clientY,
+        objects,
+      )
+      onSelect(hit ? hit.id : null)
     }
 
     gl.domElement.addEventListener('pointerdown', handlePointerDown)
@@ -294,30 +161,15 @@ const EditorCanvas: React.FC<EditorCanvasProps> = ({
       return
     }
 
-    const last = lastValidPosRef.current.get(selectedObject.id)
-    const blockers = collidersFor(selectedObject.id)
-    const hits = overlapping(obj, blockers)
-    let blocked = false
-    if (hits.size > 0 && last) {
-      // Only new contacts block: an object that already overlaps something
-      // (dropped into a wall, say) can still be moved out of it.
-      const now = obj.position.clone()
-      obj.position.copy(last)
-      obj.updateMatrixWorld(true)
-      const before = overlapping(obj, blockers)
-      blocked = [...hits].some((id) => !before.has(id))
-      if (!blocked) {
-        obj.position.copy(now)
-        obj.updateMatrixWorld(true)
-      }
-    }
+    const blocked = resolveMove(
+      obj,
+      lastValidPosRef.current.get(selectedObject.id),
+      collidersFor(selectedObject.id, objects),
+    )
     if (!blocked) lastValidPosRef.current.set(selectedObject.id, obj.position.clone())
 
     onTransform?.()
   }
-
-  // Everything the moving object can bump into: not itself, not floors.
-  const collidersFor = (id: string) => objects.filter((o) => o.id !== id && !isFloor(o.object3d))
 
   // Once the plan's walls are in, the grid steps back so the room reads first.
   const hasWalls = objects.some((o) => getMeta(o.object3d)?.kind === 'wall')

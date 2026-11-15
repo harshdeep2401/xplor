@@ -1,0 +1,98 @@
+import { expect, test } from './fixtures'
+
+// A 1 × 1 px PNG: the fake AI service ignores the pixels.
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+test('lists the projects and opens one', async ({ page, api, user }) => {
+  void user
+  await api.createProject({ name: 'Flat A', type: '2d' })
+  await api.createProject({ name: 'Loft B', type: '3d' })
+
+  await page.goto('/dashboard')
+  await expect(page.getByRole('heading', { name: 'Recent Works' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Flat A' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Loft B' })).toBeVisible()
+
+  await page.getByRole('heading', { name: 'Flat A' }).click()
+  await expect(page).toHaveURL(/\/editor\/2d\//)
+})
+
+test('shows the empty state for a new account', async ({ page, user }) => {
+  void user
+  await page.goto('/dashboard')
+  await expect(page.getByText('No projects yet')).toBeVisible()
+})
+
+test('creates a 2D project', async ({ page, user, api }) => {
+  void user
+  await page.goto('/dashboard')
+  await page.getByRole('heading', { name: 'Create New 2D Project' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Project name').fill('Drawn from the dashboard')
+  await dialog.getByRole('button', { name: 'Create Project' }).click()
+
+  await expect(page).toHaveURL(/\/editor\/2d\/[\w-]+$/)
+  const id = page.url().split('/').pop()!
+  expect((await api.canvas(id)).walls ?? []).toEqual([])
+})
+
+test('creates a 3D project sized from the dialog', async ({ page, user }) => {
+  void user
+  await page.goto('/dashboard')
+  await page.getByRole('heading', { name: 'Create New 3D Project' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Project name').fill('Room in 3D')
+  await dialog.getByLabel('Room width (m)').fill('6')
+  await dialog.getByLabel('Room length (m)').fill('5')
+  await dialog.getByRole('button', { name: 'Create Project' }).click()
+
+  await expect(page).toHaveURL(/\/editor\/3d\/[\w-]+$/)
+})
+
+test('imports a floor plan: the detected walls land in the 2D editor', async ({
+  page,
+  user,
+  api,
+}) => {
+  void user
+  await page.goto('/dashboard')
+  await page.getByRole('heading', { name: 'Import Floor Plan' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Project name').fill('Scanned plan')
+  await expect(dialog.getByRole('button', { name: 'Import' })).toBeDisabled()
+  await dialog.getByLabel('Floor-plan image').setInputFiles({
+    name: 'plan.png',
+    mimeType: 'image/png',
+    buffer: PNG,
+  })
+  await dialog.getByRole('button', { name: 'Import' }).click()
+
+  await expect(page).toHaveURL(/\/editor\/2d\/[\w-]+$/)
+  const id = page.url().split('/').pop()!
+  await expect(page.locator('.save-status')).toHaveText('Saved')
+  const canvas = await api.canvas(id)
+  expect(canvas.walls).toHaveLength(4)
+  expect(canvas.openings).toHaveLength(1)
+})
+
+test('rejects a file that is not an image and leaves no project behind', async ({ page, user }) => {
+  void user
+  await page.goto('/dashboard')
+  await page.getByRole('heading', { name: 'Import Floor Plan' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Floor-plan image').setInputFiles({
+    name: 'notes.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('this is not a png'),
+  })
+  await dialog.getByRole('button', { name: 'Import' }).click()
+
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(page).toHaveURL(/\/dashboard$/)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await page.reload()
+  await expect(page.getByText('No projects yet')).toBeVisible()
+})

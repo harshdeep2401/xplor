@@ -358,5 +358,12 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
   - Room bounds for 3D objects go through `editor/scene/room.ts` (`keepInRoom` works from the object's
     real bounding box — furniture's origin is its base). Never mutate objects inside a `setObjects`
     updater: React runs updaters twice in development; change the object first, then set state.
+  - The 3D canvas (`components/Editor/EditorCanvas.tsx`) is thin: grid geometry (`editor/scene/grid.ts`),
+    camera framing (`camera.ts`), collision rules (`collision.ts`) and screen-to-scene picking
+    (`pick.ts`) are pure modules in `editor/scene/`, each with a test.
+  - The dashboard follows the same split: hooks in `pages/dashboard/` (`useProjects`,
+    `useProjectActions`, `importResult.ts`), rendering in `components/dashboard/` (project grid and
+    the three dialogs). End-to-end tests that need floor-plan detection use the fake AI service
+    `client/e2e/fakeAiService.mjs` (started by `playwright.config.ts`).
   New behaviour goes into the layer it belongs to, not back into the page. The DOM parts get
   component tests; the Konva and WebGL canvases are covered by the Playwright journeys.
