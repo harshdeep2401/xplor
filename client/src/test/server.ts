@@ -20,9 +20,3 @@ export const catalogItem = (overrides: Record<string, unknown> = {}) => ({
   placement: 'floor',
   ...overrides,
 })
-
-// A session token whose payload expires `secondsFromNow` from now.
-export function fakeToken(secondsFromNow = 3600): string {
-  const payload = { id: 'u1', exp: Math.floor(Date.now() / 1000) + secondsFromNow }
-  return `header.${btoa(JSON.stringify(payload))}.signature`
-}

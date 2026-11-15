@@ -39,6 +39,10 @@ export function createLocalDriver(
     async delete(key) {
       await fs.promises.rm(pathFor(key), { force: true })
     },
+    async deletePrefix(prefix) {
+      if (!prefix.endsWith('/')) throw new Error(`Invalid storage prefix: ${prefix}`)
+      await fs.promises.rm(pathFor(prefix.slice(0, -1)), { recursive: true, force: true })
+    },
     async signedUrl(key, ttlSeconds) {
       const exp = Math.floor(now() / 1000) + ttlSeconds
       const encoded = key.split('/').map(encodeURIComponent).join('/')

@@ -186,14 +186,39 @@ chore(deps): bump prisma to 6.4.1
   are readable cross-origin so the client can load models and thumbnails; CORS still decides who may
   call the API.
 - **Rate limits** (`middleware/security.ts`): all of `/api` (600 / 5 min per user or IP), failed sign-ins
-  (10 / 15 min), floor-plan detection (20 / hour), other uploads (120 / 15 min). Over the limit → `429
+  (10 / 15 min), mail-sending requests (5 / hour), floor-plan detection (20 / hour), other uploads (120 / 15 min). Over the limit → `429
   RATE_LIMITED` with `Retry-After`. Behind a proxy, set **`TRUST_PROXY`** or every user shares the
   proxy's allowance. `RATE_LIMIT=off` is refused in production.
 - **Uploads:** type allow-lists per route, size limits, and `checkFileContent` checks the file's first
   bytes really are PNG / JPEG / WEBP / GLB. Storage keys can't escape `UPLOAD_DIR`. JSON bodies are
   capped at 2 MB.
-- **Auth:** tokens are HS256 only (`services/tokens.ts`), 7 days; passwords bcrypt with 12 rounds; a
-  wrong email takes as long as a wrong password and gets the same answer.
+- **Auth** (`controllers/authController.ts`, `accountController.ts`, `middleware/authMiddleware.ts`):
+  - The session is an **httpOnly cookie** (`xplor_session`, `services/sessionCookie.ts`), never in a
+    response body or `localStorage`; page scripts can't read it. The cookie is `Secure` in production,
+    `SameSite` from `COOKIE_SAME_SITE` (default `lax`: the app and API must be on the same *site*, e.g.
+    `app.x.com` + `api.x.com`; use `none` only for different sites). Bearer headers are not accepted.
+  - The token is an HS256 JWT (`services/tokens.ts`) with a per-token id (`jti`) and the user's
+    `tokenVersion`. It lasts 7 days and `protect` re-issues it once it is older than a day (sliding
+    session). **Logout** revokes that token's `jti` (`RevokedSession`); a password reset or any bump of
+    `User.tokenVersion` signs the user out everywhere.
+  - **CSRF:** `originCheck` (`middleware/security.ts`) refuses POST/PUT/PATCH/DELETE whose `Origin`
+    (or `Referer`) isn't in `CORS_ORIGINS`, on top of `SameSite`. The client sends the cookie with
+    `withCredentials` (`apiClient`); there is no CSRF token to plumb.
+  - **Roles:** `User.role` is `user` or `admin`; `requireAdmin` guards `/api/system/status`. Make an admin
+    with `npm run user:role -- <email> admin` (runs against `server/.env`'s database).
+  - **Email flows** (password reset 1 h, email confirmation 24 h): tokens are random, single use, stored
+    only as a SHA-256 hash (`AuthToken`, `services/authTokens.ts`); a new request cancels the previous
+    link; `forgot-password` answers the same for unknown emails; `emailLimiter` allows 5 mail-sending
+    requests per hour per IP/user. A reset also verifies the address. Confirmation is informational: it
+    does not block use of the app.
+  - **Mail** goes through `services/mailer` (`MAIL_DRIVER=log|file|resend`; `log`/`file` for
+    development and tests, **Resend** in production, which refuses to start with anything else because
+    the links are secrets). Tests capture mail with `setMailer`.
+  - **Delete account** (`DELETE /api/auth/account`, needs the email typed again and the password if
+    there is one) deletes the user (projects, scenes, jobs cascade) and then every stored file under
+    `floor-plans/<user>/`, `glb/<project>/`, `project-files/<project>/` (`storage.deletePrefix`).
+  - Passwords are bcrypt with 12 rounds; a wrong email takes as long as a wrong password and gets the
+    same answer.
 - **Dependencies:** CI runs `npm audit --omit=dev --audit-level=high` in client and server; fix findings
   with `npm audit fix` or an upgrade (the client pins `@grpc/grpc-js` via `overrides` until Firebase
   ships a fixed version).
@@ -206,8 +231,10 @@ chore(deps): bump prisma to 6.4.1
   (scene JSON) pass an `allow` filter so a reference to someone else's file never becomes a link
   (`signScene` allows only `project-files/<projectId>/`). Keys carry a user or project prefix
   (`storage/keys.ts`). The furniture catalog is not an upload: it ships in `server/public` at `/static`.
-- **Known gaps** (tracked, not yet fixed): the client keeps the session token in `localStorage`, so an
-  XSS bug would expose it — keep React's escaping, never `dangerouslySetInnerHTML` user content.
+- **Known gaps** (tracked, not yet fixed): React's escaping is still the rule � never
+  `dangerouslySetInnerHTML` user content. A local account that is never email-confirmed can be linked
+  to a Google sign-in for the same address (account pre-hijacking); fixing it means requiring
+  confirmation before linking.
 - Client-side keys (e.g. Firebase web config) are public by nature but still belong in env config, not
   scattered through code.
 

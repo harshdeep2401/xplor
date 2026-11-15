@@ -35,8 +35,24 @@ const schema = z
     // Rate limiting (middleware/security.ts). "off" only for tests and load tests.
     RATE_LIMIT: z.enum(['on', 'off']).default('on'),
 
+    // The web app's address, used in the links emails carry (reset, verify).
+    APP_URL: z.url().default('http://localhost:5173'),
+
     DATABASE_URL: z.string({ error: 'DATABASE_URL is required' }).min(1),
     JWT_SECRET: z.string({ error: 'JWT_SECRET is required' }).min(1),
+
+    // The session cookie's SameSite. "lax" needs the app and the API on the same
+    // site (app.example.com + api.example.com); "none" is for different sites and
+    // makes the cookie Secure. Cross-site requests are refused either way
+    // (middleware/security.ts: originCheck).
+    COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+
+    // Email (services/mailer): "log" prints it (development), "file" writes it
+    // to MAIL_OUTBOX_DIR (end-to-end tests), "resend" sends it through Resend.
+    MAIL_DRIVER: z.enum(['log', 'file', 'resend']).default('log'),
+    MAIL_FROM: z.string().default('XPLOR <no-reply@localhost>'),
+    MAIL_OUTBOX_DIR: z.string().optional(),
+    RESEND_API_KEY: z.string().optional(),
 
     // Google sign-in (Firebase Admin). Optional: without them Google sign-in is
     // switched off and everything else works.
@@ -99,7 +115,16 @@ const schema = z
         demand(Boolean(env[name as keyof typeof env]), name, 'is required when STORAGE_DRIVER=r2')
       }
     }
+    if (env.MAIL_DRIVER === 'file') {
+      demand(Boolean(env.MAIL_OUTBOX_DIR), 'MAIL_OUTBOX_DIR', 'is required when MAIL_DRIVER=file')
+    }
+    if (env.MAIL_DRIVER === 'resend') {
+      demand(Boolean(env.RESEND_API_KEY), 'RESEND_API_KEY', 'is required when MAIL_DRIVER=resend')
+      demand(!env.MAIL_FROM.includes('localhost'), 'MAIL_FROM', 'must be a real sender address')
+    }
     if (env.NODE_ENV !== 'production') return
+    // Reset and verification links are secrets: never leave them in logs or files.
+    demand(env.MAIL_DRIVER === 'resend', 'MAIL_DRIVER', 'must be resend in production')
     const longSecret = env.JWT_SECRET.length >= 32
     demand(longSecret, 'JWT_SECRET', 'must be at least 32 characters in production')
     demand(Boolean(env.FASTAPI_SECRET), 'FASTAPI_SECRET', 'is required in production')

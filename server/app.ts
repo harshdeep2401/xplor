@@ -4,6 +4,7 @@
 import express from 'express'
 import type { Request, Response } from 'express'
 import cors from 'cors'
+import cookieParser from 'cookie-parser'
 import path from 'path'
 import { env } from './config/env'
 import { prisma } from './config/db'
@@ -15,7 +16,7 @@ import systemRoutes from './routes/systemRoutes'
 import assetRoutes from './routes/assetRoutes'
 import { errorHandler, notFoundHandler } from './middleware/errorHandler'
 import { requestLogger } from './middleware/requestLogger'
-import { apiLimiter, securityHeaders } from './middleware/security'
+import { apiLimiter, originCheck, securityHeaders } from './middleware/security'
 import { localUploadsHandler } from './services/storage'
 
 export function createApp() {
@@ -34,6 +35,10 @@ export function createApp() {
   // Scenes travel as JSON (save, suggestions); 2 MB fits a heavily furnished
   // plan many times over. File uploads have their own limits (multer).
   app.use(express.json({ limit: '2mb' }))
+  // The session is an httpOnly cookie; requests that change data must come from
+  // an allowed origin (CSRF).
+  app.use(cookieParser())
+  app.use('/api', originCheck)
 
   // Local-disk uploads are private: served only to links signed by the API
   // (/uploads/<key>?exp=&sig=). With R2 the bucket serves its own presigned links.

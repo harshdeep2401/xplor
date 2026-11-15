@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, test, vi } from 'vitest'
 import Signup from './Signup'
-import { getToken } from '../services/session'
+import { getUser } from '../services/session'
 import { API, server } from '../test/server'
 
 const signInWithPopup = vi.fn()
@@ -41,10 +41,7 @@ describe('Signup', () => {
     server.use(
       http.post(`${API}/auth/register`, async ({ request }) => {
         sent = await request.json()
-        return HttpResponse.json(
-          { token: 'tok', user: { id: 'u1', name: 'Ada Lovelace' } },
-          { status: 201 },
-        )
+        return HttpResponse.json({ user: { id: 'u1', name: 'Ada Lovelace' } }, { status: 201 })
       }),
     )
     renderSignup()
@@ -57,7 +54,7 @@ describe('Signup', () => {
       phone: '7700900000',
       password: 'Testing123',
     })
-    expect(getToken()).toBe('tok')
+    expect(getUser()).toMatchObject({ id: 'u1' })
   })
 
   test('checks the password rule and the confirmation before sending anything', async () => {
@@ -86,20 +83,18 @@ describe('Signup', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'An account with this email already exists.',
     )
-    expect(getToken()).toBeNull()
+    expect(getUser()).toBeNull()
   })
 
   test('Google sign-up exchanges the Firebase token; failures explain themselves', async () => {
     signInWithPopup.mockResolvedValueOnce({ user: { getIdToken: async () => 'firebase-id' } })
     server.use(
-      http.post(`${API}/auth/google-login`, () =>
-        HttpResponse.json({ token: 'g-tok', user: { id: 'u1' } }),
-      ),
+      http.post(`${API}/auth/google-login`, () => HttpResponse.json({ user: { id: 'u1' } })),
     )
     renderSignup()
     await userEvent.click(screen.getByRole('button', { name: /google/i }))
     expect(await screen.findByText('Dashboard')).toBeInTheDocument()
-    expect(getToken()).toBe('g-tok')
+    expect(getUser()).toMatchObject({ id: 'u1' })
   })
 
   test('a closed Google popup shows the generic message', async () => {

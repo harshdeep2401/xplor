@@ -12,11 +12,21 @@ let counter = 0
 export interface TestUser {
   id: string
   email: string
+  // The session token, as the browser would hold it in its cookie.
   token: string
-  auth: { Authorization: string }
+  // Headers that make a request come from this user.
+  auth: { Cookie: string }
 }
 
-// Register a fresh user through the API and return its token.
+// The session cookie a response sets, as a request header.
+export function sessionCookie(res: request.Response): { Cookie: string } {
+  const set = ([] as string[]).concat(res.headers['set-cookie'] ?? [])
+  const cookie = set.find((c) => c.startsWith('xplor_session='))
+  if (!cookie) throw new Error('The response did not set a session cookie')
+  return { Cookie: cookie.split(';')[0] }
+}
+
+// Register a fresh user through the API and sign them in.
 export async function signUp(name = 'Test User'): Promise<TestUser> {
   counter += 1
   const email = `user${counter}-${Date.now()}@example.test`
@@ -24,8 +34,8 @@ export async function signUp(name = 'Test User'): Promise<TestUser> {
     .post('/api/auth/register')
     .send({ name, email, password: 'Testing123' })
     .expect(201)
-  const token = res.body.token as string
-  return { id: res.body.user.id, email, token, auth: { Authorization: `Bearer ${token}` } }
+  const auth = sessionCookie(res)
+  return { id: res.body.user.id, email, token: auth.Cookie.split('=')[1], auth }
 }
 
 // Create a project for `user` through the API; returns its id.

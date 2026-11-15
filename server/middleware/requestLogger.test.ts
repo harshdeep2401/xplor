@@ -23,7 +23,7 @@ function appWith(logger: pino.Logger) {
   const app = express()
   app.use(requestLogger(logger))
   app.get('/projects', (req, res) => {
-    req.user = { id: 'user-1', name: 'Ada', email: 'ada@example.test' }
+    req.user = { id: 'user-1', name: 'Ada', email: 'ada@example.test', role: 'user' }
     res.json([])
   })
   app.get('/boom', () => {

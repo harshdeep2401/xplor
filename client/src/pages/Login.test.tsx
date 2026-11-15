@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import Login from './Login'
-import { getToken, getUser } from '../services/session'
+import { getUser } from '../services/session'
 import { API, server } from '../test/server'
 
 // Google sign-in opens a Firebase popup; tests decide what it returns.
@@ -14,7 +14,7 @@ vi.mock('../firebase', () => ({ auth: {}, provider: {} }))
 
 beforeEach(() => signInWithPopup.mockReset())
 
-const session = { token: 'app-token', user: { id: 'u1', name: 'Ada', email: 'ada@example.test' } }
+const session = { user: { id: 'u1', name: 'Ada', email: 'ada@example.test' } }
 
 function renderLogin() {
   render(
@@ -34,6 +34,14 @@ async function fillAndSubmit(email = 'ada@example.test', password = 'Testing123'
 }
 
 describe('Login', () => {
+  test('links to the password reset page', () => {
+    renderLogin()
+    expect(screen.getByRole('link', { name: 'Forgot your password?' })).toHaveAttribute(
+      'href',
+      '/forgot-password',
+    )
+  })
+
   test('signs in, stores the session and opens the dashboard', async () => {
     let sent: unknown
     server.use(
@@ -46,7 +54,8 @@ describe('Login', () => {
     await fillAndSubmit()
     expect(await screen.findByText('Dashboard')).toBeInTheDocument()
     expect(sent).toEqual({ email: 'ada@example.test', password: 'Testing123' })
-    expect(getToken()).toBe('app-token')
+    // The session itself is an httpOnly cookie: nothing secret reaches the page.
+    expect(localStorage.getItem('token')).toBeNull()
     expect(getUser()).toMatchObject({ name: 'Ada' })
   })
 
@@ -63,7 +72,7 @@ describe('Login', () => {
     await fillAndSubmit()
     expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password.')
     expect(screen.getByRole('button', { name: 'Log In' })).toBeEnabled()
-    expect(getToken()).toBeNull()
+    expect(getUser()).toBeNull()
 
     // Typing again clears the message.
     await userEvent.type(screen.getByPlaceholderText('Password'), 'x')

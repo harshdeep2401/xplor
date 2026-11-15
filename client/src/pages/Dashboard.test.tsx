@@ -4,9 +4,9 @@ import { http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, test } from 'vitest'
 import Dashboard from './Dashboard'
-import { setSession } from '../services/session'
+import { getUser, setSession } from '../services/session'
 import { getToasts, toast } from '../components/toast/toast'
-import { API, fakeToken, server } from '../test/server'
+import { API, server } from '../test/server'
 
 const project = (patch: Record<string, unknown> = {}) => ({
   id: 'p1',
@@ -39,11 +39,44 @@ function renderDashboard() {
 
 beforeEach(() => {
   getToasts().forEach((t) => toast.dismiss(t.id))
-  setSession(fakeToken(), { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.test' })
+  setSession({ id: 'u1', name: 'Ada Lovelace', email: 'ada@example.test' })
 })
 
 const listProjects = (projects: unknown[]) =>
   server.use(http.get(`${API}/projects`, () => HttpResponse.json({ projects })))
+
+describe('Dashboard header', () => {
+  test('the System status link is for administrators only', async () => {
+    listProjects([])
+    renderDashboard()
+    await screen.findByRole('heading', { name: 'Welcome back, Ada!' })
+    expect(screen.queryByRole('link', { name: 'System status' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Account' })).toBeInTheDocument()
+  })
+
+  test('administrators see it', async () => {
+    setSession({ id: 'u1', name: 'Ada Lovelace', role: 'admin' })
+    listProjects([])
+    renderDashboard()
+    expect(await screen.findByRole('link', { name: 'System status' })).toBeInTheDocument()
+  })
+
+  test('Log Out ends the session on the server and forgets the user here', async () => {
+    let loggedOut = false
+    server.use(
+      http.post(`${API}/auth/logout`, () => {
+        loggedOut = true
+        return HttpResponse.json({ message: 'Signed out' })
+      }),
+    )
+    listProjects([])
+    renderDashboard()
+    await userEvent.click(await screen.findByRole('button', { name: 'Log Out' }))
+    await waitFor(() => expect(loggedOut).toBe(true))
+    expect(getUser()).toBeNull()
+    expect(await screen.findByTestId('where')).toHaveTextContent('/')
+  })
+})
 
 describe('Dashboard project list', () => {
   test('greets the user and lists their projects', async () => {

@@ -14,6 +14,10 @@ const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Editor2D = lazy(() => import('./pages/Editor2D'))
 const Editor3D = lazy(() => import('./pages/Editor'))
 const SystemStatus = lazy(() => import('./pages/SystemStatus'))
+const Account = lazy(() => import('./pages/Account'))
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
+const ResetPassword = lazy(() => import('./pages/ResetPassword'))
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'))
 
 function App() {
   // A crash on one page shows the error screen; navigating clears it.
@@ -37,6 +41,17 @@ function App() {
               <RedirectIfAuthenticated>
                 <Signup />
               </RedirectIfAuthenticated>
+            }
+          />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route
+            path="/account"
+            element={
+              <ProtectedRoute>
+                <Account />
+              </ProtectedRoute>
             }
           />
           <Route

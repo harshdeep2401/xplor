@@ -9,7 +9,7 @@ const startedAt = new Date()
 // GET /api/system/status
 // One snapshot of the whole system for the System Status page: this API
 // server, its database, and the AI service (where it runs and how the server
-// reaches it). Logged-in users only; contains no secrets or full URLs.
+// reaches it). Administrators only; contains no secrets or full URLs.
 const getSystemStatus = async (_req: Request, res: Response) => {
   const dbStarted = Date.now()
   const database = await prisma.$queryRaw`SELECT 1`

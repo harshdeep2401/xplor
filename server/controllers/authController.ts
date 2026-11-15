@@ -2,7 +2,10 @@ import type { Request, Response } from 'express'
 import bcrypt from 'bcryptjs'
 import { prisma } from '../config/db'
 import { firebaseAuth } from '../config/firebaseAdmin'
-import { signAppToken } from '../services/tokens'
+import { signAppToken, verifyAppToken } from '../services/tokens'
+import { clearSessionCookie, readSessionCookie, setSessionCookie } from '../services/sessionCookie'
+import { sendVerificationEmail } from '../services/accountEmails'
+import { logger } from '../config/logger'
 import {
   BadRequestError,
   ConflictError,
@@ -27,7 +30,28 @@ const publicUser = (user: {
   name: string
   email: string
   profileImage?: string | null
-}) => ({ id: user.id, name: user.name, email: user.email, profileImage: user.profileImage })
+  role: string
+  emailVerifiedAt: Date | null
+}) => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+  profileImage: user.profileImage,
+  role: user.role === 'admin' ? 'admin' : 'user',
+  emailVerified: user.emailVerifiedAt !== null,
+})
+
+// Sign the user in: the session token goes into an httpOnly cookie, never into
+// the response body, so page scripts can't read it.
+const startSession = (
+  res: Response,
+  status: number,
+  message: string,
+  user: Parameters<typeof publicUser>[0] & { tokenVersion: number },
+) => {
+  setSessionCookie(res, signAppToken(user))
+  res.status(status).json({ message, user: publicUser(user) })
+}
 
 // POST /api/auth/register
 const registerUser = async (req: Request<object, unknown, RegisterBody>, res: Response) => {
@@ -49,11 +73,12 @@ const registerUser = async (req: Request<object, unknown, RegisterBody>, res: Re
     },
   })
 
-  res.status(201).json({
-    message: 'Account created successfully',
-    token: signAppToken(user),
-    user: publicUser(user),
-  })
+  // A failed email must not fail the sign-up: the account page can send it again.
+  await sendVerificationEmail(user).catch((err: unknown) =>
+    logger.error({ err, userId: user.id }, 'Could not send the verification email'),
+  )
+
+  startSession(res, 201, 'Account created successfully', user)
 }
 
 // POST /api/auth/google-login  Body: { token } (a Firebase ID token)
@@ -93,15 +118,18 @@ const googleLogin = async (req: Request<object, unknown, GoogleLoginBody>, res: 
         googleId: uid,
         profileImage: picture,
         authProvider: 'google',
+        emailVerifiedAt: decodedToken.email_verified ? new Date() : null,
       },
     })
   } else {
     const updates: {
+      emailVerifiedAt?: Date
       googleId?: string
       profileImage?: string
       name?: string
       authProvider?: string
     } = {}
+    if (!user.emailVerifiedAt && decodedToken.email_verified) updates.emailVerifiedAt = new Date()
     if (!user.googleId) updates.googleId = uid
     if (!user.profileImage && picture) updates.profileImage = picture
     if (!user.name && typeof name === 'string' && name) updates.name = name
@@ -112,11 +140,7 @@ const googleLogin = async (req: Request<object, unknown, GoogleLoginBody>, res: 
     }
   }
 
-  res.status(200).json({
-    message: 'Google login successful',
-    token: signAppToken(user),
-    user: publicUser(user),
-  })
+  startSession(res, 200, 'Google login successful', user)
 }
 
 // POST /api/auth/login
@@ -139,11 +163,32 @@ const loginUser = async (req: Request<object, unknown, LoginBody>, res: Response
   }
   if (!(await bcrypt.compare(password, user.password))) throw invalid()
 
-  res.status(200).json({
-    message: 'Login successful',
-    token: signAppToken(user),
-    user: publicUser(user),
-  })
+  startSession(res, 200, 'Login successful', user)
 }
 
-export { registerUser, googleLogin, loginUser }
+// POST /api/auth/logout
+// Ends this session on the server (its token is revoked until it would have
+// expired anyway) and clears the cookie. Works signed out too.
+const logoutUser = async (req: Request, res: Response) => {
+  const token = readSessionCookie(req)
+  const payload = token ? verifyAppToken(token) : null
+  if (payload) {
+    await prisma.revokedSession.upsert({
+      where: { id: payload.jti },
+      create: { id: payload.jti, expiresAt: new Date(payload.exp * 1000) },
+      update: {},
+    })
+    // Revocations of tokens that have expired anyway are no longer needed.
+    await prisma.revokedSession.deleteMany({ where: { expiresAt: { lt: new Date() } } })
+  }
+  clearSessionCookie(res)
+  res.status(200).json({ message: 'Signed out' })
+}
+
+// GET /api/auth/me: who the session belongs to.
+const getMe = async (req: Request, res: Response) => {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user?.id } })
+  res.status(200).json({ user: publicUser(user) })
+}
+
+export { registerUser, googleLogin, loginUser, logoutUser, getMe }

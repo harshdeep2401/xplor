@@ -33,7 +33,7 @@ function Login() {
     try {
       const data = await loginRequest(formData.email, formData.password)
 
-      setSession(data.token, data.user)
+      setSession(data.user)
 
       navigate('/dashboard')
     } catch (err) {
@@ -50,7 +50,7 @@ function Login() {
       const firebaseToken = await result.user.getIdToken()
       const data = await googleLoginRequest(firebaseToken)
 
-      setSession(data.token, data.user)
+      setSession(data.user)
 
       navigate('/dashboard')
     } catch (err) {
@@ -95,6 +95,10 @@ function Login() {
               onChange={handleChange}
               required
             />
+
+            <p className="auth-footer-text">
+              <Link to="/forgot-password">Forgot your password?</Link>
+            </p>
 
             <button type="submit" className="auth-btn" disabled={submitting !== null}>
               {submitting === 'email' ? 'Logging in…' : 'Log In'}

@@ -59,7 +59,7 @@ function Signup() {
         password: formData.password,
       })
 
-      setSession(data.token, data.user)
+      setSession(data.user)
 
       navigate('/dashboard')
     } catch (err) {
@@ -78,7 +78,7 @@ function Signup() {
 
       const data = await googleLoginRequest(firebaseToken)
 
-      setSession(data.token, data.user)
+      setSession(data.user)
 
       navigate('/dashboard')
     } catch (err) {

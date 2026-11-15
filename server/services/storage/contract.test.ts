@@ -42,6 +42,20 @@ for (const [name, make] of drivers) {
       await expect(d.delete(key)).resolves.toBeUndefined()
     })
 
+    test('deletePrefix removes a whole folder and nothing beside it', async () => {
+      const d = driver()
+      const dir = `contract-test/${Date.now()}-prefix/`
+      await d.put(`${dir}a.txt`, Buffer.from('a'))
+      await d.put(`${dir}nested/b.txt`, Buffer.from('b'))
+      await d.put(`${dir.slice(0, -1)}-sibling/c.txt`, Buffer.from('c'))
+      await d.deletePrefix(dir)
+      await expect(d.get(`${dir}a.txt`)).rejects.toThrow()
+      await expect(d.get(`${dir}nested/b.txt`)).rejects.toThrow()
+      expect((await d.get(`${dir.slice(0, -1)}-sibling/c.txt`)).toString()).toBe('c')
+      await expect(d.deletePrefix(dir)).resolves.toBeUndefined()
+      await d.delete(`${dir.slice(0, -1)}-sibling/c.txt`)
+    })
+
     test('signed links are unique per key and carry an expiry', async () => {
       const d = driver()
       const a = await d.signedUrl('contract-test/a.txt', 60)

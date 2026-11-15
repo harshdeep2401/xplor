@@ -3,10 +3,22 @@
 // data, not something a test creates).
 import { afterAll, beforeEach } from 'vitest'
 import { prisma } from '../../config/db'
+import { clearOutbox } from './mail'
 
-const TABLES = ['User', 'Project', 'Job', 'Scene', 'VrOutput', 'AuditLog', 'UserSubscription']
+const TABLES = [
+  'User',
+  'Project',
+  'Job',
+  'Scene',
+  'VrOutput',
+  'AuditLog',
+  'UserSubscription',
+  'AuthToken',
+  'RevokedSession',
+]
 
 beforeEach(async () => {
+  clearOutbox()
   await prisma.$executeRawUnsafe(
     `TRUNCATE TABLE ${TABLES.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`,
   )

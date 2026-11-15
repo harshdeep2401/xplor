@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
+import { prisma } from '../../config/db'
 import { api, errorOf, signUp } from './helpers'
 
 vi.mock('../../services/aiService', () => ({
@@ -39,6 +40,7 @@ describe('GET /api/assets', () => {
 describe('GET /api/system/status', () => {
   test('reports the server, database and AI service', async () => {
     const user = await signUp()
+    await prisma.user.update({ where: { id: user.id }, data: { role: 'admin' } })
     const res = await api().get('/api/system/status').set(user.auth).expect(200)
     expect(res.body).toMatchObject({
       server: { ok: true, node: process.version },

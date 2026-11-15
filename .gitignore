@@ -67,3 +67,5 @@ coverage/
 # Playwright end-to-end runs (npm run e2e)
 playwright-report/
 test-results/
+
+new_folder/

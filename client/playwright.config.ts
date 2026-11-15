@@ -64,6 +64,10 @@ export const serverEnv = {
   // Each test signs up its own users from one address.
   RATE_LIMIT: 'off',
   UPLOAD_DIR: path.join(os.tmpdir(), 'xplor-e2e-uploads'),
+  // Emails are written here as JSON files, so tests can follow their links.
+  MAIL_DRIVER: 'file',
+  MAIL_OUTBOX_DIR: path.join(os.tmpdir(), 'xplor-e2e-mail'),
+  APP_URL: `http://localhost:${APP_PORT}`,
   FASTAPI_WEBHOOK_URL: `http://127.0.0.1:${FAKE_AI_PORT}/process-floor-plan`,
   FASTAPI_SECRET: FAKE_AI_SECRET,
   E2E: '1',

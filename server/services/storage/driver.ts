@@ -7,6 +7,9 @@ export interface StorageDriver {
   get(key: string): Promise<Buffer>
   // Delete an object. A no-op if it is already gone.
   delete(key: string): Promise<void>
+  // Delete every object whose key starts with `prefix` (a "folder": it must end
+  // in "/"). A no-op if there are none.
+  deletePrefix(prefix: string): Promise<void>
   // A link that lets whoever holds it read the object until `ttlSeconds` pass.
   // Relative ("/uploads/...") for the local driver, absolute for R2.
   signedUrl(key: string, ttlSeconds: number): Promise<string>

@@ -1,6 +1,8 @@
 import {
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3'
@@ -41,6 +43,20 @@ export function createR2Driver(config: R2Config, client?: S3Client): StorageDriv
     async delete(key) {
       // S3 deletes are idempotent: deleting a missing key succeeds.
       await s3.send(new DeleteObjectCommand({ Bucket, Key: key }))
+    },
+    async deletePrefix(prefix) {
+      if (!prefix.endsWith('/')) throw new Error(`Invalid storage prefix: ${prefix}`)
+      let ContinuationToken: string | undefined
+      do {
+        const page = await s3.send(
+          new ListObjectsV2Command({ Bucket, Prefix: prefix, ContinuationToken }),
+        )
+        const Objects = (page.Contents ?? []).flatMap((o) => (o.Key ? [{ Key: o.Key }] : []))
+        if (Objects.length > 0) {
+          await s3.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }))
+        }
+        ContinuationToken = page.IsTruncated ? page.NextContinuationToken : undefined
+      } while (ContinuationToken)
     },
     signedUrl(key, ttlSeconds) {
       return getSignedUrl(s3, new GetObjectCommand({ Bucket, Key: key }), {

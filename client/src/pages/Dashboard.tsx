@@ -8,6 +8,7 @@ import Create3DModal from '../components/dashboard/Create3DModal'
 import ImportModal from '../components/dashboard/ImportModal'
 import ProjectGrid from '../components/dashboard/ProjectGrid'
 import { getUser, clearSession } from '../services/session'
+import { logoutRequest } from '../services/authService'
 import type { SessionUser } from '../services/session'
 import { useProjects } from './dashboard/useProjects'
 import { useProjectActions } from './dashboard/useProjectActions'
@@ -40,7 +41,10 @@ function Dashboard() {
     setUser(currentUser)
   }, [navigate])
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // End the session on the server first: the cookie is httpOnly, so only the
+    // server can clear it. If it can't be reached the user still leaves this browser.
+    await logoutRequest().catch(() => undefined)
     clearSession()
     // Also end a Google (Firebase) sign-in. Firebase is loaded only now, so the
     // dashboard doesn't download it just for this.
@@ -66,11 +70,16 @@ function Dashboard() {
           XPLOR
         </Link>
         <div className="dashboard-user-info">
-          <Link to="/status" className={buttonClass('ghost', 'sm')}>
-            System status
+          {user.role === 'admin' && (
+            <Link to="/status" className={buttonClass('ghost', 'sm')}>
+              System status
+            </Link>
+          )}
+          <Link to="/account" className={buttonClass('ghost', 'sm')}>
+            Account
           </Link>
           <div className="dashboard-user-avatar">{initial}</div>
-          <Button size="sm" onClick={handleLogout}>
+          <Button size="sm" onClick={() => void handleLogout()}>
             Log Out
           </Button>
         </div>

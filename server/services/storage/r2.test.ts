@@ -49,3 +49,37 @@ test('an object with no body is an error', async () => {
   const driver = createR2Driver(config, { send: async () => ({}) } as never)
   await expect(driver.get('a/b.png')).rejects.toThrow('Empty storage object')
 })
+
+test('deletePrefix lists every page under the prefix and deletes what it finds', async () => {
+  const sent: { name: string; input: Record<string, unknown> }[] = []
+  const pages = [
+    {
+      Contents: [{ Key: 'glb/p1/1.glb' }, { Key: 'glb/p1/2.glb' }],
+      IsTruncated: true,
+      NextContinuationToken: 't2',
+    },
+    { Contents: [{ Key: 'glb/p1/3.glb' }], IsTruncated: false },
+  ]
+  const fake = {
+    send: async (command: { constructor: { name: string }; input: Record<string, unknown> }) => {
+      sent.push({ name: command.constructor.name, input: command.input })
+      return command.constructor.name === 'ListObjectsV2Command' ? pages.shift() : {}
+    },
+  }
+  const driver = createR2Driver(config, fake as never)
+
+  await driver.deletePrefix('glb/p1/')
+  expect(sent.map((s) => s.name)).toEqual([
+    'ListObjectsV2Command',
+    'DeleteObjectsCommand',
+    'ListObjectsV2Command',
+    'DeleteObjectsCommand',
+  ])
+  expect(sent[0].input).toMatchObject({ Prefix: 'glb/p1/' })
+  expect(sent[2].input).toMatchObject({ ContinuationToken: 't2' })
+  expect(sent[1].input).toMatchObject({
+    Delete: { Objects: [{ Key: 'glb/p1/1.glb' }, { Key: 'glb/p1/2.glb' }] },
+  })
+  // A prefix must be a folder: "glb/p1" would also match "glb/p10/...".
+  await expect(driver.deletePrefix('glb/p1')).rejects.toThrow()
+})

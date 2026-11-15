@@ -1,22 +1,16 @@
 // Shared axios instance for all authenticated API calls.
 //   - baseURL comes from config (never hardcode hosts)
-//   - the request interceptor attaches the bearer token automatically
-//   - the response interceptor clears the session and bounces to /login on 401
-//     so an expired/invalid token can't leave the UI in a broken state.
+//   - the session is an httpOnly cookie, sent because of `withCredentials`
+//     (the API answers with a CORS allow-list that permits credentials)
+//   - the response interceptor clears the stored user and bounces to /login on
+//     401, so an expired or revoked session can't leave the UI in a broken state.
 import axios from 'axios'
-import type { InternalAxiosRequestConfig, AxiosError } from 'axios'
-import { getToken, clearSession } from './session'
+import type { AxiosError } from 'axios'
+import { clearSession } from './session'
 
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
-})
-
-apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  const token = getToken()
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`
-  }
-  return config
+  withCredentials: true,
 })
 
 apiClient.interceptors.response.use(

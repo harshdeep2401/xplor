@@ -47,3 +47,25 @@ export const googleLoginBody = z.object({
     .min(1, 'Missing Google sign-in token.'),
 })
 export type GoogleLoginBody = z.infer<typeof googleLoginBody>
+
+export const forgotPasswordBody = z.object({ email })
+export type ForgotPasswordBody = z.infer<typeof forgotPasswordBody>
+
+const emailToken = z
+  .string({ error: 'This link is incomplete. Please use the link from your email.' })
+  .min(10, 'This link is incomplete. Please use the link from your email.')
+  .max(200, 'This link is incomplete. Please use the link from your email.')
+
+export const resetPasswordBody = z.object({ token: emailToken, password: newPassword })
+export type ResetPasswordBody = z.infer<typeof resetPasswordBody>
+
+export const verifyEmailBody = z.object({ token: emailToken })
+export type VerifyEmailBody = z.infer<typeof verifyEmailBody>
+
+// Deleting an account is irreversible: the email must be typed again, and the
+// password too when the account has one.
+export const deleteAccountBody = z.object({
+  email,
+  password: z.string().optional(),
+})
+export type DeleteAccountBody = z.infer<typeof deleteAccountBody>

@@ -37,11 +37,29 @@ test('missing required values are named', async () => {
 
 test('production demands strong secrets and no wildcard origin', async () => {
   const { loadEnv } = await import('./env')
-  const prod = { ...base, NODE_ENV: 'production', FASTAPI_SECRET: 'f'.repeat(40) }
+  const prod = {
+    ...base,
+    NODE_ENV: 'production',
+    FASTAPI_SECRET: 'f'.repeat(40),
+    MAIL_DRIVER: 'resend',
+    RESEND_API_KEY: 're_key',
+    MAIL_FROM: 'XPLOR <no-reply@xplor.example>',
+  }
   assert.doesNotThrow(() => loadEnv(prod))
   assert.throws(() => loadEnv({ ...prod, JWT_SECRET: 'short' }), /JWT_SECRET/)
   assert.throws(() => loadEnv({ ...prod, FASTAPI_SECRET: '' }), /FASTAPI_SECRET/)
   assert.throws(() => loadEnv({ ...prod, CORS_ORIGINS: '*' }), /CORS_ORIGINS/)
+  // Reset links are secrets: production can't leave them in logs.
+  assert.throws(() => loadEnv({ ...prod, MAIL_DRIVER: 'log' }), /MAIL_DRIVER/)
+})
+
+test('email: log by default; each driver names what it needs', async () => {
+  const { loadEnv } = await import('./env')
+  assert.equal(loadEnv(base).MAIL_DRIVER, 'log')
+  assert.throws(() => loadEnv({ ...base, MAIL_DRIVER: 'file' }), /MAIL_OUTBOX_DIR/)
+  assert.throws(() => loadEnv({ ...base, MAIL_DRIVER: 'resend' }), /RESEND_API_KEY/)
+  assert.throws(() => loadEnv({ ...base, MAIL_DRIVER: 'resend', RESEND_API_KEY: 'k' }), /MAIL_FROM/)
+  assert.equal(loadEnv(base).COOKIE_SAME_SITE, 'lax')
 })
 
 test('storage defaults to local disk; R2 needs all of its settings', async () => {

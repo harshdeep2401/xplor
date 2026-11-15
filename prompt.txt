@@ -1,0 +1,35 @@
+Continue the foundations plan: read docs/plans/foundations-plan.md (§0 ground rules, §1, and the
+Progress table first, fully), then start F7 (runtime foundations: shared rate limits,
+observtreamand STOP so I can review and commit. WhF7–F9
+done, continue with                    docs/p
+                                       State
+- F1–F6 are done. F6 (just finished, mastill nhttpOnly cookie                          (xpldayexpiry; logout revokes the token id    (Revok
+  User.tokenVersion signs out everywherCSRF =eck(originCheck in                          midde(user|admin) with requireAdmin on      /api/s
+  reset + email confirmation (hashed   singleer with MAIL_DRIVER                              log|resresend); delete account                (storas
+  Forgot/Reset/VerifyEmail/Account.    - Deciask:Resend for email; SameSite=Lax + Origincheck
+  token); sliding 7-day session; email confirtheapp.                                   - DataSubscriptionPlan, UserSubscription and VrOutp
+  EditorSession and UserAsset were droppe F7step 4 may use it for
+  secureset,account delete).                        - Migr20261115120000_auth_roles_tokens is     applien it on main                                      onlyr myexplicit yes in chat. After it is       deploy
+  admin needs `npm run user:role --     <emailn openSystem Status.                          - Openo check git history for a committed real .env   (you c
+  git). Remind me if I haven't said it'sdone.
+- My server dev server locks the Prisma query-te` can fail and the
+  geneently.After a schema change, compare
+node_m
+  prisma/schema.prisma, and ask me to stop
+the de
+- Migrations: generate with `prisma
+migratprisma/migrations
+  --toprisma/schema.prisma --shadow-database-url <test-
+  schema=migration_check> --script`, apply to theratedeploy` using
+  thedb:check-migrations`.
+- Don's andPlaywright e2e at the same time: they     share
+- client/src/App.test.tsx can time out    once ine;re-run before                               trea
+- Bash heredocs often fail in this shell, and pylentlynot match
+  (vertheWrite tool and edit with the Edit tool.
+- Full about4 minutes and the full e2e suite about 4   minute
+  journeys). Run them in the background.   - Defiver`npm run check` (includes the contracts    check)
+  `db:check-migrations` when the schema    changepm runbuild` and                                   `npmrtedwith numbers. Update docs/05, .env.example and th
+  Progress table. End with a report (what changewasn't, the list of
+  file), then stop.                                   - Neveenstatus or diff). Ask me at every ASK USEpoint
+  hosted Redis for the rate-limit store (recomedefault for
+  dev/service (recommend Sentry).

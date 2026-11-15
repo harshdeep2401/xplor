@@ -2,7 +2,7 @@ import express from 'express'
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { env } from '../config/env'
-import { createLimiter, securityHeaders } from './security'
+import { createLimiter, originCheck, securityHeaders } from './security'
 import { errorHandler } from './errorHandler'
 
 // Tests run with RATE_LIMIT=off; these switch it on for themselves.
@@ -81,5 +81,42 @@ describe('security headers', () => {
     expect(res.headers['content-security-policy']).toMatch(/default-src 'self'/)
     expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin')
     expect(res.headers['x-powered-by']).toBeUndefined()
+  })
+})
+
+describe('originCheck (CSRF)', () => {
+  const app = express()
+  app.use(originCheck)
+  app.get('/data', (_req, res) => {
+    res.json({ ok: true })
+  })
+  app.post('/data', (_req, res) => {
+    res.json({ ok: true })
+  })
+  app.use(errorHandler)
+  const allowed = 'http://localhost:5173'
+
+  test('changes from another site are refused with CROSS_SITE_REQUEST', async () => {
+    const res = await request(app).post('/data').set('Origin', 'https://evil.example').expect(403)
+    expect(res.body.code).toBe('CROSS_SITE_REQUEST')
+    await request(app).post('/data').set('Origin', 'null').expect(403)
+    await request(app).post('/data').set('Origin', 'garbage').expect(403)
+  })
+
+  test('the app origin passes; Referer is used when there is no Origin', async () => {
+    await request(app).post('/data').set('Origin', allowed).expect(200)
+    await request(app).post('/data').set('Referer', `${allowed}/login`).expect(200)
+    await request(app).post('/data').set('Referer', 'https://evil.example/x').expect(403)
+    // Origin wins over Referer.
+    await request(app)
+      .post('/data')
+      .set('Origin', 'https://evil.example')
+      .set('Referer', allowed)
+      .expect(403)
+  })
+
+  test('reads are never checked, and requests with no origin (scripts) pass', async () => {
+    await request(app).get('/data').set('Origin', 'https://evil.example').expect(200)
+    await request(app).post('/data').expect(200)
   })
 })

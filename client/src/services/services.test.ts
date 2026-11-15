@@ -3,16 +3,16 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import apiClient from './apiClient'
 import { getApiErrorCode, getApiErrorMessage } from './errors'
-import { clearSession, getToken, getUser, isAuthenticated, setSession } from './session'
+import { clearSession, getUser, isAuthenticated, setSession } from './session'
 import { fetchSuggestions, roomLabel } from './suggestions'
 import { resolveServerUrl } from './serverUrl'
 import { UnexpectedResponseError } from './apiSchemas'
-import { API, fakeToken, server } from '../test/server'
+import { API, server } from '../test/server'
 
 afterEach(() => vi.restoreAllMocks())
 
 describe('apiClient', () => {
-  test('sends the session token with every request', async () => {
+  test('lets the browser send the httpOnly session cookie, and sets no token header', async () => {
     let auth: string | null = null
     server.use(
       http.get(`${API}/projects`, ({ request }) => {
@@ -20,9 +20,10 @@ describe('apiClient', () => {
         return HttpResponse.json({ projects: [] })
       }),
     )
-    setSession('tok-123', { id: 'u1' })
+    setSession({ id: 'u1' })
     await apiClient.get('/projects')
-    expect(auth).toBe('Bearer tok-123')
+    expect(apiClient.defaults.withCredentials).toBe(true)
+    expect(auth).toBeNull()
   })
 
   test('a 401 signs the user out and goes to the login page', async () => {
@@ -37,9 +38,9 @@ describe('apiClient', () => {
         HttpResponse.json({ message: 'Expired', code: 'INVALID_TOKEN' }, { status: 401 }),
       ),
     )
-    setSession('old', { id: 'u1' })
+    setSession({ id: 'u1' })
     await expect(apiClient.get('/projects')).rejects.toThrow()
-    expect(getToken()).toBeNull()
+    expect(getUser()).toBeNull()
     expect(assign).toHaveBeenCalledWith('/login')
   })
 
@@ -52,9 +53,9 @@ describe('apiClient', () => {
         ),
       ),
     )
-    setSession('tok', { id: 'u1' })
+    setSession({ id: 'u1' })
     const err = await apiClient.get('/projects/x').catch((e: unknown) => e)
-    expect(getToken()).toBe('tok')
+    expect(getUser()).toEqual({ id: 'u1' })
     expect(getApiErrorCode(err)).toBe('PROJECT_NOT_FOUND')
     expect(getApiErrorMessage(err, 'fallback')).toBe('Project not found.')
   })
@@ -82,20 +83,21 @@ describe('error helpers', () => {
 })
 
 describe('session', () => {
-  test('stores, reads and clears the token and user', () => {
-    setSession(fakeToken(), { id: 'u1', name: 'Ada' })
+  test('stores, reads and clears the user; no token is ever stored', () => {
+    setSession({ id: 'u1', name: 'Ada' })
     expect(isAuthenticated()).toBe(true)
     expect(getUser()).toEqual({ id: 'u1', name: 'Ada' })
+    expect(localStorage.getItem('token')).toBeNull()
     clearSession()
-    expect(getToken()).toBeNull()
+    expect(getUser()).toBeNull()
     expect(isAuthenticated()).toBe(false)
   })
 
-  test('a corrupt stored user reads as none; an unreadable token is still a token', () => {
+  test('a corrupt or malformed stored user reads as signed out', () => {
     localStorage.setItem('user', '{not json')
     expect(getUser()).toBeNull()
-    localStorage.setItem('token', 'not-a-jwt')
-    expect(isAuthenticated()).toBe(true)
+    localStorage.setItem('user', '"just a string"')
+    expect(isAuthenticated()).toBe(false)
   })
 })
 

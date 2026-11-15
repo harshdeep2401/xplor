@@ -8,25 +8,32 @@ datasource db {
 }
 
 model User {
-  id            String             @id @default(cuid())
-  name          String
-  email         String             @unique
-  countryCode   String?            @default("")
-  phone         String?            @default("")
-  password      String?            @default("")
-  googleId      String?            @default("")
-  profileImage  String?            @default("")
-  authProvider  String?            @default("email")
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
-  isActive      Boolean            @default(true)
-  lastLogin     DateTime?
-  planId        String?
-  auditLogs     AuditLog[]
-  jobs          Job[]
-  projects      Project[]
-  plan          SubscriptionPlan?  @relation(fields: [planId], references: [id])
-  subscriptions UserSubscription[]
+  id              String             @id @default(cuid())
+  name            String
+  email           String             @unique
+  countryCode     String?            @default("")
+  phone           String?            @default("")
+  password        String?            @default("")
+  googleId        String?            @default("")
+  profileImage    String?            @default("")
+  authProvider    String?            @default("email")
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  isActive        Boolean            @default(true)
+  lastLogin       DateTime?
+  planId          String?
+  // "user" | "admin" (checked in middleware/authMiddleware.ts)
+  role            String             @default("user")
+  emailVerifiedAt DateTime?
+  // Raised to sign the user out everywhere: every token carries the value it
+  // was issued under, and only the current one is accepted.
+  tokenVersion    Int                @default(0)
+  authTokens      AuthToken[]
+  auditLogs       AuditLog[]
+  jobs            Job[]
+  projects        Project[]
+  plan            SubscriptionPlan?  @relation(fields: [planId], references: [id])
+  subscriptions   UserSubscription[]
 }
 
 model SubscriptionPlan {
@@ -171,5 +178,29 @@ model AuditLog {
   ipAddress  String?
   userAgent  String?
   createdAt  DateTime @default(now())
-  user       User?    @relation(fields: [userId], references: [id])
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+// Single-use links sent by email (password reset, email verification). Only a
+// hash of the token is stored, so a database leak yields no usable links.
+model AuthToken {
+  id        String    @id @default(cuid())
+  userId    String
+  // "password_reset" | "email_verify"
+  type      String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+}
+
+// Sessions ended by signing out, until their token would have expired anyway.
+model RevokedSession {
+  id        String   @id
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }

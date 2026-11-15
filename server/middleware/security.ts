@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express'
 import helmet from 'helmet'
 import { ipKeyGenerator, rateLimit, type Options } from 'express-rate-limit'
 import { env } from '../config/env'
-import { TooManyRequestsError } from '../errors'
+import { ForbiddenError, TooManyRequestsError } from '../errors'
 
 // Security headers (helmet): no MIME sniffing, no framing, no X-Powered-By,
 // HSTS, a strict CSP for anything rendered... Furniture models, thumbnails and
@@ -12,6 +12,36 @@ import { TooManyRequestsError } from '../errors'
 export const securityHeaders = helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 })
+
+// CSRF protection for the cookie session. A page on another site can make the
+// browser send our cookie, but the browser also tells us where the request came
+// from (Origin, or Referer on old browsers). Anything that changes data must
+// come from an origin in CORS_ORIGINS. Requests with neither header are not
+// browser form/fetch requests (scripts, curl, tests) and carry no ambient
+// cookie, so they pass. The SameSite cookie attribute is the second layer.
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+function originOf(value: string | undefined): string | null | undefined {
+  if (!value) return undefined
+  try {
+    return new URL(value).origin
+  } catch {
+    return null // present but unparseable, including the literal "null" origin
+  }
+}
+
+export const originCheck: RequestHandler = (req, _res, next) => {
+  if (SAFE_METHODS.has(req.method)) return next()
+  const origin = originOf(req.get('origin'))
+  const from = origin !== undefined ? origin : originOf(req.get('referer'))
+  if (from !== undefined && (from === null || !env.CORS_ORIGINS.includes(from))) {
+    throw new ForbiddenError(
+      'This request came from a site that is not allowed to use XPLOR.',
+      'CROSS_SITE_REQUEST',
+    )
+  }
+  next()
+}
 
 // Requests are counted per signed-in user when known, else per IP address
 // (behind a proxy, set TRUST_PROXY so the IP is the user's, not the proxy's).
@@ -68,6 +98,14 @@ export const authLimiter: RequestHandler = createLimiter({
   limit: 10,
   windowMs: 15 * MINUTE,
   failuresOnly: true,
+})
+
+// Endpoints that send an email (password reset, verification): every request
+// counts, so nobody can use them to flood an inbox.
+export const emailLimiter: RequestHandler = createLimiter({
+  what: 'email requests',
+  limit: 5,
+  windowMs: 60 * MINUTE,
 })
 
 // Floor-plan detection runs on the GPU machine: the most expensive request.

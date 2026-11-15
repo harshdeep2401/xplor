@@ -70,6 +70,11 @@ export async function deleteObject(key: string): Promise<void> {
   await (await driver()).delete(key)
 }
 
+// Delete every object under a "folder" key prefix such as "glb/<projectId>/".
+export async function deletePrefix(prefix: string): Promise<void> {
+  await (await driver()).deletePrefix(prefix)
+}
+
 // The storage key a reference or a link to our storage points at, or null for
 // anything else (external URLs, /static files). Accepts the stable reference,
 // a signed local link and a presigned R2 link.
