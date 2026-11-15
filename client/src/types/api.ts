@@ -14,16 +14,22 @@ export interface Project {
   updatedAt: string
 }
 
-// POST /projects/:id/upload-floor-plan. Detection runs synchronously, so `job`
-// is already completed or failed when this returns.
+// A background job as the API returns it (GET /jobs/:id).
+export interface JobSummary {
+  id: string
+  status: 'pending' | 'processing' | 'completed' | 'failed'
+  // 0–100 while it runs.
+  progress: number
+  // Set when a failed attempt is waiting to be retried, and when the job failed.
+  errorMessage?: string | null
+  metadata?: { wallCount?: number; roomCount?: number; method?: string } | null
+}
+
+// POST /projects/:id/upload-floor-plan answers 202 as soon as the image is stored.
+// Detection runs in the background: follow `job` (GET /jobs/:id) until it ends.
 export interface FloorPlanUploadResponse {
   project: Project
-  job: {
-    id: string
-    status: 'pending' | 'processing' | 'completed' | 'failed'
-    errorMessage?: string | null
-    metadata?: { wallCount?: number; roomCount?: number; method?: string } | null
-  }
+  job: JobSummary
 }
 
 // Outcome of a floor-plan import, handed to the 2D editor via router state so it

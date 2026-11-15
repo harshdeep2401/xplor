@@ -209,8 +209,9 @@ describe('Dashboard floor-plan import', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  test('uploads the image and opens the editor with the import result', async () => {
+  test('uploads the image, shows the detection progress, then opens the editor', async () => {
     listProjects([])
+    let polls = 0
     server.use(
       http.post(`${API}/projects`, () =>
         HttpResponse.json({ project: project({ id: 'imp1' }) }, { status: 201 }),
@@ -219,18 +220,32 @@ describe('Dashboard floor-plan import', () => {
         HttpResponse.json(
           {
             project: project({ id: 'imp1' }),
-            job: { id: 'j1', status: 'completed', metadata: { wallCount: 7 } },
+            job: { id: 'j1', status: 'pending', progress: 0 },
           },
-          { status: 201 },
+          { status: 202 },
         ),
       ),
+      // First "running" with progress, then done.
+      http.get(`${API}/jobs/j1`, () => {
+        polls += 1
+        return HttpResponse.json({
+          job:
+            polls === 1
+              ? { id: 'j1', status: 'processing', progress: 25 }
+              : { id: 'j1', status: 'completed', progress: 100, metadata: { wallCount: 7 } },
+        })
+      }),
     )
     renderDashboard()
     const dialog = await openImport()
     await userEvent.upload(within(dialog).getByLabelText(/Floor-plan image/), png())
     await userEvent.click(within(dialog).getByRole('button', { name: 'Import' }))
 
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/editor/2d/imp1'))
+    await waitFor(() => expect(within(dialog).getByRole('progressbar')).toHaveValue(25))
+    // The second poll comes a second later.
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/editor/2d/imp1'), {
+      timeout: 4000,
+    })
     expect(screen.getByTestId('where')).toHaveTextContent('"wallCount":7')
   })
 
@@ -244,10 +259,20 @@ describe('Dashboard floor-plan import', () => {
         HttpResponse.json(
           {
             project: project({ id: 'imp2' }),
-            job: { id: 'j2', status: 'failed', errorMessage: 'AI service is offline' },
+            job: { id: 'j2', status: 'pending', progress: 0 },
           },
-          { status: 201 },
+          { status: 202 },
         ),
+      ),
+      http.get(`${API}/jobs/j2`, () =>
+        HttpResponse.json({
+          job: {
+            id: 'j2',
+            status: 'failed',
+            progress: 10,
+            errorMessage: 'AI service is offline',
+          },
+        }),
       ),
     )
     renderDashboard()

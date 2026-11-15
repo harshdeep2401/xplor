@@ -43,3 +43,21 @@ test('production demands strong secrets and no wildcard origin', async () => {
   assert.throws(() => loadEnv({ ...prod, FASTAPI_SECRET: '' }), /FASTAPI_SECRET/)
   assert.throws(() => loadEnv({ ...prod, CORS_ORIGINS: '*' }), /CORS_ORIGINS/)
 })
+
+test('storage defaults to local disk; R2 needs all of its settings', async () => {
+  const { loadEnv } = await import('./env')
+  const env = loadEnv(base)
+  assert.equal(env.STORAGE_DRIVER, 'local')
+  assert.equal(env.SIGNED_URL_TTL_S, 3600)
+  assert.throws(() => loadEnv({ ...base, STORAGE_DRIVER: 'r2' }), /R2_BUCKET_NAME/)
+  assert.throws(() => loadEnv({ ...base, SIGNED_URL_TTL_S: '5' }), /SIGNED_URL_TTL_S/)
+  const r2 = loadEnv({
+    ...base,
+    STORAGE_DRIVER: 'r2',
+    R2_ENDPOINT_URL: 'https://acct.r2.cloudflarestorage.com',
+    R2_ACCESS_KEY_ID: 'id',
+    R2_SECRET_ACCESS_KEY: 'secret',
+    R2_BUCKET_NAME: 'xplor',
+  })
+  assert.equal(r2.STORAGE_DRIVER, 'r2')
+})

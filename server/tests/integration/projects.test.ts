@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { prisma } from '../../config/db'
 import { env } from '../../config/env'
 import type { FloorPlanResult } from '../../services/aiService'
-import { api, createProject, errorOf, signUp, twoRoomCanvas } from './helpers'
+import { processNextJob } from '../../services/jobs/worker'
+import { api, createProject, errorOf, signUp, twoRoomCanvas, type TestUser } from './helpers'
 
 // The AI service runs on another machine; here it's replaced per test.
 const processFloorPlan = vi.fn<() => Promise<FloorPlanResult>>()
@@ -19,6 +20,19 @@ beforeEach(() => {
 
 // A tiny valid PNG header is enough: the server checks the type, not the pixels.
 const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
+
+// Upload a plan (202: queued) and return the new job's id.
+async function upload(user: TestUser, projectId: string): Promise<string> {
+  const res = await api()
+    .post(`/api/projects/${projectId}/upload-floor-plan`)
+    .set(user.auth)
+    .attach('floorPlan', png, { filename: 'p.png', contentType: 'image/png' })
+    .expect(202)
+  return res.body.job.id as string
+}
+
+// Let the background worker take the next job (the server starts it in server.ts).
+const runWorker = () => processNextJob('test-worker')
 
 describe('project CRUD', () => {
   test('create → list → get → save → delete', async () => {
@@ -131,57 +145,74 @@ describe('POST /api/projects/:id/upload-floor-plan', () => {
     const user = await signUp()
     const id = await createProject(user)
 
+    // The request only stores the image and queues the job: no detection yet.
     const res = await api()
       .post(`/api/projects/${id}/upload-floor-plan`)
       .set(user.auth)
       .attach('floorPlan', png, { filename: 'my plan.png', contentType: 'image/png' })
-      .expect(201)
+      .expect(202)
+    expect(res.body.job).toMatchObject({ status: 'pending', jobType: 'floor_plan_processing' })
+    expect(processFloorPlan).not.toHaveBeenCalled()
+    expect(res.body.project.canvas.walls).toEqual([])
 
-    expect(res.body.job).toMatchObject({ status: 'completed', jobType: 'floor_plan_processing' })
-    expect(res.body.job.metadata).toMatchObject({ wallCount: 2, originalFilename: 'my plan.png' })
-    const project = res.body.project
+    await runWorker()
+    const job = (await api().get(`/api/jobs/${res.body.job.id}`).set(user.auth).expect(200)).body
+      .job
+    expect(job).toMatchObject({ status: 'completed', progress: 100, attempts: 1 })
+    expect(job.metadata).toMatchObject({ wallCount: 2, originalFilename: 'my plan.png' })
+    const project = (await api().get(`/api/projects/${id}`).set(user.auth).expect(200)).body.project
     expect(project).toMatchObject({ canvasWidth: 640, canvasHeight: 480 })
     expect(project.canvas.version).toBe('canvas-v2')
     expect(project.canvas.walls).toHaveLength(2)
 
-    // The image is stored under UPLOAD_DIR and served back at its URL.
-    expect(project.floorPlanUrl).toMatch(/^\/uploads\/floor-plans\/.+-my_plan\.png$/)
-    const file = path.join(env.UPLOAD_DIR, project.floorPlanUrl.replace('/uploads/', ''))
-    expect(fs.readFileSync(file)).toEqual(png)
-    await api().get(project.floorPlanUrl).expect(200)
+    // The image is stored under UPLOAD_DIR. The API hands out a signed link to it
+    // (the database keeps only the reference); without the signature it is private.
+    expect(project.floorPlanUrl).toMatch(/^\/uploads\/floor-plans\/.+-my_plan\.png\?exp=\d+&sig=/)
+    const [bare] = project.floorPlanUrl.split('?')
+    expect(fs.readFileSync(path.join(env.UPLOAD_DIR, bare.replace('/uploads/', '')))).toEqual(png)
+    expect((await api().get(project.floorPlanUrl).expect(200)).body).toEqual(png)
+    expect(errorOf(await api().get(bare).expect(403)).code).toBe('INVALID_FILE_LINK')
+    await api().get(project.floorPlanUrl.replace('my_plan', 'other_plan')).expect(403)
+    expect((await prisma.project.findUniqueOrThrow({ where: { id } })).floorPlanUrl).toBe(bare)
+    // The list endpoint signs too.
+    const listed = (await api().get('/api/projects').set(user.auth).expect(200)).body.projects
+    expect(listed[0].floorPlanUrl).toMatch(/\?exp=\d+&sig=/)
   })
 
   test('a failed detection is recorded on the job; the upload still succeeds', async () => {
     processFloorPlan.mockResolvedValueOnce({ status: 'failed', error: 'No walls found' })
     const user = await signUp()
     const id = await createProject(user)
-    const res = await api()
+    const job = await upload(user, id)
+    await runWorker()
+    expect(await prisma.job.findUniqueOrThrow({ where: { id: job } })).toMatchObject({
+      status: 'failed',
+      errorMessage: 'No walls found',
+      errorCode: 'DETECTION_FAILED',
+      attempts: 1,
+    })
+  })
+
+  test('a bad detection fails the job without retrying', async () => {
+    processFloorPlan.mockResolvedValueOnce({ status: 'completed', detection: { walls: 'nope' } })
+    const user = await signUp()
+    const job = await upload(user, await createProject(user))
+    await runWorker()
+    const row = await prisma.job.findUniqueOrThrow({ where: { id: job } })
+    expect(row).toMatchObject({ status: 'failed', errorCode: 'INVALID_DETECTION' })
+    expect(row.errorMessage).toMatch(/invalid detection-v1/)
+  })
+
+  test('refuses a second upload while one is being processed', async () => {
+    const user = await signUp()
+    const id = await createProject(user)
+    await upload(user, id)
+    const again = await api()
       .post(`/api/projects/${id}/upload-floor-plan`)
       .set(user.auth)
       .attach('floorPlan', png, { filename: 'p.png', contentType: 'image/png' })
-      .expect(201)
-    expect(res.body.job).toMatchObject({ status: 'failed', errorMessage: 'No walls found' })
-  })
-
-  test('an unreachable AI service or a bad detection fails the job, not the request', async () => {
-    const user = await signUp()
-
-    processFloorPlan.mockRejectedValueOnce(new Error('Could not reach the AI service'))
-    const down = await api()
-      .post(`/api/projects/${await createProject(user)}/upload-floor-plan`)
-      .set(user.auth)
-      .attach('floorPlan', png, { filename: 'p.png', contentType: 'image/png' })
-      .expect(201)
-    expect(down.body.job.errorMessage).toBe('Could not reach the AI service')
-
-    processFloorPlan.mockResolvedValueOnce({ status: 'completed', detection: { walls: 'nope' } })
-    const bad = await api()
-      .post(`/api/projects/${await createProject(user)}/upload-floor-plan`)
-      .set(user.auth)
-      .attach('floorPlan', png, { filename: 'p.png', contentType: 'image/png' })
-      .expect(201)
-    expect(bad.body.job.status).toBe('failed')
-    expect(bad.body.job.errorMessage).toMatch(/invalid detection-v1/)
+      .expect(409)
+    expect(errorOf(again).code).toBe('FLOOR_PLAN_IN_PROGRESS')
   })
 
   test('refuses a project that already has a drawing, a wrong file type, or no file', async () => {
@@ -236,11 +267,8 @@ describe('jobs', () => {
     const a = await createProject(user)
     const b = await createProject(user)
     for (const id of [a, b]) {
-      await api()
-        .post(`/api/projects/${id}/upload-floor-plan`)
-        .set(user.auth)
-        .attach('floorPlan', png, { filename: 'p.png', contentType: 'image/png' })
-        .expect(201)
+      await upload(user, id)
+      await runWorker()
     }
 
     const all = await api().get('/api/jobs').set(user.auth).expect(200)
@@ -275,12 +303,7 @@ describe('jobs', () => {
     const owner = await signUp()
     const other = await signUp()
     const id = await createProject(owner)
-    await api()
-      .post(`/api/projects/${id}/upload-floor-plan`)
-      .set(owner.auth)
-      .attach('floorPlan', png, { filename: 'p.png', contentType: 'image/png' })
-      .expect(201)
-    const jobId = (await prisma.job.findFirstOrThrow({ where: { projectId: id } })).id
+    const jobId = await upload(owner, id)
 
     expect(errorOf(await api().get(`/api/jobs/${jobId}`).set(other.auth).expect(404)).code).toBe(
       'JOB_NOT_FOUND',

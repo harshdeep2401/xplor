@@ -15,7 +15,11 @@ import {
   glbKey,
   projectFileKey,
   deleteObject,
-  keyFromPublicUrl,
+  keyFromRef,
+  projectFilePrefix,
+  signUrl,
+  signUrlsDeep,
+  unsignUrlsDeep,
 } from '../services/storage'
 import type { IdParams } from '../schemas/common'
 import type { SaveSceneBody } from '../schemas/projects'
@@ -25,6 +29,12 @@ import type { SaveSceneBody } from '../schemas/projects'
 
 // How many most-recent GLB exports to keep per project (older ones are pruned).
 const GLB_KEEP = env.GLB_KEEP
+
+// A scene links to the project's imported textures and models by reference;
+// the client gets short-lived signed links, and only for this project's files
+// (a reference to anyone else's file is left unsigned, so it opens nothing).
+const signScene = <T>(scene: T, projectId: string) =>
+  signUrlsDeep(scene, (key) => key.startsWith(projectFilePrefix(projectId)))
 
 const isUniqueClash = (err: unknown) =>
   err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
@@ -130,7 +140,11 @@ export const convertProject = async (req: Request<IdParams>, res: Response) => {
   res.status(201).json({
     message: 'Converted to 3D scene',
     job: { id: job.id, status: 'completed' },
-    scene: { id: created.id, version: created.version, sceneData: scene },
+    scene: {
+      id: created.id,
+      version: created.version,
+      sceneData: await signScene(scene, project.id),
+    },
   })
 }
 
@@ -145,7 +159,8 @@ export const saveScene = async (req: Request<IdParams, unknown, SaveSceneBody>, 
   const projectId = req.params.id
   await assertOwnsProject(projectId, currentUserId(req))
 
-  const sceneData = assignAssetRooms(rawScene)
+  // Links the client holds are signed and expire: store the references.
+  const sceneData = assignAssetRooms(unsignUrlsDeep(rawScene))
   const metadataField = metadata ? { metadata: metadata as Prisma.InputJsonValue } : {}
   const versionConflict = (currentVersion: number) =>
     new ConflictError(
@@ -224,12 +239,12 @@ export const storeGlb = async (req: Request<IdParams>, res: Response) => {
     orderBy: { createdAt: 'desc' },
   })
   for (const stale of glbs.slice(GLB_KEEP)) {
-    const key = keyFromPublicUrl(stale.outputUrl)
+    const key = keyFromRef(stale.outputUrl)
     if (key) await deleteObject(key)
     await prisma.vrOutput.delete({ where: { id: stale.id } })
   }
 
-  res.status(201).json({ url, kept: Math.min(glbs.length, GLB_KEEP) })
+  res.status(201).json({ url: await signUrl(url), kept: Math.min(glbs.length, GLB_KEEP) })
 }
 
 // GET /api/projects/:id/glb → the latest stored GLB URL for this project.
@@ -243,7 +258,7 @@ export const getLatestGlb = async (req: Request<IdParams>, res: Response) => {
   })
   if (!latest) throw new NotFoundError('No GLB exported yet.', 'GLB_NOT_FOUND')
 
-  res.status(200).json({ url: latest.outputUrl, createdAt: latest.createdAt })
+  res.status(200).json({ url: await signUrl(latest.outputUrl), createdAt: latest.createdAt })
 }
 
 // GET /api/projects/:id/scene → the latest active scene-v1 for this project.
@@ -264,7 +279,7 @@ export const getActiveScene = async (req: Request<IdParams>, res: Response) => {
     scene: {
       id: scene.id,
       version: scene.version,
-      sceneData: scene.sceneData,
+      sceneData: await signScene(scene.sceneData, projectId),
       metadata: scene.metadata,
     },
   })
@@ -283,5 +298,5 @@ export const uploadProjectFile = async (req: Request<IdParams>, res: Response) =
     body: req.file.buffer,
     contentType: req.file.mimetype,
   })
-  res.status(201).json({ url })
+  res.status(201).json({ url: await signUrl(url) })
 }

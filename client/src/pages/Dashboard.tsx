@@ -20,8 +20,15 @@ function Dashboard() {
   const [isModal3DOpen, setIsModal3DOpen] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
   const { projects, isLoading, loadError } = useProjects()
-  const { isCreating, importError, clearImportError, create2D, create3D, importFloorPlan } =
-    useProjectActions()
+  const {
+    isCreating,
+    importError,
+    importJob,
+    clearImportError,
+    create2D,
+    create3D,
+    importFloorPlan,
+  } = useProjectActions()
 
   useEffect(() => {
     // Auth is already guaranteed by ProtectedRoute; just hydrate the user.
@@ -133,6 +140,7 @@ function Dashboard() {
         open={isImportOpen}
         busy={isCreating}
         error={importError}
+        job={importJob}
         onClose={closeImport}
         onImport={importFloorPlan}
         onFileChange={clearImportError}

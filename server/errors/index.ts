@@ -36,6 +36,14 @@ export class UnauthorizedError extends AppError {
   }
 }
 
+// 403: the request is understood but not allowed (e.g. a file link that is
+// unsigned, tampered with or expired).
+export class ForbiddenError extends AppError {
+  constructor(message = 'You are not allowed to do that.', code = 'FORBIDDEN') {
+    super(403, code, message)
+  }
+}
+
 // 404: doesn't exist, or isn't the caller's (never confirm someone else's ids).
 export class NotFoundError extends AppError {
   constructor(message = 'Not found.', code = 'NOT_FOUND', details?: unknown) {

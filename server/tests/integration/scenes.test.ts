@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { prisma } from '../../config/db'
 import { env } from '../../config/env'
 import type { SceneV1 } from '../../services/converter'
+import { signUrl } from '../../services/storage'
 import { api, convertedProject, createProject, errorOf, signUp, twoRoomCanvas } from './helpers'
 
 // The first bytes of a real PNG: uploads are checked by content, not just name.
@@ -106,6 +107,38 @@ describe('scene save and load', () => {
     expect(saved.body.scene.sceneData.assets[0].roomId).toBe(bedroom.id)
   })
 
+  test('texture links are stored as references and signed again on load, for own files only', async () => {
+    const user = await signUp()
+    const { projectId, scene, version } = await convertedProject(user)
+    const mine = `/uploads/project-files/${projectId}/1-wood.png`
+    const theirs = '/uploads/project-files/some-other-project/1-secret.png'
+    const link = await signUrl(mine)
+    expect(link).toMatch(/\?exp=\d+&sig=/)
+
+    // The client sends back the signed link it was given, and a link to a file
+    // that belongs to another project.
+    const materials = [
+      { id: 'm1', textureUrl: link },
+      { id: 'm2', textureUrl: theirs },
+    ]
+    await api()
+      .put(`/api/projects/${projectId}/scene`)
+      .set(user.auth)
+      .send({ sceneData: { ...scene, materials }, baseVersion: version })
+      .expect(200)
+
+    const row = await prisma.scene.findFirstOrThrow({ where: { projectId, isActive: true } })
+    expect((row.sceneData as unknown as SceneV1).materials).toEqual([
+      { id: 'm1', textureUrl: mine },
+      { id: 'm2', textureUrl: theirs },
+    ])
+
+    const loaded = (await api().get(`/api/projects/${projectId}/scene`).set(user.auth).expect(200))
+      .body.scene.sceneData as SceneV1
+    expect(loaded.materials![0].textureUrl).toMatch(/\?exp=\d+&sig=/)
+    expect(loaded.materials![1].textureUrl).toBe(theirs) // never signed: opens nothing
+  })
+
   test('a stale baseVersion is a 409 with the current version', async () => {
     const user = await signUp()
     const { projectId, scene, version } = await convertedProject(user)
@@ -178,13 +211,19 @@ describe('GLB exports and project files', () => {
     }
 
     expect(await prisma.vrOutput.count({ where: { projectId } })).toBe(env.GLB_KEEP)
+    const bare = (url: string) => url.split('?')[0]
     const onDisk = (url: string) =>
-      fs.existsSync(path.join(env.UPLOAD_DIR, url.replace('/uploads/', '')))
+      fs.existsSync(path.join(env.UPLOAD_DIR, bare(url).replace('/uploads/', '')))
     expect(onDisk(urls[0])).toBe(false)
     expect(onDisk(urls.at(-1)!)).toBe(true)
 
     const latest = await api().get(`/api/projects/${projectId}/glb`).set(user.auth).expect(200)
-    expect(latest.body.url).toBe(urls.at(-1))
+    expect(bare(latest.body.url)).toBe(bare(urls.at(-1)!))
+    await api().get(latest.body.url).expect(200)
+    await api().get(bare(latest.body.url)).expect(403)
+    // The database keeps the reference, never a link.
+    const stored = await prisma.vrOutput.findMany({ where: { projectId } })
+    expect(stored.every((r) => !r.outputUrl.includes('?'))).toBe(true)
   })
 
   test('stores models and textures imported in the 3D editor', async () => {
@@ -199,9 +238,10 @@ describe('GLB exports and project files', () => {
       })
       .expect(201)
     expect(res.body.url).toMatch(
-      new RegExp(`^/uploads/project-files/${projectId}/\\d+-wood_grain\\.png$`),
+      new RegExp(`^/uploads/project-files/${projectId}/\\d+-wood_grain\\.png\\?exp=\\d+&sig=`),
     )
     await api().get(res.body.url).expect(200)
+    await api().get(res.body.url.split('?')[0]).expect(403)
 
     const txt = await api()
       .post(`/api/projects/${projectId}/files`)

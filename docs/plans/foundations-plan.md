@@ -75,6 +75,20 @@ cd client && npm run check && npm run build && npm run e2e
 
 ---
 
+## Progress
+
+| # | Status | Notes |
+|---|---|---|
+| F1 | ✅ done | `_id` removed; new projects start as empty canvas-v2; `EditorSession`/`UserAsset` dropped (`AuditLog`, `SubscriptionPlan`/`UserSubscription`, `VrOutput` kept) |
+| F2 | ✅ done | contract types generated into `contracts/ts/` (`npm run contracts:types`) |
+| F3 | ✅ done (2026-11-15) | `EditorCanvas` logic → `editor/scene/{grid,camera,collision,pick}.ts`; `Dashboard` → `pages/dashboard/` hooks + `components/dashboard/`; e2e `dashboard.spec.ts` + `e2e/fakeAiService.mjs` (fake AI service for upload journeys). `SystemStatus`/`PropertiesPanel` deliberately left unsplit (optional). |
+| F4 | ✅ done (2026-11-15) | Upload → 202 + pending job; in-process worker `server/services/jobs/` (SKIP LOCKED claim, lease expiry, backoff retries for transport errors, no retry for detection failures); client polls `GET /api/jobs/:id` (`pollJob.ts`) with a progress bar. No schema change. |
+| F5 | ✅ done (2026-11-15) | `server/services/storage/` = driver interface + local and R2 drivers (`STORAGE_DRIVER`). DB/scene JSON keep references (`/uploads/<key>`); API signs on read (local HMAC `?exp&sig`, R2 presigned), unsigns on scene save; signing scoped to the project's own files. Decisions: start fresh (no migration of old uploads), sign-on-read. Job metadata no longer carries `floorPlanUrl`. No schema change. |
+| F6–F9 | not started | |
+
+Known flake: `client/src/App.test.tsx` ("Log In" not found) can fail in the full `test:coverage` run
+though it passes alone; re-run before treating it as real.
+
 ## 2. Workstreams (do them in this order)
 
 Each workstream lists: goal · why · scope · steps · done-when · decisions. Keep `docs/05` current as

@@ -78,6 +78,48 @@ test('imports a floor plan: the detected walls land in the 2D editor', async ({
   expect(canvas.openings).toHaveLength(1)
 })
 
+test('shows the detection progress while a slow plan is processed', async ({ page, user, api }) => {
+  void user
+  await page.goto('/dashboard')
+  await page.getByRole('heading', { name: 'Import Floor Plan' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Floor-plan image').setInputFiles({
+    name: 'slow-plan.png',
+    mimeType: 'image/png',
+    buffer: PNG,
+  })
+  await dialog.getByRole('button', { name: 'Import' }).click()
+
+  // The request has returned, the editor has not opened: the job is running.
+  await expect(dialog.getByRole('progressbar')).toBeVisible()
+  await expect(dialog.getByText('Detecting walls…')).toBeVisible()
+  await expect(page).toHaveURL(/\/dashboard$/)
+
+  await expect(page).toHaveURL(/\/editor\/2d\/[\w-]+$/)
+  const id = page.url().split('/').pop()!
+  await expect(page.locator('.save-status')).toHaveText('Saved')
+  expect((await api.canvas(id)).walls).toHaveLength(4)
+})
+
+test('a plan with no detectable walls still opens the editor, and says why', async ({
+  page,
+  user,
+}) => {
+  void user
+  await page.goto('/dashboard')
+  await page.getByRole('heading', { name: 'Import Floor Plan' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Floor-plan image').setInputFiles({
+    name: 'blank.png',
+    mimeType: 'image/png',
+    buffer: PNG,
+  })
+  await dialog.getByRole('button', { name: 'Import' }).click()
+
+  await expect(page).toHaveURL(/\/editor\/2d\/[\w-]+$/)
+  await expect(page.getByText('No walls found in this image')).toBeVisible()
+})
+
 test('rejects a file that is not an image and leaves no project behind', async ({ page, user }) => {
   void user
   await page.goto('/dashboard')

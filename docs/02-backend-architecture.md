@@ -150,9 +150,17 @@ in place.
   the `Job`/`VrOutput`.
 
 ### Module 5 — Image Detection *(Path B)*
-- `POST /projects/:id/upload-floor-plan` stores the image, creates a `Job`, and calls the FastAPI service
-  (`POST /process-floor-plan`), which returns a **`detection-v1`** result in image pixels. The call is
-  synchronous today (bounded by `AI_SERVICE_TIMEOUT_MS`); it moves to the DB queue if detection gets slow.
+- `POST /projects/:id/upload-floor-plan` stores the image, creates a pending `Job` and answers **202**
+  at once. The **job worker** (`server/services/jobs/`, started by `server.ts`; `JOB_WORKER=off` for an
+  API-only process) claims the job with `SELECT … FOR UPDATE SKIP LOCKED` under a lease, calls the FastAPI
+  service (`POST /process-floor-plan`, bounded by `AI_SERVICE_TIMEOUT_MS`), which returns a
+  **`detection-v1`** result in image pixels, bridges it to canvas-v2 and completes the job in one
+  transaction. The client follows the job with `GET /api/jobs/:id` (`status`, `progress`).
+- **Retries.** Transport failures (service unreachable, timeout, 5xx) retry with backoff (5 s, 10 s, 20 s…
+  up to `maxAttempts`, default 3); "detection failed", an invalid detection or a project edited meanwhile
+  fail at once (`errorCode`: `DETECTION_FAILED`, `INVALID_DETECTION`, `PROJECT_NOT_EMPTY`,
+  `RETRIES_EXHAUSTED`…). A job whose worker died is claimed again when its lease expires
+  (`AI_SERVICE_TIMEOUT_MS` + 60 s), or failed (`WORKER_LOST`) if it had no attempts left.
 - **The image travels in the request** (`multipart/form-data`: `jobId`, `projectId`, `image`), so the AI
   service never calls back into the API. It can therefore run on another machine — the GPU PC, behind a
   Cloudflare Tunnel (`03` §3) — and needs no access to blob storage.

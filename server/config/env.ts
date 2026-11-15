@@ -48,12 +48,22 @@ const schema = z
       .optional()
       .transform((k) => k?.replace(/\\n/g, '\n')),
 
-    // Where uploads are stored on local disk (until storage moves to R2).
-    // Relative paths are from the server folder.
+    // Where uploads live (services/storage): "local" = a folder on this machine
+    // (development and tests), "r2" = a private Cloudflare R2 bucket.
+    STORAGE_DRIVER: z.enum(['local', 'r2']).default('local'),
+    // The local driver's folder. Relative paths are from the server folder.
     UPLOAD_DIR: z
       .string()
       .default('uploads')
       .transform((dir) => path.resolve(__dirname, '..', dir)),
+    // Cloudflare R2 (S3 API), required when STORAGE_DRIVER=r2.
+    R2_ENDPOINT_URL: z.url().optional(),
+    R2_ACCESS_KEY_ID: z.string().optional(),
+    R2_SECRET_ACCESS_KEY: z.string().optional(),
+    R2_BUCKET_NAME: z.string().optional(),
+    // How long a signed file link stays valid (seconds). Files are private:
+    // the API hands out signed links, which stop working after this.
+    SIGNED_URL_TTL_S: z.coerce.number().int().min(60).max(604_800).default(3600),
 
     // How many most-recent GLB exports to keep per project.
     GLB_KEEP: z.coerce.number().int().min(1).default(2),
@@ -65,14 +75,31 @@ const schema = z
     FASTAPI_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
     AI_SERVICE_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
 
+    // The background job worker (services/jobs), started by server.ts. "off" runs
+    // an API-only process (jobs then wait for a worker elsewhere).
+    JOB_WORKER: z.enum(['on', 'off']).default('on'),
+    // How often an idle worker looks for work.
+    JOB_POLL_MS: z.coerce.number().int().min(50).default(1000),
+
     // Which furniture recommender to use (services/recommender).
     RECOMMENDER: z.string().optional(),
   })
   .superRefine((env, ctx) => {
-    if (env.NODE_ENV !== 'production') return
     const demand = (ok: boolean, path: string, message: string) => {
       if (!ok) ctx.addIssue({ code: 'custom', path: [path], message })
     }
+    if (env.STORAGE_DRIVER === 'r2') {
+      const needed = [
+        'R2_ENDPOINT_URL',
+        'R2_ACCESS_KEY_ID',
+        'R2_SECRET_ACCESS_KEY',
+        'R2_BUCKET_NAME',
+      ]
+      for (const name of needed) {
+        demand(Boolean(env[name as keyof typeof env]), name, 'is required when STORAGE_DRIVER=r2')
+      }
+    }
+    if (env.NODE_ENV !== 'production') return
     const longSecret = env.JWT_SECRET.length >= 32
     demand(longSecret, 'JWT_SECRET', 'must be at least 32 characters in production')
     demand(Boolean(env.FASTAPI_SECRET), 'FASTAPI_SECRET', 'is required in production')

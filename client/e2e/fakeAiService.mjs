@@ -1,10 +1,13 @@
 // A stand-in for the AI service in the end-to-end tests: answers
 // POST /process-floor-plan with a fixed detection-v1 (a 4 × 3 m room) and
-// refuses requests without the shared secret, like the real one.
+// refuses requests without the shared secret, like the real one. The image's file
+// name steers it: "slow" takes 2.5 s, "blank" reports that no walls were found.
 //
 //   node e2e/fakeAiService.mjs <port> <secret>
 import http from 'node:http'
 import process from 'node:process'
+import { Buffer } from 'node:buffer'
+import { setTimeout } from 'node:timers'
 
 const [port, secret] = [Number(process.argv[2]), process.argv[3]]
 
@@ -33,14 +36,20 @@ http
         req.resume()
         return send(401, { detail: 'bad secret' })
       }
-      req.resume()
-      req.on('end', () =>
-        send(200, {
-          status: 'completed',
-          detection,
-          metadata: { imageWidth: 400, imageHeight: 300, processingTimeMs: 1, method: 'fake' },
-        }),
-      )
+      const chunks = []
+      req.on('data', (chunk) => chunks.push(chunk))
+      req.on('end', () => {
+        const filename =
+          /filename="([^"]*)"/.exec(Buffer.concat(chunks).toString('latin1'))?.[1] ?? ''
+        const answer = filename.includes('blank')
+          ? { status: 'failed', error: 'No walls found in this image' }
+          : {
+              status: 'completed',
+              detection,
+              metadata: { imageWidth: 400, imageHeight: 300, processingTimeMs: 1, method: 'fake' },
+            }
+        setTimeout(() => send(200, answer), filename.includes('slow') ? 2500 : 0)
+      })
       return
     }
     send(404, { detail: 'not found' })

@@ -197,8 +197,16 @@ chore(deps): bump prisma to 6.4.1
 - **Dependencies:** CI runs `npm audit --omit=dev --audit-level=high` in client and server; fix findings
   with `npm audit fix` or an upgrade (the client pins `@grpc/grpc-js` via `overrides` until Firebase
   ships a fixed version).
-- **Known gaps** (tracked, not yet fixed): uploaded files are public to anyone with the URL (until
-  storage moves to R2 with signed URLs); the client keeps the session token in `localStorage`, so an
+- **Uploaded files are private** (`server/services/storage/`). `STORAGE_DRIVER=local|r2` picks the
+  backend (`SIGNED_URL_TTL_S` the link lifetime). The database and saved scenes hold a stable
+  *reference* (`/uploads/<key>`) that opens nothing; the API swaps it for a short-lived signed link
+  when it answers (`signUrl` / `signUrlsDeep`) and turns links back into references when the client
+  sends them (`unsignUrlsDeep` in `saveScene`). Rules: never put a signed link in the database; always
+  go through `putObject`/`getObject`/`deleteObject`; when signing something a client can influence
+  (scene JSON) pass an `allow` filter so a reference to someone else's file never becomes a link
+  (`signScene` allows only `project-files/<projectId>/`). Keys carry a user or project prefix
+  (`storage/keys.ts`). The furniture catalog is not an upload: it ships in `server/public` at `/static`.
+- **Known gaps** (tracked, not yet fixed): the client keeps the session token in `localStorage`, so an
   XSS bug would expose it — keep React's escaping, never `dangerouslySetInnerHTML` user content.
 - Client-side keys (e.g. Firebase web config) are public by nature but still belong in env config, not
   scattered through code.
@@ -323,7 +331,11 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
   (GTX 10xx) through RTX 40xx GPUs and falls back to CPU without an NVIDIA GPU. The first `uv sync`
   downloads ~2.5 GB.
 - **Local uploads are machine-local:** `server/uploads/` (floor plans, GLBs) is not in git, so projects
-  created on one machine show missing images/GLBs on another until storage moves to R2.
+  created on one machine show missing images/GLBs on another. With `STORAGE_DRIVER=r2` files live in
+  the bucket (existing local files were not migrated: start fresh). The R2 bucket needs a CORS rule
+  allowing GET from the frontend origin (textures and the trace image are fetched by the browser).
+  The R2 contract test runs only when `R2_TEST_ENDPOINT_URL`, `R2_TEST_ACCESS_KEY_ID`,
+  `R2_TEST_SECRET_ACCESS_KEY` and `R2_TEST_BUCKET_NAME` are set.
 - **Run commands:** API `npm run dev` (port 5001), client `npm run dev`, AI service
   `uv run uvicorn app.main:app --port 8000`, or everything backend via `docker compose up --build`.
   Tests: `npm test` in `server/`, `uv run pytest` in `Ai-service/`; `npm run check` in `client/` and
@@ -365,5 +377,11 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     `useProjectActions`, `importResult.ts`), rendering in `components/dashboard/` (project grid and
     the three dialogs). End-to-end tests that need floor-plan detection use the fake AI service
     `client/e2e/fakeAiService.mjs` (started by `playwright.config.ts`).
+  - Slow work runs as a **job**, not inside a request: the endpoint stores its input, creates a `Job`
+    and answers 202; `server/services/jobs/` (`queue.ts` claim/retry/lease, one `*Job.ts` handler per
+    job type, `worker.ts`) runs it; the client polls `GET /api/jobs/:id` (`pages/dashboard/pollJob.ts`).
+    Handlers throw `PermanentJobError` for outcomes retrying cannot change; any other error is retried.
+    Integration tests run the worker by calling `processNextJob()`; the worker itself is started only
+    from `server.ts`.
   New behaviour goes into the layer it belongs to, not back into the page. The DOM parts get
   component tests; the Konva and WebGL canvases are covered by the Playwright journeys.

@@ -38,7 +38,7 @@ xplor/
 | Database     | PostgreSQL (Neon) |
 | Auth         | Firebase Authentication + Firebase Admin + application JWT + bcrypt |
 | AI service   | Python 3.12, FastAPI, PyTorch + segmentation-models-pytorch, OpenCV, scikit-image (deps via uv) |
-| Blob storage | Local disk today; Cloudflare R2 planned (see `docs/03`) |
+| Blob storage | Private files behind signed links: local disk in dev, Cloudflare R2 in production (`STORAGE_DRIVER`) |
 
 ---
 

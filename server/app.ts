@@ -16,7 +16,7 @@ import assetRoutes from './routes/assetRoutes'
 import { errorHandler, notFoundHandler } from './middleware/errorHandler'
 import { requestLogger } from './middleware/requestLogger'
 import { apiLimiter, securityHeaders } from './middleware/security'
-import { STORAGE_ROOT } from './services/storage'
+import { localUploadsHandler } from './services/storage'
 
 export function createApp() {
   const app = express()
@@ -35,10 +35,9 @@ export function createApp() {
   // plan many times over. File uploads have their own limits (multer).
   app.use(express.json({ limit: '2mb' }))
 
-  // Local-disk uploads (floor plans etc.) served back out as static files.
-  // e.g. a file saved under floor-plans/<userId>/<file> is reachable at
-  // /uploads/floor-plans/<userId>/<file>
-  app.use('/uploads', express.static(STORAGE_ROOT, { dotfiles: 'deny', index: false }))
+  // Local-disk uploads are private: served only to links signed by the API
+  // (/uploads/<key>?exp=&sig=). With R2 the bucket serves its own presigned links.
+  if (env.STORAGE_DRIVER === 'local') app.use('/uploads', localUploadsHandler)
 
   // Files that ship with the app, e.g. the furniture catalog's models and
   // thumbnails at /static/furniture/<file> (listed by GET /api/assets).

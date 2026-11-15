@@ -2,11 +2,14 @@ import { useState } from 'react'
 import Button from '../ui/Button'
 import Field from '../ui/Field'
 import Modal from '../ui/Modal'
+import type { JobSummary } from '../../types/api'
 
 interface ImportModalProps {
   open: boolean
   busy: boolean
   error: string | null
+  // The detection job once the image is uploaded.
+  job: JobSummary | null
   onClose: () => void
   onImport: (name: string, file: File | null) => void
   // The user picked another file: the previous error no longer applies.
@@ -17,6 +20,7 @@ export default function ImportModal({
   open,
   busy,
   error,
+  job,
   onClose,
   onImport,
   onFileChange,
@@ -67,9 +71,26 @@ export default function ImportModal({
           {error}
         </p>
       )}
-      {busy && (
-        <p className="text-sm text-muted">Detecting walls… this can take up to 30 seconds.</p>
-      )}
+      {busy && <ImportProgress job={job} />}
     </Modal>
+  )
+}
+
+// What the import is doing: uploading, waiting its turn, detecting, or retrying.
+function ImportProgress({ job }: { job: JobSummary | null }) {
+  if (!job) return <p className="text-sm text-muted">Uploading…</p>
+  const waiting = job.status === 'pending'
+  const label = waiting
+    ? job.errorMessage
+      ? 'The detection service had a problem. Trying again shortly…'
+      : 'Waiting to start…'
+    : 'Detecting walls…'
+  return (
+    <div role="status" className="space-y-1">
+      <p className="text-sm text-muted">
+        {label} <span className="text-xs">This can take up to a minute.</span>
+      </p>
+      <progress className="w-full" max={100} value={job.progress} aria-label="Detection progress" />
+    </div>
   )
 }
