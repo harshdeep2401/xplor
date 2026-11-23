@@ -1,5 +1,6 @@
 import { prisma } from '../config/db'
 import { logger } from '../config/logger'
+import { reportError } from './errorTracking'
 import { deletePrefix } from './storage'
 
 // Remove a user and everything of theirs: the database rows (projects, scenes,
@@ -20,6 +21,7 @@ export async function deleteAccount(userId: string): Promise<void> {
   results.forEach((result, i) => {
     if (result.status === 'rejected') {
       logger.error({ err: result.reason, prefix: prefixes[i] }, 'Could not delete stored files')
+      reportError(result.reason, { tags: { area: 'storage' }, extra: { prefix: prefixes[i] } })
     }
   })
 }

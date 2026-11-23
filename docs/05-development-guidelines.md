@@ -180,6 +180,43 @@ chore(deps): bump prisma to 6.4.1
 - Development prints readable lines; production (the Docker image sets `NODE_ENV=production`) prints
   JSON. `LOG_LEVEL` picks the level; tests are silent.
 
+### Error tracking (Sentry)
+
+- **Off unless a DSN is set:** `SENTRY_DSN` (server), `VITE_SENTRY_DSN` (client). Without one nothing
+  leaves the machine and the code paths are no-ops, so development and tests need no account.
+- **Server** (`server/services/errorTracking/`): `initErrorTracking()` runs first in `server.ts`.
+  `reportError(err, { requestId, userId, tags })` is for errors nobody expected: `errorHandler` reports
+  every **5xx** (never 4xx: those are the user's mistakes) tagged `request_id` = the response's
+  `X-Request-Id`; the job worker reports failures that aren't a `PermanentJobError` (a bad image is not
+  a bug; the AI service being unreachable after every retry is); failed emails and file deletions are
+  reported too. Sentry's own handlers catch uncaught exceptions and unhandled rejections; `server.ts`
+  flushes before exiting. When you `logger.error` something unexpected, `reportError` it as well.
+- **Client** (`client/src/services/errorReporting/`): `initErrorReporting()` in `main.tsx` loads the
+  SDK on demand (it is not in the entry chunk). The `ErrorBoundary` reports render crashes; Sentry's
+  global handlers catch the rest. `apiClient` turns failed calls into breadcrumbs with their request id.
+  Errors that become a toast are expected and not reported.
+- **Scrubbing** (`scrub.ts`, one copy per package, kept in step): the user is an **id only**; cookies,
+  request bodies, query strings and all but a few headers are dropped; keys naming a secret are
+  redacted; emails and `?sig=`/`?token=` values in any text are masked; console breadcrumbs are off.
+  Never put personal data into `tags` or `extra` on purpose.
+- **Source maps:** the client build uploads them when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and
+  `SENTRY_PROJECT` are set in the environment of **the build that is deployed** (they are build-time
+  only, never `VITE_`), then deletes the `.map` files so they are not served. The server runs with `tsx`,
+  whose stack traces already point at the `.ts` sources: nothing to upload.
+
+### Audit trail
+
+- `server/services/audit.ts`: `recordAudit(req, { action, userId, metadata })` writes an `AuditLog` row
+  with the IP address and user agent. Actions: `auth.register`, `auth.login`, `auth.login_failed`
+  (`metadata.reason`), `auth.google_login`, `auth.logout`, `auth.password_reset_requested`,
+  `auth.password_reset`, `auth.email_verified`, `account.deleted`, `user.role_changed` (from
+  `npm run user:role`, no IP).
+- Never store emails, passwords, tokens or bodies there; the user is an id. Writing it never fails a
+  request (the error is logged and reported). A deleted user's rows keep `userId = null`
+  (`account.deleted` keeps the old id in `metadata.deletedUserId`).
+- Rows older than `AUDIT_RETENTION_DAYS` (default 90) are deleted at start-up and daily (`server.ts`).
+  There is no viewer yet: query the table.
+
 ### Security (server)
 
 - **Headers:** helmet on every response (nosniff, frame protection, HSTS, CSP, no `X-Powered-By`). Files
@@ -189,6 +226,11 @@ chore(deps): bump prisma to 6.4.1
   (10 / 15 min), mail-sending requests (5 / hour), floor-plan detection (20 / hour), other uploads (120 / 15 min). Over the limit → `429
   RATE_LIMITED` with `Retry-After`. Behind a proxy, set **`TRUST_PROXY`** or every user shares the
   proxy's allowance. `RATE_LIMIT=off` is refused in production.
+  - The counts live in memory by default (each process has its own). With more than one server
+    process, set `RATE_LIMIT_STORE=redis` and `REDIS_URL` (any Redis; `rediss://` for TLS) so they share
+    one count (`services/rateLimitStore.ts`, one key prefix per limiter). If Redis is unreachable, each
+    process falls back to counting in memory until it is back: limits get looser, never switched off,
+    and requests never wait on Redis.
 - **Uploads:** type allow-lists per route, size limits, and `checkFileContent` checks the file's first
   bytes really are PNG / JPEG / WEBP / GLB. Storage keys can't escape `UPLOAD_DIR`. JSON bodies are
   capped at 2 MB.
@@ -231,7 +273,7 @@ chore(deps): bump prisma to 6.4.1
   (scene JSON) pass an `allow` filter so a reference to someone else's file never becomes a link
   (`signScene` allows only `project-files/<projectId>/`). Keys carry a user or project prefix
   (`storage/keys.ts`). The furniture catalog is not an upload: it ships in `server/public` at `/static`.
-- **Known gaps** (tracked, not yet fixed): React's escaping is still the rule � never
+- **Known gaps** (tracked, not yet fixed): React's escaping is still the rule — never
   `dangerouslySetInnerHTML` user content. A local account that is never email-confirmed can be linked
   to a Google sign-in for the same address (account pre-hijacking); fixing it means requiring
   confirmation before linking.
@@ -410,5 +452,12 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     Handlers throw `PermanentJobError` for outcomes retrying cannot change; any other error is retried.
     Integration tests run the worker by calling `processNextJob()`; the worker itself is started only
     from `server.ts`.
+  - Cross-cutting server services: `services/errorTracking/` (Sentry, `reportError`),
+    `services/rateLimitStore.ts` (memory or Redis counts for the limiters in `middleware/security.ts`),
+    `services/audit.ts` (security events into `AuditLog`). `server/instrument.ts` is imported first by
+    `server.ts`. On the client, `services/errorReporting/` (lazy Sentry SDK in `sdk.ts`).
+  - Optional external services are tested when a test instance is configured and skipped otherwise:
+    `R2_TEST_*` (storage contract) and `TEST_REDIS_URL` (Redis store; CI runs a Redis service, locally
+    `docker run --rm -d -p 6390:6379 redis:7-alpine` and `TEST_REDIS_URL=redis://127.0.0.1:6390`).
   New behaviour goes into the layer it belongs to, not back into the page. The DOM parts get
   component tests; the Konva and WebGL canvases are covered by the Playwright journeys.

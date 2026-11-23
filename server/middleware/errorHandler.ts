@@ -10,6 +10,7 @@ import {
   NotFoundError,
   PayloadTooLargeError,
 } from '../errors'
+import { reportError } from '../services/errorTracking'
 
 // The single place that turns errors into responses. Everything else throws
 // (see errors/index.ts); nothing else calls res.status(4xx/5xx).
@@ -85,6 +86,15 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     // The request log line (middleware/requestLogger.ts) carries the error and
     // its stack; the client only ever sees the safe message.
     res.err = err instanceof Error ? err : new Error(String(err))
+    // Unexpected: also to error tracking, findable by the response's X-Request-Id.
+    // The route is the pattern (/api/projects/:id), never ids or queries.
+    reportError(err, {
+      requestId: req.id === undefined ? undefined : String(req.id),
+      userId: req.user?.id,
+      tags: {
+        route: `${req.method} ${req.route ? req.baseUrl + String(req.route.path) : '(no route)'}`,
+      },
+    })
   } else if (error.status !== 404) {
     req.log?.debug({ code: error.code, details: error.details }, error.message)
   }

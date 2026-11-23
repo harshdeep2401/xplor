@@ -23,7 +23,8 @@ Monorepo on Windows:
 2. `docs/plans/foundations-plan.md`: the current work plan. Read §0 (ground rules), §1 and the
    **Progress table** first. Work one workstream at a time, then STOP so the user can review and commit.
 3. `docs/plans/product-plan.md`: the product roadmap that follows the foundations plan.
-4. `docs/plans/continue-from-f6.md`: the handoff written when F6 finished (state and notes for F7).
+4. `docs/plans/continue-from-f6.md`: the handoff written when F6 finished (its working notes still
+   apply; the State section below is newer).
 5. `docs/06-roadmap.md` (history), `contracts/README.md`.
 
 ## Hard rules (from the user, learned the hard way)
@@ -98,15 +99,18 @@ Playwright e2e. Details in `docs/05`.
 
 ## State (as of 2026-11-23)
 
-F1–F6 are done (F6 may still be uncommitted); F7 is next. The Progress table in
-`docs/plans/foundations-plan.md` is the source of truth. Decisions from F1–F6:
+F1–F7 are done (F7 may still be uncommitted); F8 is next. The Progress table in
+`docs/plans/foundations-plan.md` is the source of truth. Decisions from F1–F7:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
-  `UserAsset` dropped. `AuditLog` is unused so far (F7 may use it for security events).
+  `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).
 - Storage (F5): private files, signed links on read, local driver for dev/tests and R2 for production.
   Started fresh (no migration of old uploads). The furniture catalog stays public in `server/public`.
 - Auth (F6): httpOnly cookie session (`xplor_session`), sliding 7 days, logout revokes the token id,
   CSRF = SameSite + Origin check (no CSRF token), Resend for email, email confirmation does not block
   use. The first admin is made with `npm run user:role -- <email> admin`.
+- Runtime (F7): rate limits count in memory, or in any Redis via `RATE_LIMIT_STORE=redis` +
+  `REDIS_URL` (no provider chosen yet). Error tracking is Sentry, off unless `SENTRY_DSN` /
+  `VITE_SENTRY_DSN` is set; reports are scrubbed (user id only). `/ready` never checks the AI service.
 - Migration `20261115120000_auth_roles_tokens` is applied to the **test branch only**. Main needs
   `npm run db:deploy` after the user's explicit yes, and right before deploying the matching code.
 - Production now refuses to start without `MAIL_DRIVER=resend`, `RESEND_API_KEY`, a real `MAIL_FROM`

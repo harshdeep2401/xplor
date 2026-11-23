@@ -3,6 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import ErrorBoundary from './ErrorBoundary'
 
+// What would go to error reporting (services/errorReporting).
+const reportError = vi.hoisted(() => vi.fn())
+vi.mock('../services/errorReporting', () => ({ reportError }))
+
 function Bomb({ explode }: { explode: boolean }) {
   if (explode) throw new Error('WebGL context lost')
   return <p>Editor ready</p>
@@ -35,6 +39,11 @@ describe('ErrorBoundary', () => {
     expect(screen.getByText(/Your last saved work is safe/)).toBeInTheDocument()
     // Development builds show the cause.
     expect(screen.getByText('WebGL context lost')).toBeInTheDocument()
+    // And the crash is reported, with where in the page it happened.
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'WebGL context lost' }),
+      { tags: { area: 'render' }, extra: { componentStack: expect.any(String) } },
+    )
     expect(screen.getByRole('link', { name: 'Back to dashboard' })).toHaveAttribute(
       'href',
       '/dashboard',

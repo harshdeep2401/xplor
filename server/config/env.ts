@@ -34,6 +34,26 @@ const schema = z
     TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
     // Rate limiting (middleware/security.ts). "off" only for tests and load tests.
     RATE_LIMIT: z.enum(['on', 'off']).default('on'),
+    // Where the counts live: "memory" = in this process (development, tests, a
+    // single server), "redis" = shared by every server process (REDIS_URL).
+    // Any Redis works (redis:// or rediss:// for TLS).
+    RATE_LIMIT_STORE: z.enum(['memory', 'redis']).default('memory'),
+    REDIS_URL: z
+      .string()
+      .regex(/^rediss?:\/\//, 'must start with redis:// or rediss://')
+      .optional(),
+
+    // Error tracking (Sentry). Off unless SENTRY_DSN is set. Events carry the
+    // request id and a user id, never emails, cookies or request bodies
+    // (services/errorTracking).
+    SENTRY_DSN: z.url().optional(),
+    // Default: NODE_ENV.
+    SENTRY_ENVIRONMENT: z.string().optional(),
+    // The deployed version (a git SHA, say), to tell releases apart.
+    SENTRY_RELEASE: z.string().optional(),
+
+    // How long the audit trail (services/audit.ts) keeps its rows.
+    AUDIT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
 
     // The web app's address, used in the links emails carry (reset, verify).
     APP_URL: z.url().default('http://localhost:5173'),
@@ -115,6 +135,9 @@ const schema = z
         demand(Boolean(env[name as keyof typeof env]), name, 'is required when STORAGE_DRIVER=r2')
       }
     }
+    if (env.RATE_LIMIT_STORE === 'redis') {
+      demand(Boolean(env.REDIS_URL), 'REDIS_URL', 'is required when RATE_LIMIT_STORE=redis')
+    }
     if (env.MAIL_DRIVER === 'file') {
       demand(Boolean(env.MAIL_OUTBOX_DIR), 'MAIL_OUTBOX_DIR', 'is required when MAIL_DRIVER=file')
     }
@@ -134,6 +157,7 @@ const schema = z
   .transform((env) => ({
     ...env,
     LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),
+    SENTRY_ENVIRONMENT: env.SENTRY_ENVIRONMENT ?? env.NODE_ENV,
   }))
 
 export type Env = z.infer<typeof schema>

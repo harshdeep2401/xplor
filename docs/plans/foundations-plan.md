@@ -84,7 +84,9 @@ cd client && npm run check && npm run build && npm run e2e
 | F3 | ✅ done (2026-11-15) | `EditorCanvas` logic → `editor/scene/{grid,camera,collision,pick}.ts`; `Dashboard` → `pages/dashboard/` hooks + `components/dashboard/`; e2e `dashboard.spec.ts` + `e2e/fakeAiService.mjs` (fake AI service for upload journeys). `SystemStatus`/`PropertiesPanel` deliberately left unsplit (optional). |
 | F4 | ✅ done (2026-11-15) | Upload → 202 + pending job; in-process worker `server/services/jobs/` (SKIP LOCKED claim, lease expiry, backoff retries for transport errors, no retry for detection failures); client polls `GET /api/jobs/:id` (`pollJob.ts`) with a progress bar. No schema change. |
 | F5 | ✅ done (2026-11-15) | `server/services/storage/` = driver interface + local and R2 drivers (`STORAGE_DRIVER`). DB/scene JSON keep references (`/uploads/<key>`); API signs on read (local HMAC `?exp&sig`, R2 presigned), unsigns on scene save; signing scoped to the project's own files. Decisions: start fresh (no migration of old uploads), sign-on-read. Job metadata no longer carries `floorPlanUrl`. No schema change. |
-| F6–F9 | not started | |
+| F6 | ✅ done (2026-11-15) | httpOnly cookie session (sliding 7 days), logout revokes the token id, CSRF = SameSite + Origin check, roles (`requireAdmin`), password reset + email confirmation (Resend), delete account. Migration `20261115120000_auth_roles_tokens` on the test branch only until the user runs `db:deploy`. |
+| F7 | ✅ done (2026-11-23) | Rate limits: `RATE_LIMIT_STORE` (`memory` or `redis`) + `REDIS_URL` (any Redis; no provider chosen), memory fallback while Redis is down. Sentry in server + client (off without a DSN; request-id tags, PII scrubbed, lazy client SDK, source maps from the deployed build). `/ready` stays DB-only; System Status already showed AI reachability (component test added). Audit trail of security events in `AuditLog` with 90-day purge. No schema change. |
+| F8–F9 | not started | |
 
 Known flake: `client/src/App.test.tsx` ("Log In" not found) can fail in the full `test:coverage` run
 though it passes alone; re-run before treating it as real.

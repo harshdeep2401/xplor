@@ -29,7 +29,7 @@ function appWith(limiter: express.RequestHandler) {
 
 describe('rate limits', () => {
   test('after the limit: 429 RATE_LIMITED with Retry-After and RateLimit headers', async () => {
-    const app = appWith(createLimiter({ what: 'tries', limit: 2, windowMs: 60_000 }))
+    const app = appWith(createLimiter({ name: 't', what: 'tries', limit: 2, windowMs: 60_000 }))
     const first = await request(app).get('/ok').expect(200)
     expect(first.headers['ratelimit-policy']).toBeDefined()
     await request(app).get('/ok').expect(200)
@@ -45,6 +45,7 @@ describe('rate limits', () => {
   test('failuresOnly: successful requests never use up the allowance', async () => {
     const app = appWith(
       createLimiter({
+        name: 't',
         what: 'sign-in attempts',
         limit: 2,
         windowMs: 15 * 60_000,
@@ -62,7 +63,7 @@ describe('rate limits', () => {
 
   test('RATE_LIMIT=off switches every limiter off', async () => {
     mutableEnv.RATE_LIMIT = 'off'
-    const app = appWith(createLimiter({ what: 'tries', limit: 1, windowMs: 60_000 }))
+    const app = appWith(createLimiter({ name: 't', what: 'tries', limit: 1, windowMs: 60_000 }))
     for (let i = 0; i < 3; i++) await request(app).get('/ok').expect(200)
   })
 })

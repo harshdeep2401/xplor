@@ -14,8 +14,13 @@ vi.mock('../../services/aiService', () => ({
   getAiStatus: async () => ({ reachable: false, error: 'not in tests' }),
 }))
 
+// What would go to error tracking.
+const reportError = vi.hoisted(() => vi.fn())
+vi.mock('../../services/errorTracking', () => ({ reportError }))
+
 beforeEach(() => {
   processFloorPlan.mockReset()
+  reportError.mockReset()
 })
 
 const detection = {
@@ -138,6 +143,8 @@ describe('running a floor-plan job', () => {
     // Not due yet: the worker leaves it alone.
     expect(await processNextJob('w')).toBe(false)
     expect(processFloorPlan).toHaveBeenCalledTimes(1)
+    // A retry is not worth an alert.
+    expect(reportError).not.toHaveBeenCalled()
 
     // Fast-forward the backoff twice more: the third attempt is the last.
     for (let attempt = 2; attempt <= 3; attempt++) {
@@ -151,6 +158,12 @@ describe('running a floor-plan job', () => {
       errorMessage: 'Could not reach the AI service',
     })
     expect(processFloorPlan).toHaveBeenCalledTimes(3)
+    // Failing for good after every retry is.
+    expect(reportError).toHaveBeenCalledTimes(1)
+    expect(reportError.mock.calls[0][1]).toEqual({
+      tags: { area: 'jobs', jobType: FLOOR_PLAN_JOB },
+      extra: { jobId: job.id },
+    })
   })
 
   test('a transient failure followed by success completes the job', async () => {
@@ -199,6 +212,8 @@ describe('running a floor-plan job', () => {
       errorCode: 'INVALID_JOB_INPUT',
     })
     expect(processFloorPlan).not.toHaveBeenCalled()
+    // A permanent failure is about the input, not a bug: not reported.
+    expect(reportError).not.toHaveBeenCalled()
   })
 })
 

@@ -79,3 +79,25 @@ test('storage defaults to local disk; R2 needs all of its settings', async () =>
   })
   assert.equal(r2.STORAGE_DRIVER, 'r2')
 })
+
+test('rate limits count in memory by default; redis needs REDIS_URL', async () => {
+  const { loadEnv } = await import('./env')
+  assert.equal(loadEnv(base).RATE_LIMIT_STORE, 'memory')
+  assert.throws(() => loadEnv({ ...base, RATE_LIMIT_STORE: 'redis' }), /REDIS_URL/)
+  assert.throws(
+    () => loadEnv({ ...base, RATE_LIMIT_STORE: 'redis', REDIS_URL: 'http://x' }),
+    /REDIS_URL/,
+  )
+  const redis = loadEnv({ ...base, RATE_LIMIT_STORE: 'redis', REDIS_URL: 'rediss://h:6379' })
+  assert.equal(redis.REDIS_URL, 'rediss://h:6379')
+})
+
+test('error tracking is off without a DSN; its environment defaults to NODE_ENV', async () => {
+  const { loadEnv } = await import('./env')
+  const env = loadEnv(base)
+  assert.equal(env.SENTRY_DSN, undefined)
+  assert.equal(env.SENTRY_ENVIRONMENT, 'development')
+  assert.equal(loadEnv({ ...base, SENTRY_ENVIRONMENT: 'staging' }).SENTRY_ENVIRONMENT, 'staging')
+  assert.throws(() => loadEnv({ ...base, SENTRY_DSN: 'not a url' }), /SENTRY_DSN/)
+  assert.equal(env.AUDIT_RETENTION_DAYS, 90)
+})

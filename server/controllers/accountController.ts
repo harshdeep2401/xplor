@@ -1,11 +1,15 @@
 import type { Request, Response } from 'express'
 import bcrypt from 'bcryptjs'
 import { prisma } from '../config/db'
-import { logger } from '../config/logger'
 import { BadRequestError, ConflictError, ForbiddenError } from '../errors'
 import { consumeAuthToken } from '../services/authTokens'
-import { sendPasswordResetEmail, sendVerificationEmail } from '../services/accountEmails'
+import {
+  reportMailFailure,
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from '../services/accountEmails'
 import { deleteAccount } from '../services/accountDeletion'
+import { recordAudit } from '../services/audit'
 import { clearSessionCookie } from '../services/sessionCookie'
 import type {
   DeleteAccountBody,
@@ -27,8 +31,9 @@ const invalidLink = () =>
 const forgotPassword = async (req: Request<object, unknown, ForgotPasswordBody>, res: Response) => {
   const user = await prisma.user.findUnique({ where: { email: req.body.email } })
   if (user) {
+    await recordAudit(req, { action: 'auth.password_reset_requested', userId: user.id })
     await sendPasswordResetEmail(user).catch((err: unknown) =>
-      logger.error({ err, userId: user.id }, 'Could not send the password reset email'),
+      reportMailFailure(err, user.id, 'Could not send the password reset email'),
     )
   }
   res
@@ -54,6 +59,7 @@ const resetPassword = async (req: Request<object, unknown, ResetPasswordBody>, r
       authProvider: user.googleId ? 'local-google' : user.authProvider,
     },
   })
+  await recordAudit(req, { action: 'auth.password_reset', userId })
   clearSessionCookie(res)
   res.status(200).json({ message: 'Your password has been changed. Please sign in.' })
 }
@@ -73,10 +79,11 @@ const resendVerification = async (req: Request, res: Response) => {
 const verifyEmail = async (req: Request<object, unknown, VerifyEmailBody>, res: Response) => {
   const userId = await consumeAuthToken(req.body.token, 'email_verify')
   if (!userId) throw invalidLink()
-  await prisma.user.updateMany({
+  const { count } = await prisma.user.updateMany({
     where: { id: userId, emailVerifiedAt: null },
     data: { emailVerifiedAt: new Date() },
   })
+  if (count > 0) await recordAudit(req, { action: 'auth.email_verified', userId })
   res.status(200).json({ message: 'Your email address is confirmed.' })
 }
 
@@ -97,6 +104,12 @@ const deleteMyAccount = async (req: Request<object, unknown, DeleteAccountBody>,
     if (!ok) throw new ForbiddenError('That password is not correct.', 'INVALID_PASSWORD')
   }
   await deleteAccount(user.id)
+  // The user row is gone: the event keeps the old id in its metadata.
+  await recordAudit(req, {
+    action: 'account.deleted',
+    userId: null,
+    metadata: { deletedUserId: user.id },
+  })
   clearSessionCookie(res)
   res.status(200).json({ message: 'Your account has been deleted.' })
 }

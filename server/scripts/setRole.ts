@@ -6,6 +6,7 @@
 // Administrators can open the System Status page. Runs against the database in
 // server/.env (DATABASE_URL), so it changes real accounts: check the email.
 import { prisma } from '../config/db'
+import { recordAudit } from '../services/audit'
 
 async function main() {
   const [email, role] = process.argv.slice(2)
@@ -19,6 +20,11 @@ async function main() {
     process.exit(1)
   }
   await prisma.user.update({ where: { id: user.id }, data: { role } })
+  await recordAudit(null, {
+    action: 'user.role_changed',
+    userId: user.id,
+    metadata: { from: user.role, to: role, via: 'cli' },
+  })
   console.log(`${user.email} is now ${role === 'admin' ? 'an administrator' : 'a normal user'}.`)
 }
 

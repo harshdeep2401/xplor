@@ -4,8 +4,8 @@ import { prisma } from '../config/db'
 import { firebaseAuth } from '../config/firebaseAdmin'
 import { signAppToken, verifyAppToken } from '../services/tokens'
 import { clearSessionCookie, readSessionCookie, setSessionCookie } from '../services/sessionCookie'
-import { sendVerificationEmail } from '../services/accountEmails'
-import { logger } from '../config/logger'
+import { reportMailFailure, sendVerificationEmail } from '../services/accountEmails'
+import { recordAudit } from '../services/audit'
 import {
   BadRequestError,
   ConflictError,
@@ -72,10 +72,11 @@ const registerUser = async (req: Request<object, unknown, RegisterBody>, res: Re
       authProvider: 'local',
     },
   })
+  await recordAudit(req, { action: 'auth.register', userId: user.id })
 
   // A failed email must not fail the sign-up: the account page can send it again.
   await sendVerificationEmail(user).catch((err: unknown) =>
-    logger.error({ err, userId: user.id }, 'Could not send the verification email'),
+    reportMailFailure(err, user.id, 'Could not send the verification email'),
   )
 
   startSession(res, 201, 'Account created successfully', user)
@@ -109,6 +110,7 @@ const googleLogin = async (req: Request<object, unknown, GoogleLoginBody>, res: 
   }
 
   let user = await prisma.user.findUnique({ where: { email } })
+  const newAccount = !user
 
   if (!user) {
     user = await prisma.user.create({
@@ -140,6 +142,7 @@ const googleLogin = async (req: Request<object, unknown, GoogleLoginBody>, res: 
     }
   }
 
+  await recordAudit(req, { action: 'auth.google_login', userId: user.id, metadata: { newAccount } })
   startSession(res, 200, 'Google login successful', user)
 }
 
@@ -150,19 +153,29 @@ const loginUser = async (req: Request<object, unknown, LoginBody>, res: Response
   const { email, password } = req.body
   const invalid = () => new UnauthorizedError('Incorrect email or password.', 'INVALID_CREDENTIALS')
 
+  // Failures are audited without the email typed: it may not be anyone's.
+  const failed = (userId: string | null, reason: string) =>
+    recordAudit(req, { action: 'auth.login_failed', userId, metadata: { reason } })
+
   const user = await prisma.user.findUnique({ where: { email } })
   if (!user) {
     await bcrypt.compare(password, DUMMY_HASH)
+    await failed(null, 'unknown_email')
     throw invalid()
   }
   if (!user.password) {
+    await failed(user.id, 'google_account')
     throw new BadRequestError(
       'This account uses Google sign-in. Continue with Google instead.',
       'USE_GOOGLE_SIGN_IN',
     )
   }
-  if (!(await bcrypt.compare(password, user.password))) throw invalid()
+  if (!(await bcrypt.compare(password, user.password))) {
+    await failed(user.id, 'wrong_password')
+    throw invalid()
+  }
 
+  await recordAudit(req, { action: 'auth.login', userId: user.id })
   startSession(res, 200, 'Login successful', user)
 }
 
@@ -180,6 +193,7 @@ const logoutUser = async (req: Request, res: Response) => {
     })
     // Revocations of tokens that have expired anyway are no longer needed.
     await prisma.revokedSession.deleteMany({ where: { expiresAt: { lt: new Date() } } })
+    await recordAudit(req, { action: 'auth.logout', userId: payload.id })
   }
   clearSessionCookie(res)
   res.status(200).json({ message: 'Signed out' })

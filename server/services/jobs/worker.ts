@@ -1,8 +1,10 @@
 import { randomUUID } from 'crypto'
 import { env } from '../../config/env'
 import { logger } from '../../config/logger'
+import { reportError } from '../errorTracking'
 import {
   claimNextJob,
+  PermanentJobError,
   completeJob,
   failAbandonedJobs,
   recordFailure,
@@ -44,8 +46,17 @@ export async function processNextJob(
     const result = await recordFailure(job, workerId, error)
     const message = error instanceof Error ? error.message : String(error)
     if (result === 'retry') log.warn({ err: error }, `Job failed, will retry: ${message}`)
-    else if (result === 'failed') log.error({ err: error }, `Job failed: ${message}`)
-    else log.warn('Job lease was lost before it failed; nothing recorded')
+    else if (result === 'failed') {
+      log.error({ err: error }, `Job failed: ${message}`)
+      // A permanent failure is about the input (no walls found); anything else
+      // (the AI service unreachable after every retry, a bug) needs a look.
+      if (!(error instanceof PermanentJobError)) {
+        reportError(error, {
+          tags: { area: 'jobs', jobType: job.jobType },
+          extra: { jobId: job.id },
+        })
+      }
+    } else log.warn('Job lease was lost before it failed; nothing recorded')
   }
   return true
 }
@@ -69,6 +80,7 @@ export function startJobWorker(pollMs = env.JOB_POLL_MS): JobWorker {
       } catch (error) {
         // The database being unreachable, say: wait and look again.
         logger.error({ err: error }, 'Job worker could not reach the queue')
+        reportError(error, { tags: { area: 'jobs' } })
       }
       if (!worked && running) {
         await new Promise<void>((resolve) => {

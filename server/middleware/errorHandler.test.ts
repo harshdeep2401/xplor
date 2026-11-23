@@ -1,8 +1,12 @@
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import multer from 'multer'
 import { Prisma } from '@prisma/client'
 import { z } from 'zod'
+
+// What would go to error tracking.
+const reportError = vi.hoisted(() => vi.fn())
+vi.mock('../services/errorTracking', () => ({ reportError }))
 
 const load = async () => {
   const { errorBody, errorHandler, notFoundHandler, toAppError } = await import('./errorHandler')
@@ -102,4 +106,41 @@ test('the handler answers with JSON, or hands off if headers are already out', a
   let notFound: unknown
   notFoundHandler(req, res as never, (err?: unknown) => (notFound = err))
   assert.equal((notFound as { code: string }).code, 'ROUTE_NOT_FOUND')
+})
+
+test('5xx errors go to error tracking with the request id and route pattern; 4xx never do', async () => {
+  const { errorHandler, BadRequestError, NotFoundError } = await load()
+  reportError.mockClear()
+  const req = {
+    id: 'req-9',
+    method: 'PUT',
+    baseUrl: '/api/projects',
+    route: { path: '/:id/scene' },
+    originalUrl: '/api/projects/p1/scene',
+    path: '/p1/scene',
+    user: { id: 'u1' },
+  } as never
+  const crash = new Error('db exploded')
+  const res = fakeRes()
+  errorHandler(crash, req, res as never, () => {})
+  assert.equal(res.statusCode, 500)
+  assert.equal(reportError.mock.calls.length, 1)
+  assert.equal(reportError.mock.calls[0][0], crash)
+  assert.deepEqual(reportError.mock.calls[0][1], {
+    requestId: 'req-9',
+    userId: 'u1',
+    tags: { route: 'PUT /api/projects/:id/scene' },
+  })
+
+  errorHandler(new BadRequestError('Nope.'), req, fakeRes() as never, () => {})
+  errorHandler(new NotFoundError(), req, fakeRes() as never, () => {})
+  assert.equal(reportError.mock.calls.length, 1)
+
+  // No matched route (a crash in middleware): still reported, without ids in the tag.
+  errorHandler(crash, { method: 'GET', path: '/x' } as never, fakeRes() as never, () => {})
+  assert.deepEqual(reportError.mock.calls[1][1], {
+    requestId: undefined,
+    userId: undefined,
+    tags: { route: 'GET (no route)' },
+  })
 })

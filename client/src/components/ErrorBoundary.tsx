@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import Button from './ui/Button'
 import { buttonClass } from './ui/buttonClass'
+import { reportError } from '../services/errorReporting'
 
 interface Props {
   children: ReactNode
@@ -32,6 +33,10 @@ export default class ErrorBoundary extends Component<Props, State> {
   override componentDidCatch(error: Error, info: ErrorInfo) {
     // eslint-disable-next-line no-console -- the developer's only trace of a render crash
     console.error('Render error:', error, info.componentStack)
+    reportError(error, {
+      tags: { area: 'render' },
+      extra: { componentStack: info.componentStack ?? null },
+    })
   }
 
   override render() {

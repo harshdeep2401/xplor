@@ -8,7 +8,10 @@ vi.mock('../../services/aiService', () => ({
 }))
 
 describe('health checks', () => {
-  test('live and ready (the test database answers)', async () => {
+  // The AI service is offline in these tests (mocked above, and
+  // FASTAPI_WEBHOOK_URL is a .invalid host): /ready must not depend on it, so the server stays in
+  // rotation while the GPU PC is off. Its reachability is on System Status only.
+  test('live and ready (the test database answers; the AI service is not consulted)', async () => {
     expect((await api().get('/live').expect(200)).body).toEqual({ status: 'ok' })
     expect((await api().get('/ready').expect(200)).body).toEqual({ status: 'ready' })
     await api().get('/').expect(200)
