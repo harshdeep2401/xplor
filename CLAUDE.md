@@ -1,0 +1,125 @@
+# XPLOR: context for Claude
+
+This file is loaded automatically at the start of every Claude Code session in this repo. It carries
+the working rules and project context that would otherwise live in one person's private memory.
+Keep it short and current. Detail belongs in `docs/`.
+
+## What this is
+
+XPLOR turns floor-plan images (and later DXF/DWG) into an editable 2D drawing and a furnished 3D
+scene. Target users are homeowners; the goal is a public beta.
+
+Monorepo on Windows:
+- `client/`: React 19, Vite 8, TypeScript strict, Tailwind. Konva 2D editor, react-three-fiber 3D editor.
+- `server/`: Express 5, Prisma 6, Neon Postgres, run with `tsx`.
+- `Ai-service/`: FastAPI + PyTorch (MiT-B3 segmentation), managed with `uv`.
+- `contracts/`: JSON Schemas (canvas-v2, scene-v1, detection-v1) shared by all three; TS types are
+  generated into `contracts/ts/` (`npm run contracts:types`).
+
+## Read first
+
+1. `docs/05-development-guidelines.md`: **the rulebook** (code style, validation, errors, testing,
+   logging, security, migrations, where things live).
+2. `docs/plans/foundations-plan.md`: the current work plan. Read §0 (ground rules), §1 and the
+   **Progress table** first. Work one workstream at a time, then STOP so the user can review and commit.
+3. `docs/plans/product-plan.md`: the product roadmap that follows the foundations plan.
+4. `docs/plans/continue-from-f6.md`: the handoff written when F6 finished (state and notes for F7).
+5. `docs/06-roadmap.md` (history), `contracts/README.md`.
+
+## Hard rules (from the user, learned the hard way)
+
+1. **Never run any git command**, not even `status`, `diff` or `log`. The user does all git. Tell them
+   what to commit. Rename or move files with plain file operations, never `git mv`.
+2. **Never touch the main database destructively.** Never run `prisma migrate dev`, `migrate reset` or
+   `db push` against `server/.env`'s `DATABASE_URL`. Main gets migrations only through
+   `npm run db:deploy`, and only after the user says yes in chat.
+3. **Tests use the Neon test branch** (`server/.env.test`, or `TEST_DATABASE_URL` in CI). Test configs
+   refuse to run if it is the same Neon endpoint as `server/.env`. Keep that guard.
+4. **Migration commands use Neon's direct host** (hostname without `-pooler`). Through the pooler,
+   Prisma's session settings leak onto pooled connections. Pattern: `server/scripts/checkMigrations.ts`.
+5. **LF line endings everywhere** (`.gitattributes` has `eol=lf`). Never preserve CRLF when editing.
+6. **Ask before decisions that are the user's** (marked **ASK USER** in the plans): product behaviour,
+   paid services, deleting data or tables, anything outward-facing. Give a recommendation with the question.
+7. **Report honestly.** Say what was verified (with numbers) and what was not. Never claim a check
+   passed without running it.
+8. Keep `npm run check` green in `client/` and `server/`. Raise coverage floors, never lower them.
+
+## Environment quirks
+
+- **Shell:** bash heredocs often fail here, and a python `str.replace` edit can silently not match
+  (verify it applied). Create files with the Write tool and edit with the Edit tool.
+- **Prisma client lock:** the user usually runs `npm run dev` in `server/`, which locks
+  `node_modules/.prisma/client/query_engine-windows.dll.node`, so `prisma generate` can fail and the
+  client goes stale silently (wrong defaults/types, no error). After any `schema.prisma` change,
+  compare `node_modules/.prisma/client/schema.prisma` with `prisma/schema.prisma`. If generate is
+  locked, ask before stopping the dev server.
+- **Migrations:** generate with `prisma migrate diff --from-migrations prisma/migrations
+  --to-schema-datamodel prisma/schema.prisma --shadow-database-url <test-branch DIRECT url with
+  schema=migration_check> --script`; apply to the test branch with `prisma migrate deploy` using the
+  direct URL; then `npm run db:check-migrations`.
+- **One shared test database:** never run server integration tests and Playwright e2e at the same time.
+- Full server `npm run check` ≈ 4 min; full e2e (`client`, `npm run e2e`) ≈ 4 min. Run them in the
+  background.
+- `client/src/App.test.tsx` can time out once in the full run and passes alone; re-run before
+  treating it as real.
+- **Browser checks:** Chrome on the user's PC (`DESKTOP-SV12RMI`; the other connected browser can't
+  reach its localhost) via the Chrome extension. Chrome autofills the user's real account on `/login`;
+  **never submit that form**. Register a throwaway user through `POST /api/auth/register` instead (the
+  session is now an httpOnly cookie, so drive the login in the page or set the cookie in the context),
+  and delete it afterwards. Prefer Playwright (`client/e2e`) for repeatable checks.
+
+## Deployment topology and constraints
+
+- All development is on the user's Windows PC (Quadro P6000, Pascal sm_61, so torch needs a cu126
+  build). The repo must stay runnable by anyone on Windows (uv for Python, npm for Node).
+- Target: Express server and client go to the cloud. The AI service (FastAPI + trained model) stays on
+  this PC and is reached through a Cloudflare Tunnel.
+- The model runs directly in PyTorch: **no ONNX**. **No OpenCV fallback**: if the model can't load,
+  the AI service reports itself unavailable. Weights (`Ai-service/Model/best.pt`) are shared via Google
+  Drive, not git.
+
+## Product decisions already made (don't re-ask)
+
+Homeowners first; user + Claude, public beta goal; free licensed 3D content; inputs = clean images +
+DXF/DWG; AI editor small and local (a small LLM on the GPU PC); managed hosting at roughly $0–25/mo;
+free beta with per-user quotas; multi-floor later. Full table in `docs/plans/product-plan.md` §1.
+Order: foundations F1–F9 first (F10, e2e in CI, only if asked), then P1 import accuracy → P2 realism →
+P3 walkthrough → P5 catalog/styles → P6 suggestions v2 → P7 public launch → P8 small AI editor → P4
+photoreal stills.
+
+## Code conventions (short)
+
+One repo-wide style: single quotes, no semicolons, width 100 (Prettier + ESLint, zero warnings). Zod
+for env, requests and responses. Errors are thrown from `server/errors/` and answered as
+`{ message, code, details? }`. pino logging with request ids; never log secrets or personal data.
+Pure logic lives in `client/src/editor/`, hooks in `client/src/pages/<area>/`, rendering in
+`client/src/components/`. Tests: Vitest unit + integration (server, Supertest), RTL + MSW (client),
+Playwright e2e. Details in `docs/05`.
+
+## State (as of 2026-11-23)
+
+F1–F6 are done (F6 may still be uncommitted); F7 is next. The Progress table in
+`docs/plans/foundations-plan.md` is the source of truth. Decisions from F1–F6:
+- Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
+  `UserAsset` dropped. `AuditLog` is unused so far (F7 may use it for security events).
+- Storage (F5): private files, signed links on read, local driver for dev/tests and R2 for production.
+  Started fresh (no migration of old uploads). The furniture catalog stays public in `server/public`.
+- Auth (F6): httpOnly cookie session (`xplor_session`), sliding 7 days, logout revokes the token id,
+  CSRF = SameSite + Origin check (no CSRF token), Resend for email, email confirmation does not block
+  use. The first admin is made with `npm run user:role -- <email> admin`.
+- Migration `20261115120000_auth_roles_tokens` is applied to the **test branch only**. Main needs
+  `npm run db:deploy` after the user's explicit yes, and right before deploying the matching code.
+- Production now refuses to start without `MAIL_DRIVER=resend`, `RESEND_API_KEY`, a real `MAIL_FROM`
+  and `APP_URL`.
+- Open items for the user: check git history for a committed real `.env` (rotate anything that leaked);
+  the local `JWT_SECRET` is weak (production refuses it); a CI `TEST_DATABASE_URL` secret may not be set.
+- Known gap (in docs/05): an unconfirmed local account can be linked by a later Google sign-in for
+  the same address.
+
+## Definition of done for a workstream
+
+Server `npm run check` (includes the contracts check) and `db:check-migrations` when the schema
+changed; client `npm run check`, `npm run build` and `npm run e2e`: all green and reported with
+numbers. New behaviour has tests at the right level. `docs/05`, `.env.example` and `contracts/README.md`
+updated where relevant, and the plan's Progress table updated. Finish with a short report (what
+changed, what was verified and what was not, files to commit, decisions needed), then stop.
