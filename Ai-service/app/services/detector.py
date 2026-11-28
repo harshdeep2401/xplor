@@ -11,14 +11,15 @@ HTTP 503; there is deliberately no automatic fallback between detectors.
 """
 
 import time
+from typing import Any, cast
 
 import cv2
 import numpy as np
+import numpy.typing as npt
 
 from app.config import settings
 from app.schemas import DetectionMetadata, DetectionResult
 from app.services import activity, opencv_detecter
-from app.services.errors import ModelUnavailable  # noqa: F401  (re-exported for the router)
 
 if settings.detector == "unet":
     # Only imported when used, so DETECTOR=opencv starts without loading torch.
@@ -37,7 +38,7 @@ def status() -> tuple[bool, str | None, str | None]:
     return segmenter.status()
 
 
-def decode_image(image_bytes: bytes) -> np.ndarray:
+def decode_image(image_bytes: bytes) -> npt.NDArray[np.uint8]:
     """Bytes -> BGR uint8 image, or ValueError for anything unusable."""
     arr = np.frombuffer(image_bytes, dtype=np.uint8)
     raw = cv2.imdecode(arr, cv2.IMREAD_UNCHANGED)
@@ -45,8 +46,7 @@ def decode_image(image_bytes: bytes) -> np.ndarray:
         raise ValueError("Could not decode image — unsupported or corrupt file")
     if raw.shape[0] * raw.shape[1] > settings.max_image_pixels:
         raise ValueError(
-            f"Image is {raw.shape[1]}x{raw.shape[0]} pixels; the limit is "
-            f"{settings.max_image_pixels:,} pixels"
+            f"Image is {raw.shape[1]}x{raw.shape[0]} pixels; the limit is {settings.max_image_pixels:,} pixels"
         )
 
     if raw.ndim == 3 and raw.shape[2] == 4:
@@ -55,17 +55,19 @@ def decode_image(image_bytes: bytes) -> np.ndarray:
         # on white paper) reads as something other than background.
         rgb = raw[..., :3].astype(np.float32)
         alpha = raw[..., 3:4].astype(np.float32) / 255.0
-        return (rgb * alpha + 255.0 * (1.0 - alpha)).astype(np.uint8)
+        on_white: npt.NDArray[np.uint8] = (rgb * alpha + 255.0 * (1.0 - alpha)).astype(np.uint8)
+        return on_white
 
     # IMREAD_COLOR also applies EXIF orientation, so phone photos come out
     # the same way up as the browser shows them in the editor's trace layer.
     img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
     if img is None:
         raise ValueError("Could not decode image — unsupported or corrupt file")
-    return img
+    # IMREAD_COLOR always gives 8-bit BGR.
+    return cast(npt.NDArray[np.uint8], img)
 
 
-def describe() -> tuple[dict | None, dict | None]:
+def describe() -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """(gpu, model) details for GET /status."""
     if settings.detector == "opencv":
         return None, None
@@ -74,15 +76,12 @@ def describe() -> tuple[dict | None, dict | None]:
 
 def detect(image_bytes: bytes) -> tuple[DetectionResult, DetectionMetadata]:
     img = decode_image(image_bytes)
-    if settings.detector == "opencv":
-        result = opencv_detecter.detect(img)
-    else:
-        result = _detect_unet(img)
+    result = opencv_detecter.detect(img) if settings.detector == "opencv" else _detect_unet(img)
     activity.record(result[1].processingTimeMs)
     return result
 
 
-def _detect_unet(img: np.ndarray) -> tuple[DetectionResult, DetectionMetadata]:
+def _detect_unet(img: npt.NDArray[np.uint8]) -> tuple[DetectionResult, DetectionMetadata]:
     start = time.monotonic()
     model = segmenter.get()  # raises ModelUnavailable
 

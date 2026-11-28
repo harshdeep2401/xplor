@@ -87,7 +87,7 @@ export async function runFloorPlanJob(
 
   const { imageWidth, imageHeight } = result.metadata ?? {}
   return {
-    metadata: result.metadata,
+    metadata: result.metadata ?? undefined,
     commit: async (tx) => {
       // The user may have started drawing while detection ran: never overwrite that.
       const current = await tx.project.findUnique({ where: { id: project.id } })

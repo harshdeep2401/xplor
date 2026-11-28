@@ -1,23 +1,24 @@
 import logging
 import socket
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-
 from pathlib import Path
 
 from fastapi import FastAPI, Response
 
 from app.config import settings
+from app.logs import RequestLogMiddleware, setup_logging
 from app.routers import floor_plan
 from app.schemas import HealthResponse, StatusResponse
 from app.security import ApiKeyMiddleware, config_error
 from app.services import activity, detector
 
-logging.basicConfig(level=logging.INFO)
+setup_logging(settings.log_level, settings.log_format)
 logger = logging.getLogger("xplor.ai_service")
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     problem = config_error()
     if problem:
         logger.error("Detection requests will be refused: %s", problem)
@@ -27,19 +28,23 @@ async def lifespan(app: FastAPI):
     yield
 
 
-docs_kwargs = {} if settings.enable_docs else {"docs_url": None, "redoc_url": None, "openapi_url": None}
-
+docs = settings.enable_docs
 app = FastAPI(
     title="XPLOR AI Service",
     description="Floor plan detection: 2D image -> structured wall/room JSON.",
     version="0.3.0",
     lifespan=lifespan,
-    **docs_kwargs,
+    docs_url="/docs" if docs else None,
+    redoc_url="/redoc" if docs else None,
+    openapi_url="/openapi.json" if docs else None,
 )
 
 # No CORS middleware on purpose: only the Node server calls this service
 # (server to server), never a browser.
 app.add_middleware(ApiKeyMiddleware)
+# Added last = outermost: every response, refused ones included, gets an
+# X-Request-Id and a log line.
+app.add_middleware(RequestLogMiddleware)
 
 app.include_router(floor_plan.router)
 

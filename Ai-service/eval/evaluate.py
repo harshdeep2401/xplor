@@ -1,114 +1,174 @@
 """
-Score detectors on CubiCasa5K plans with ground truth (docs/06, Phase 3b.1).
+Score the detectors on labelled plans: the yardstick for detection work (wall
+clean-up, new classes...). Same plans, same metrics, every run.
 
-    uv run python eval/evaluate.py --data C:/TrainXPLOR/data/processed/test [--limit 50]
+    uv run python eval/evaluate.py --data D:/TrainXPLOR/data/processed/test
+    uv run python eval/evaluate.py --data ... --limit 50 --detectors unet
+    uv run python eval/evaluate.py --data ... --save-baseline   (after a change is accepted)
 
-Each plan directory needs `img_c.png` (the plan) and `mask_c.png` (ground-truth
-class ids 0-4 as a palette PNG, same size). Three detectors are scored:
+Use the TEST split only: the model was trained on train/val, so scoring on
+those flatters it. Each plan directory needs `img_c.png` (the plan) and
+`mask_c.png` (ground-truth class ids 0-4 as a palette PNG, same size). DATA
+can also come from EVAL_DATA (environment or Ai-service/.env).
 
+Detectors:
   opencv  the classical heuristic
   unet    the trained model + vectorization (needs Model/best.pt)
-  oracle  vectorization applied to the GROUND-TRUTH mask: the best the
-          vectorizer can do with a perfect model, i.e. what it loses itself
+  oracle  vectorization of the GROUND-TRUTH mask: the best the vectorizer can
+          do with a perfect model, i.e. what the vectorizer itself loses
 
-Metrics, all on the detection-v1 output (what the server actually receives):
+Metrics (eval/metrics.py), all on the detection-v1 output the server receives:
+  walls    pixel precision / recall / F1 with a 3 px tolerance, IoU with
+           none, and the wall count's error against the oracle's count
+  doors    precision / recall / F1 of door centres matched to true door
+           blobs, and the count error; windows the same
+  rooms    the detection goes through the server's bridge and converter
+           (eval/bridge_rooms.ts); closed rooms in the 3D scene as a share of
+           the true rooms (capped at 100%), and the count error
 
-  walls     pixel F1 with a 3 px tolerance: detected walls are drawn at their
-            thickness and compared with the true wall+door+window pixels
-  doors     F1 of door centres matched to true door blobs (hit = centre within
-            half the true door's length, at least 10 px)
-  windows   same for windows
-  rooms     the detection is run through the server's own bridge and
-            converter (eval/bridge_rooms.ts) and the closed rooms in the 3D
-            scene are counted, against the true room count
-
-Writes a per-plan CSV and a Markdown summary to --out (default eval/results/).
+Writes to --out (default eval/results/, not committed): per_plan.csv,
+summary.json and summary.md. The summary's manifest (plans, weights, versions,
+an output hash) says whether two runs are comparable and whether they produced
+identical detections. eval/baseline.json (committed) is the reference: the
+summary shows the change against it.
 """
 
 import argparse
 import csv
+import hashlib
 import json
+import os
+import platform
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
+from dotenv import dotenv_values
 from PIL import Image
 
 SERVICE_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SERVICE_ROOT))
 
+from app.schemas import DetectionResult  # noqa: E402
 from app.services import opencv_detecter, segmenter, vectorize  # noqa: E402
 from app.services.detector import _detect_unet  # noqa: E402
-from app.services.vectorize import DOOR, ROOM, WALL, WINDOW  # noqa: E402
+from app.services.vectorize import DOOR, WALL, WINDOW  # noqa: E402
+from eval import metrics  # noqa: E402
 
 DETECTORS = ("opencv", "unet", "oracle")
-TOLERANCE_PX = 3
+BASELINE = SERVICE_ROOT / "eval" / "baseline.json"
+
+# Per-plan columns averaged into the summary, with their labels; the bold ones
+# are the headline numbers.
+SUMMARY_COLUMNS = [
+    ("wall_p", "Wall P"),
+    ("wall_r", "Wall R"),
+    ("wall_f1", "**Wall F1**"),
+    ("wall_iou", "Wall IoU"),
+    ("wall_count_err", "Wall count err"),
+    ("door_f1", "**Door F1**"),
+    ("door_count_err", "Door count err"),
+    ("win_f1", "**Window F1**"),
+    ("win_count_err", "Window count err"),
+    ("room_recall", "**Rooms closed**"),
+    ("room_count_err", "Room count err"),
+    ("ms", "ms / plan"),
+]
+PERCENT = {"room_recall"}
 
 
-def wall_scores(walls, truth: np.ndarray) -> tuple[float, float]:
-    """(precision, recall) of drawn walls vs true structure pixels, with tolerance."""
-    drawn = np.zeros(truth.shape, np.uint8)
-    for w in walls:
-        cv2.line(
-            drawn,
-            (int(round(w.startX)), int(round(w.startY))),
-            (int(round(w.endX)), int(round(w.endY))),
-            1,
-            max(1, int(round(w.thickness))),
+@dataclass
+class Plan:
+    name: str
+    image: Path
+    mask: Path
+
+
+@dataclass
+class Run:
+    rows: list[dict[str, Any]] = field(default_factory=list)
+    detections: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+
+def find_plans(data: Path, limit: int) -> list[Plan]:
+    plans = sorted(
+        (
+            Plan(p.name, p / "img_c.png", p / "mask_c.png")
+            for p in data.iterdir()
+            if (p / "img_c.png").is_file() and (p / "mask_c.png").is_file()
+        ),
+        key=lambda plan: plan.name,
+    )
+    return plans[:limit] if limit else plans
+
+
+def detect(name: str, img: Any, gt: Any) -> DetectionResult:
+    if name == "opencv":
+        return opencv_detecter.detect(img)[0]
+    if name == "unet":
+        return _detect_unet(img)[0]
+    return vectorize.vectorize(gt)
+
+
+def score_plan(plan: Plan, detectors: list[str], run: Run) -> None:
+    img = cv2.imread(str(plan.image), cv2.IMREAD_COLOR)
+    gt = np.array(Image.open(plan.mask))  # palette PNG: the values are class ids
+    structure = np.isin(gt, (WALL, DOOR, WINDOW)).astype(np.uint8)
+    true_doors = metrics.true_openings(gt, DOOR)
+    true_windows = metrics.true_openings(gt, WINDOW)
+    oracle = vectorize.vectorize(gt)
+
+    for name in detectors:
+        started = time.monotonic()
+        result = detect(name, img, gt)
+        ms = (time.monotonic() - started) * 1000
+
+        walls = metrics.wall_scores(result.walls, structure)
+        doors = metrics.match_scores(
+            metrics.opening_matches(result.doors, true_doors), len(result.doors), len(true_doors)
         )
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * TOLERANCE_PX + 1,) * 2)
-    truth_near = cv2.dilate(truth, kernel)
-    drawn_near = cv2.dilate(drawn, kernel)
-    precision = (drawn & truth_near).sum() / max(1, drawn.sum())
-    recall = (truth & drawn_near).sum() / max(1, truth.sum())
-    return float(precision), float(recall)
+        windows = metrics.match_scores(
+            metrics.opening_matches(result.windows, true_windows), len(result.windows), len(true_windows)
+        )
+        run.detections[f"{plan.name}/{name}"] = result.model_dump()
+        run.rows.append(
+            {
+                "plan": plan.name,
+                "detector": name,
+                "ms": round(ms),
+                "walls": len(result.walls),
+                "oracle_walls": len(oracle.walls),
+                "wall_p": walls.precision,
+                "wall_r": walls.recall,
+                "wall_f1": walls.f1,
+                "wall_iou": metrics.wall_iou(result.walls, structure),
+                "wall_count_err": metrics.count_error(len(result.walls), len(oracle.walls)),
+                "doors": len(result.doors),
+                "true_doors": len(true_doors),
+                "door_p": doors.precision,
+                "door_r": doors.recall,
+                "door_f1": doors.f1,
+                "door_count_err": metrics.count_error(len(result.doors), len(true_doors)),
+                "windows": len(result.windows),
+                "true_windows": len(true_windows),
+                "win_p": windows.precision,
+                "win_r": windows.recall,
+                "win_f1": windows.f1,
+                "win_count_err": metrics.count_error(len(result.windows), len(true_windows)),
+                "true_rooms": len(oracle.rooms),
+            }
+        )
 
 
-def true_openings(gt: np.ndarray, cls: int):
-    """[(cx, cy, length)] per ground-truth blob of class `cls`."""
-    n, labels, stats, centroids = cv2.connectedComponentsWithStats((gt == cls).astype(np.uint8), connectivity=8)
-    out = []
-    for i in range(1, n):
-        if stats[i, cv2.CC_STAT_AREA] < 4:
-            continue
-        length = max(stats[i, cv2.CC_STAT_WIDTH], stats[i, cv2.CC_STAT_HEIGHT])
-        out.append((float(centroids[i][0]), float(centroids[i][1]), float(length)))
-    return out
-
-
-def opening_matches(detected, truth) -> int:
-    """Greedy one-to-one matching of detected centres to true blobs."""
-    used = set()
-    hits = 0
-    for d in detected:
-        best, best_dist = None, None
-        for j, (tx, ty, length) in enumerate(truth):
-            if j in used:
-                continue
-            dist = float(np.hypot(d.x - tx, d.y - ty))
-            if dist <= max(10.0, length / 2) and (best_dist is None or dist < best_dist):
-                best, best_dist = j, dist
-        if best is not None:
-            used.add(best)
-            hits += 1
-    return hits
-
-
-def f1(precision: float, recall: float) -> float:
-    return 0.0 if precision + recall == 0 else 2 * precision * recall / (precision + recall)
-
-
-def prf(hits: int, n_detected: int, n_true: int) -> tuple[float, float, float]:
-    p = hits / n_detected if n_detected else (1.0 if n_true == 0 else 0.0)
-    r = hits / n_true if n_true else 1.0
-    return p, r, f1(p, r)
-
-
-def count_scene_rooms(detections: dict[str, dict]) -> dict[str, int]:
+def count_scene_rooms(detections: dict[str, dict[str, Any]]) -> dict[str, int]:
     """Run detections through the server's bridge + converter (Node)."""
     server = SERVICE_ROOT.parent / "server"
     with tempfile.TemporaryDirectory() as tmp:
@@ -116,28 +176,130 @@ def count_scene_rooms(detections: dict[str, dict]) -> dict[str, int]:
         src.write_text(json.dumps(detections))
         proc = subprocess.run(
             ["npx", "tsx", str(SERVICE_ROOT / "eval" / "bridge_rooms.ts"), str(src)],
-            cwd=server, capture_output=True, text=True, shell=sys.platform == "win32",
+            cwd=server,
+            capture_output=True,
+            text=True,
+            shell=sys.platform == "win32",
         )
     if proc.returncode != 0:
         raise RuntimeError(f"bridge_rooms.ts failed:\n{proc.stderr}")
-    return json.loads(proc.stdout)
+    counts: dict[str, int] = json.loads(proc.stdout)
+    return counts
+
+
+def add_room_scores(run: Run) -> None:
+    scene_rooms = count_scene_rooms(run.detections)
+    for row in run.rows:
+        scene, true = scene_rooms[f"{row['plan']}/{row['detector']}"], row["true_rooms"]
+        row["scene_rooms"] = scene
+        row["room_recall"] = min(scene, true) / true if true else 1.0
+        row["room_count_err"] = metrics.count_error(scene, true)
+
+
+def means(rows: list[dict[str, Any]], detectors: list[str]) -> dict[str, dict[str, float]]:
+    out: dict[str, dict[str, float]] = {}
+    for name in detectors:
+        mine = [r for r in rows if r["detector"] == name]
+        out[name] = {key: float(np.mean([r[key] for r in mine])) for key, _ in SUMMARY_COLUMNS}
+    return out
+
+
+def manifest(data: Path, plans: list[Plan], detectors: list[str], run: Run, device: str | None) -> dict[str, Any]:
+    """What makes two runs comparable (same plans, weights, code versions) and
+    a hash of every detection, which is equal only if the outputs are."""
+    import torch
+
+    names = "\n".join(p.name for p in plans)
+
+    def output_hash(detector: str) -> str:
+        mine = {key: value for key, value in run.detections.items() if key.endswith(f"/{detector}")}
+        return hashlib.sha256(json.dumps(mine, sort_keys=True).encode()).hexdigest()[:12]
+
+    return {
+        "date": datetime.now(UTC).isoformat(timespec="seconds"),
+        "data": str(data),
+        "plans": len(plans),
+        "plansSha256": hashlib.sha256(names.encode()).hexdigest()[:12],
+        "detectors": detectors,
+        "weightsSha256": (segmenter._fingerprint or "")[:12] if "unet" in detectors else None,
+        "device": device,
+        # Per detector: equal hashes = identical detections.
+        "outputSha256": {name: output_hash(name) for name in detectors},
+        "python": platform.python_version(),
+        "torch": torch.__version__,
+        "opencv": cv2.__version__,
+    }
+
+
+def _fmt(key: str, value: float) -> str:
+    if key in PERCENT:
+        return f"{value:.1%}"
+    if key == "ms":
+        return f"{value:.0f}"
+    return f"{value:.3f}"
+
+
+def _delta(key: str, value: float, before: float | None) -> str:
+    if before is None or key == "ms":
+        return ""
+    diff = value - before
+    if abs(diff) < 0.0005:
+        return " (=)"
+    return f" ({diff:+.1%})" if key in PERCENT else f" ({diff:+.3f})"
+
+
+def summarize(summary: dict[str, Any], baseline: dict[str, Any] | None) -> str:
+    info = summary["manifest"]
+    lines = [
+        f"# Detector evaluation: {info['plans']} plans from `{info['data']}`",
+        "",
+        "Means over plans (eval/evaluate.py explains each metric). Count errors: |found - true| / true, "
+        "lower is better; walls are counted against the oracle.",
+    ]
+    if baseline:
+        b = baseline["manifest"]
+        same = b["plansSha256"] == info["plansSha256"]
+        lines.append(
+            f"In brackets: change against eval/baseline.json ({b['date']}, {b['plans']} plans"
+            f"{'' if same else ', DIFFERENT plans: not comparable'})."
+        )
+    header = "| Detector | " + " | ".join(label for _, label in SUMMARY_COLUMNS) + " |"
+    lines += ["", header, "|---" * (len(SUMMARY_COLUMNS) + 1) + "|"]
+    for name, values in summary["means"].items():
+        before = (baseline or {}).get("means", {}).get(name, {})
+        cells = [_fmt(key, values[key]) + _delta(key, values[key], before.get(key)) for key, _ in SUMMARY_COLUMNS]
+        lines.append(f"| {name} | " + " | ".join(cells) + " |")
+    lines += [
+        "",
+        "`oracle` = vectorization of the ground-truth mask (upper bound for the current vectorizer).",
+        "",
+        "Run: " + ", ".join(f"{k} `{v}`" for k, v in info.items() if k not in ("data", "plans")),
+        "",
+    ]
+    return "\n".join(lines)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--data", required=True, type=Path, help="directory of plan folders (img_c.png + mask_c.png)")
-    parser.add_argument("--limit", type=int, default=0, help="score only the first N plans")
-    parser.add_argument("--detectors", default=",".join(DETECTORS), help="comma-separated subset of " + ",".join(DETECTORS))
+    default_data = os.environ.get("EVAL_DATA") or dotenv_values(SERVICE_ROOT / ".env").get("EVAL_DATA")
+    parser.add_argument("--data", type=Path, default=default_data, help="directory of plan folders")
+    parser.add_argument("--limit", type=int, default=0, help="score only the first N plans (sorted by name)")
+    parser.add_argument("--detectors", default=",".join(DETECTORS), help="subset of " + ",".join(DETECTORS))
     parser.add_argument("--out", type=Path, default=SERVICE_ROOT / "eval" / "results")
+    parser.add_argument("--save-baseline", action="store_true", help="make this run the new eval/baseline.json")
     args = parser.parse_args()
+    if not args.data:
+        sys.exit("Give --data (or EVAL_DATA): a directory of plan folders with img_c.png + mask_c.png")
 
     detectors = [d.strip() for d in args.detectors.split(",") if d.strip()]
-    plans = sorted(p for p in args.data.iterdir() if (p / "img_c.png").is_file() and (p / "mask_c.png").is_file())
-    if args.limit:
-        plans = plans[: args.limit]
+    unknown = set(detectors) - set(DETECTORS)
+    if unknown:
+        sys.exit(f"Unknown detector(s): {', '.join(sorted(unknown))}")
+    plans = find_plans(args.data, args.limit)
     if not plans:
         sys.exit(f"No plans with img_c.png + mask_c.png under {args.data}")
 
+    device = None
     if "unet" in detectors:
         segmenter.load()
         ready, device, error = segmenter.status()
@@ -145,80 +307,33 @@ def main() -> None:
             sys.exit(f"Model not available: {error}")
         print(f"Model on {device}")
 
-    rows: list[dict] = []
-    detections: dict[str, dict] = {}
+    run = Run()
     started = time.monotonic()
     for i, plan in enumerate(plans, 1):
-        img = cv2.imread(str(plan / "img_c.png"), cv2.IMREAD_COLOR)
-        gt = np.array(Image.open(plan / "mask_c.png"))  # palette PNG: values are class ids
-        structure = np.isin(gt, (WALL, DOOR, WINDOW)).astype(np.uint8)
-        true_doors, true_windows = true_openings(gt, DOOR), true_openings(gt, WINDOW)
-        true_rooms = len(vectorize.vectorize(gt).rooms)
-
-        for name in detectors:
-            t0 = time.monotonic()
-            if name == "opencv":
-                result, _ = opencv_detecter.detect(img)
-            elif name == "unet":
-                result, _ = _detect_unet(img)
-            else:
-                result = vectorize.vectorize(gt)
-            ms = (time.monotonic() - t0) * 1000
-
-            wp, wr = wall_scores(result.walls, structure)
-            dp, dr, df = prf(opening_matches(result.doors, true_doors), len(result.doors), len(true_doors))
-            xp, xr, xf = prf(opening_matches(result.windows, true_windows), len(result.windows), len(true_windows))
-            key = f"{plan.name}/{name}"
-            detections[key] = result.model_dump()
-            rows.append({
-                "plan": plan.name, "detector": name, "ms": round(ms),
-                "walls": len(result.walls), "wall_p": wp, "wall_r": wr, "wall_f1": f1(wp, wr),
-                "doors": len(result.doors), "true_doors": len(true_doors), "door_p": dp, "door_r": dr, "door_f1": df,
-                "windows": len(result.windows), "true_windows": len(true_windows), "win_p": xp, "win_r": xr, "win_f1": xf,
-                "true_rooms": true_rooms,
-            })
+        score_plan(plan, detectors, run)
         if i % 25 == 0 or i == len(plans):
             print(f"  {i}/{len(plans)} plans ({time.monotonic() - started:.0f} s)")
 
     print("Counting closed rooms through the server bridge...")
-    scene_rooms = count_scene_rooms(detections)
-    for row in rows:
-        row["scene_rooms"] = scene_rooms[f"{row['plan']}/{row['detector']}"]
-        row["room_recall"] = min(row["scene_rooms"], row["true_rooms"]) / row["true_rooms"] if row["true_rooms"] else 1.0
+    add_room_scores(run)
+
+    summary = {"manifest": manifest(args.data, plans, detectors, run, device), "means": means(run.rows, detectors)}
+    baseline = json.loads(BASELINE.read_text(encoding="utf-8")) if BASELINE.is_file() else None
 
     args.out.mkdir(parents=True, exist_ok=True)
     with open(args.out / "per_plan.csv", "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(f, fieldnames=list(run.rows[0]))
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows(run.rows)
+    (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    text = summarize(summary, None if args.save_baseline else baseline)
+    (args.out / "summary.md").write_text(text, encoding="utf-8")
+    print(text)
 
-    summary = summarize(rows, detectors, args.data, len(plans))
-    (args.out / "summary.md").write_text(summary, encoding="utf-8")
-    print(summary)
-
-
-def summarize(rows, detectors, data: Path, n_plans: int) -> str:
-    def mean(name, key):
-        values = [r[key] for r in rows if r["detector"] == name]
-        return sum(values) / len(values)
-
-    lines = [
-        f"# Detector evaluation — {n_plans} plans from `{data}`",
-        "",
-        "Means over plans. Walls: pixel F1 with a 3 px tolerance. Doors/windows: centre-matching F1.",
-        "Rooms closed: closed rooms in the 3D scene after the server bridge, as a share of true rooms (capped at 100%).",
-        "",
-        "| Detector | Wall P | Wall R | **Wall F1** | **Door F1** | **Window F1** | **Rooms closed** | ms / plan |",
-        "|---|---|---|---|---|---|---|---|",
-    ]
-    for name in detectors:
-        lines.append(
-            f"| {name} | {mean(name, 'wall_p'):.3f} | {mean(name, 'wall_r'):.3f} | **{mean(name, 'wall_f1'):.3f}** "
-            f"| **{mean(name, 'door_f1'):.3f}** | **{mean(name, 'win_f1'):.3f}** "
-            f"| **{mean(name, 'room_recall'):.1%}** | {mean(name, 'ms'):.0f} |"
-        )
-    lines += ["", "`oracle` = vectorization of the ground-truth mask (upper bound for the current vectorizer).", ""]
-    return "\n".join(lines)
+    if args.save_baseline:
+        shutil.copyfile(args.out / "summary.json", BASELINE)
+        BASELINE.with_suffix(".md").write_text(text, encoding="utf-8")
+        print(f"Saved as the new baseline: {BASELINE.relative_to(SERVICE_ROOT)} (+ .md)")
 
 
 if __name__ == "__main__":

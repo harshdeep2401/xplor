@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     # pixels on the long side (coordinates are scaled back afterwards).
     max_vectorize_side: int = 2048
 
+    # Logging (app/logs.py): "json" = one JSON object per line (default; what a
+    # log viewer wants), "text" = short readable lines for a terminal.
+    log_format: Literal["json", "text"] = "json"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
     # Machine name shown on the server's System Status page (GET /status),
     # so a demo can show which computer runs the model. Empty = this
     # computer's name. compose.host.yml passes the Windows computer name in,

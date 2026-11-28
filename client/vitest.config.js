@@ -32,6 +32,9 @@ export default mergeConfig(
           'src/pages/Login.tsx',
           'src/pages/Signup.tsx',
           'src/services/**/*.ts',
+          // The edit command layer (F9): every change to a drawing goes through it.
+          'src/editor/commands/**/*.ts',
+          'src/pages/editor2d/usePlanDocument.ts',
         ],
         // Canvas components jsdom cannot draw: WebGL (react-three-fiber) and Konva.
         // Their logic is tested in editor/; the canvases themselves in e2e/.
@@ -44,8 +47,8 @@ export default mergeConfig(
           'src/components/Editor2D/shapes/**',
         ],
         reporter: ['text-summary', 'text', 'html'],
-        // Floors at the level reached in step 5; raise them as tests are added.
-        thresholds: { statements: 95, branches: 85, functions: 95, lines: 96 },
+        // Floors where F9a left them; raise them as tests are added, never lower them.
+        thresholds: { statements: 97, branches: 90, functions: 96, lines: 98 },
       },
     },
   }),

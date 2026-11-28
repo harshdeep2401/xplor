@@ -16,8 +16,22 @@ export interface SessionUser {
   emailVerified?: boolean
 }
 
+// Set while a logout is in flight. Logout revokes the session at once, so a
+// request still in flight can come back 401; that is expected then, and a
+// "session over" reload would abort the logout response that clears the cookie.
+let signingOut = false
+
 export function setSession(user: SessionUser): void {
+  signingOut = false
   localStorage.setItem(USER_KEY, JSON.stringify(user))
+}
+
+export function beginSignOut(): void {
+  signingOut = true
+}
+
+export function isSigningOut(): boolean {
+  return signingOut
 }
 
 export function getUser(): SessionUser | null {

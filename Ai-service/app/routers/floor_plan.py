@@ -1,12 +1,14 @@
 import logging
-from typing import Annotated, Optional
+from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
+from app.logs import set_job_id
 from app.schemas import FloorPlanResponse
 from app.services import detector
+from app.services.errors import ModelUnavailable
 
 logger = logging.getLogger("xplor.ai_service")
 
@@ -17,7 +19,7 @@ router = APIRouter()
 async def process_floor_plan(
     jobId: Annotated[str, Form()],
     image: Annotated[UploadFile, File(description="The floor-plan image (PNG/JPG/WEBP)")],
-    projectId: Annotated[Optional[str], Form()] = None,
+    projectId: Annotated[str | None, Form()] = None,
 ) -> FloorPlanResponse:
     """
     Sync contract: Node sends multipart/form-data {jobId, projectId?, image}
@@ -33,6 +35,7 @@ async def process_floor_plan(
     bad). Node records any of these on the Job; this endpoint never touches
     Node's database itself.
     """
+    set_job_id(jobId)
     ready, _, error = detector.status()
     if not ready:
         raise HTTPException(status_code=503, detail=f"Floor-plan detection is unavailable: {error}")
@@ -42,7 +45,8 @@ async def process_floor_plan(
         return FloorPlanResponse(jobId=jobId, status="failed", error="Uploaded image is empty")
     if len(image_bytes) > settings.max_image_bytes:
         return FloorPlanResponse(
-            jobId=jobId, status="failed",
+            jobId=jobId,
+            status="failed",
             error=f"Image is larger than {settings.max_image_bytes:,} bytes",
         )
 
@@ -50,15 +54,20 @@ async def process_floor_plan(
         # Model inference and vectorization are CPU/GPU-bound; run them off
         # the event loop so /health stays responsive during a detection.
         result, metadata = await run_in_threadpool(detector.detect, image_bytes)
-    except detector.ModelUnavailable as exc:
-        raise HTTPException(status_code=503, detail=f"Floor-plan detection is unavailable: {exc}")
+    except ModelUnavailable as exc:
+        raise HTTPException(status_code=503, detail=f"Floor-plan detection is unavailable: {exc}") from exc
     except ValueError as exc:
-        logger.warning("Job %s: detection failed: %s", jobId, exc)
+        logger.warning("Detection failed", extra={"reason": str(exc)})
         return FloorPlanResponse(jobId=jobId, status="failed", error=str(exc))
 
     logger.info(
-        "Job %s: detected %d walls, %d rooms in %dms",
-        jobId, metadata.wallCount, metadata.roomCount, metadata.processingTimeMs,
+        "Detection finished",
+        extra={
+            "method": metadata.method,
+            "walls": metadata.wallCount,
+            "rooms": metadata.roomCount,
+            "ms": metadata.processingTimeMs,
+        },
     )
 
     return FloorPlanResponse(

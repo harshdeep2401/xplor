@@ -3,7 +3,14 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import apiClient from './apiClient'
 import { getApiErrorCode, getApiErrorMessage } from './errors'
-import { clearSession, getUser, isAuthenticated, setSession } from './session'
+import {
+  beginSignOut,
+  clearSession,
+  getUser,
+  isAuthenticated,
+  isSigningOut,
+  setSession,
+} from './session'
 import { fetchSuggestions, roomLabel } from './suggestions'
 import { resolveServerUrl } from './serverUrl'
 import { UnexpectedResponseError } from './apiSchemas'
@@ -41,6 +48,31 @@ describe('apiClient', () => {
     setSession({ id: 'u1' })
     await expect(apiClient.get('/projects')).rejects.toThrow()
     expect(getUser()).toBeNull()
+    expect(assign).toHaveBeenCalledWith('/login')
+  })
+
+  test('a 401 during a logout does not reload the page (it would abort the logout)', async () => {
+    const assign = vi.fn()
+    vi.spyOn(window, 'location', 'get').mockReturnValue({
+      ...window.location,
+      pathname: '/dashboard',
+      assign,
+    })
+    server.use(
+      http.get(`${API}/projects`, () =>
+        HttpResponse.json({ message: 'Ended', code: 'SESSION_ENDED' }, { status: 401 }),
+      ),
+    )
+    setSession({ id: 'u1' })
+    beginSignOut()
+    await expect(apiClient.get('/projects')).rejects.toThrow()
+    expect(getUser()).toBeNull()
+    expect(assign).not.toHaveBeenCalled()
+
+    // Signing in again ends "signing out": a later 401 goes to /login again.
+    setSession({ id: 'u1' })
+    expect(isSigningOut()).toBe(false)
+    await expect(apiClient.get('/projects')).rejects.toThrow()
     expect(assign).toHaveBeenCalledWith('/login')
   })
 

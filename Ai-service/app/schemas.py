@@ -1,6 +1,4 @@
-from typing import Optional
 from pydantic import BaseModel, Field
-
 
 # Request (Node -> FastAPI): multipart/form-data {jobId, projectId?, image},
 # declared as form fields on the route in app/routers/floor_plan.py.
@@ -11,6 +9,7 @@ from pydantic import BaseModel, Field
 # DetectionResult + DetectionMetadata are the detection-v1 contract
 # (contracts/detection-v1.schema.json) — change both together.
 # ---------------------------------------------------------------------------
+
 
 class Wall(BaseModel):
     id: str
@@ -56,15 +55,15 @@ class DetectionMetadata(BaseModel):
     processingTimeMs: int
     wallCount: int
     roomCount: int
-    notes: Optional[str] = None
+    notes: str | None = None
 
 
 class FloorPlanResponse(BaseModel):
     jobId: str
     status: str  # "completed" | "failed"
-    detection: Optional[DetectionResult] = None
-    metadata: Optional[DetectionMetadata] = None
-    error: Optional[str] = None
+    detection: DetectionResult | None = None
+    metadata: DetectionMetadata | None = None
+    error: str | None = None
 
 
 class GpuInfo(BaseModel):
@@ -84,25 +83,26 @@ class ModelInfo(BaseModel):
 class StatusResponse(BaseModel):
     """GET /status (needs the secret): what's running and where, for the
     server's System Status page."""
+
     service: str = "xplor-ai-service"
     ready: bool
-    error: Optional[str] = None
+    error: str | None = None
     host: str
     runningIn: str  # "docker" | "local"
     startedAt: str  # ISO 8601, UTC
     uptimeS: int
     detector: str
-    device: Optional[str] = None
-    gpu: Optional[GpuInfo] = None
-    model: Optional[ModelInfo] = None
+    device: str | None = None
+    gpu: GpuInfo | None = None
+    model: ModelInfo | None = None
     detectionsServed: int
-    lastDetectionMs: Optional[int] = None
-    lastDetectionAt: Optional[str] = None
+    lastDetectionMs: int | None = None
+    lastDetectionAt: str | None = None
 
 
 class HealthResponse(BaseModel):
     status: str = "ok"  # "ok" | "unavailable" (then HTTP 503)
     service: str = "xplor-ai-service"
-    detector: Optional[str] = None  # "unet" | "opencv"
-    device: Optional[str] = None  # "cuda" | "cpu" once the model is loaded
-    error: Optional[str] = None  # why the service is unavailable
+    detector: str | None = None  # "unet" | "opencv"
+    device: str | None = None  # "cuda" | "cpu" once the model is loaded
+    error: str | None = None  # why the service is unavailable

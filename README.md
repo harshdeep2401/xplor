@@ -111,7 +111,7 @@ cd Ai-service
 uv sync                     # creates .venv (Python 3.12); first run downloads PyTorch (~2.5 GB)
 cp .env.example .env        # then set FASTAPI_SECRET (below)
 uv run uvicorn app.main:app --reload --port 8000
-uv run pytest               # tests (no weights needed)
+uv run python scripts/check.py   # lint, format, types, tests + coverage (no weights needed)
 # add a dependency: uv add <package>   (updates pyproject.toml + uv.lock)
 ```
 

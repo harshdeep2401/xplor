@@ -16,7 +16,8 @@ import ToolPalette from '../components/Editor2D/ToolPalette'
 import PlanStage from '../components/Editor2D/PlanStage'
 import PropertiesSidebar from '../components/Editor2D/PropertiesSidebar'
 import type { ElementInteraction } from '../components/Editor2D/shapes/interaction'
-import { useElementHistory } from './editor2d/useElementHistory'
+import type { EditorElement } from '../editor/canvas/elements'
+import { usePlanDocument } from './editor2d/usePlanDocument'
 import { useProject2D } from './editor2d/useProject2D'
 import { useSelection } from './editor2d/useSelection'
 import { useViewport } from './editor2d/useViewport'
@@ -39,11 +40,27 @@ function Editor2D() {
     (location.state as { importResult?: ImportResult } | null)?.importResult ?? null,
   )
 
-  const history = useElementHistory()
-  const doc = useProject2D(projectId, history)
-  const { project, pixelsPerMetre } = doc
-  const selection = useSelection(history)
-  const measure = useMeasureTools(doc.setPixelsPerMetre)
+  // The drawing; every change to it is a command (editor/commands/plan).
+  const editor = usePlanDocument()
+  const { dispatch } = editor
+  const doc = useProject2D(projectId, editor)
+  const { project } = doc
+  const { pixelsPerMetre, wallHeight } = editor.doc
+  const setScale = useCallback(
+    (value: number) => void dispatch({ type: 'setScale', pixelsPerMetre: value }),
+    [dispatch],
+  )
+  const setWallHeight = useCallback(
+    (metres: number) => void dispatch({ type: 'setWallHeight', metres }),
+    [dispatch],
+  )
+  const patchElement = useCallback(
+    (id: string, patch: Partial<EditorElement>) =>
+      void dispatch({ type: 'patchElement', id, patch }),
+    [dispatch],
+  )
+  const selection = useSelection({ elements: editor.doc.elements, dispatch })
+  const measure = useMeasureTools(setScale)
 
   const [activeTool, setActiveTool] = useState<Tool>('select')
   const stageRef = useRef<Konva.Stage | null>(null)
@@ -54,7 +71,7 @@ function Editor2D() {
   const [showTrace, setShowTrace] = useState(true)
   const [traceOpacity, setTraceOpacity] = useState(0.5)
 
-  const pointer = usePlanPointer({ plan: project, activeTool, history, selection, measure })
+  const pointer = usePlanPointer({ plan: project, activeTool, editor, selection, measure })
   const exportPng = useExportPng(stageRef, project, {
     id: selection.selectedElementId,
     set: selection.setSelectedElementId,
@@ -62,11 +79,11 @@ function Editor2D() {
 
   const { setSelectedElementId, clearSelection } = selection
   const undo = useCallback(() => {
-    if (history.undo()) setSelectedElementId(null)
-  }, [history, setSelectedElementId])
+    if (editor.undo()) setSelectedElementId(null)
+  }, [editor, setSelectedElementId])
   const redo = useCallback(() => {
-    if (history.redo()) setSelectedElementId(null)
-  }, [history, setSelectedElementId])
+    if (editor.redo()) setSelectedElementId(null)
+  }, [editor, setSelectedElementId])
 
   const { setMeasureLine } = measure
   const escape = useCallback(() => {
@@ -77,7 +94,7 @@ function Editor2D() {
 
   useShortcuts2D({
     selection,
-    allIds: history.elements.map((el) => el.id),
+    allIds: editor.doc.elements.map((el) => el.id),
     pixelsPerMetre,
     undo,
     redo,
@@ -107,12 +124,13 @@ function Editor2D() {
   }
   if (!project) return <div className="editor-loading">Loading Project...</div>
 
-  const { elements } = history
+  // What the stage draws: the drawing with the gesture in progress.
+  const elements = editor.shown.elements
   const ctx: ElementInteraction = {
     onElementClick: pointer.onElementClick,
     draggable: (id) => activeTool === 'select' && !selection.inMultiSelection(id),
     isSelected: selection.isSelected,
-    snapToWall: (x, y) => snapToWallEdge(x, y, elements),
+    snapToWall: (x, y) => snapToWallEdge(x, y, editor.doc.elements),
     bounds: { width: project.canvasWidth, height: project.canvasHeight },
   }
 
@@ -123,16 +141,16 @@ function Editor2D() {
         saveStatus={doc.saveStatus}
         onBack={() => navigate('/dashboard')}
         pixelsPerMetre={pixelsPerMetre}
-        onPixelsPerMetreChange={doc.setPixelsPerMetre}
-        wallHeight={doc.wallHeight}
-        onWallHeightChange={doc.setWallHeight}
+        onPixelsPerMetreChange={setScale}
+        wallHeight={wallHeight}
+        onWallHeightChange={setWallHeight}
         hasTrace={Boolean(project.floorPlanUrl)}
         showTrace={showTrace}
         onShowTraceChange={setShowTrace}
         traceOpacity={traceOpacity}
         onTraceOpacityChange={setTraceOpacity}
-        canUndo={history.canUndo}
-        canRedo={history.canRedo}
+        canUndo={editor.canUndo}
+        canRedo={editor.canRedo}
         onUndo={undo}
         onRedo={redo}
         zoomPercent={Math.round(view.stageScale * 100)}
@@ -161,8 +179,8 @@ function Editor2D() {
             pixelsPerMetre={pixelsPerMetre}
             trace={{ image: traceImage, show: showTrace, opacity: traceOpacity }}
             ctx={ctx}
-            drawingId={pointer.isDrawing ? (elements.at(-1)?.id ?? null) : null}
-            onElementChange={history.patchElement}
+            drawingId={pointer.drawingId}
+            onElementChange={patchElement}
             overlays={{
               calibration: activeTool === 'calibrate' ? measure.calibration : null,
               measureLine: activeTool === 'measure' ? measure.measureLine : null,
@@ -186,7 +204,7 @@ function Editor2D() {
           onApplyCalibration={applyCalibration}
           selectedCount={selection.selectedIds.length}
           selectedElement={selection.selectedElement}
-          onPatch={history.patchElement}
+          onPatch={patchElement}
           onDuplicate={selection.duplicateSelection}
           onDelete={selection.deleteSelection}
         />

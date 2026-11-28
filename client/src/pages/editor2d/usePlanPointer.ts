@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import Konva from 'konva'
-import type { EditorElement, WallElement, WindowElement } from '../../editor/canvas/elements'
-import { translateElements } from '../../editor/canvas/editing'
+import type { WallElement, WindowElement } from '../../editor/canvas/elements'
 import { snapToWallPoints } from '../../editor/canvas/snapping'
 import {
   elementsInBox,
@@ -13,7 +12,7 @@ import {
   wallEnd,
   type Box,
 } from '../../editor/canvas/drawing'
-import type { ElementHistory } from './useElementHistory'
+import type { PlanEditor } from './usePlanDocument'
 import type { MeasureTools } from './useMeasureTools'
 import type { Selection } from './useSelection'
 import type { Tool } from './types'
@@ -21,7 +20,7 @@ import type { Tool } from './types'
 interface PointerDeps {
   plan: { canvasWidth: number; canvasHeight: number } | null
   activeTool: Tool
-  history: Pick<ElementHistory, 'elements' | 'setElements' | 'commit'>
+  editor: Pick<PlanEditor, 'doc' | 'dispatch' | 'preview'>
   selection: Selection
   measure: MeasureTools
 }
@@ -31,19 +30,27 @@ interface PointerDeps {
 interface MoveInProgress {
   startX: number
   startY: number
-  ids: Set<string>
-  // The drawing when the move started; the moved ids are offset from it.
-  base: EditorElement[]
+  ids: string[]
+  // The offset so far (canvas pixels), shown as a preview until released.
+  dx: number
+  dy: number
   moved: boolean
 }
 
 // Everything the mouse does on the plan, per tool: select (click, box, move),
 // draw walls and windows by dragging, place doors and labels by clicking,
 // measure and calibrate. Returns the stage's mouse handlers plus what the
-// stage draws while a gesture is in progress.
-export function usePlanPointer({ plan, activeTool, history, selection, measure }: PointerDeps) {
-  const { elements, setElements, commit } = history
+// stage draws while a gesture is in progress. Every change is a command
+// (editor/commands/plan): a gesture is previewed while it runs and dispatched,
+// as one undo step, when it ends.
+export function usePlanPointer({ plan, activeTool, editor, selection, measure }: PointerDeps) {
+  const { dispatch, preview } = editor
+  // The committed drawing: what snapping, hit-testing and new elements build on.
+  const elements = editor.doc.elements
   const [isDrawing, setIsDrawing] = useState(false)
+  // The wall or window being drawn (previewed until the mouse is released).
+  const draftRef = useRef<WallElement | WindowElement | null>(null)
+  const [draftId, setDraftId] = useState<string | null>(null)
   const [selectionBox, setSelectionBox] = useState<Box | null>(null)
   // The pointer, in canvas pixels (shown as metres under the plan).
   const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 })
@@ -99,8 +106,9 @@ export function usePlanPointer({ plan, activeTool, history, selection, measure }
         moveRef.current = {
           startX: p.x,
           startY: p.y,
-          ids: new Set(inGroup ? selectedIds : [hitId]),
-          base: elements,
+          ids: inGroup ? selectedIds : [hitId],
+          dx: 0,
+          dy: 0,
           moved: false,
         }
       }
@@ -116,17 +124,36 @@ export function usePlanPointer({ plan, activeTool, history, selection, measure }
       return
     }
 
-    if (activeTool === 'wall') {
+    if (activeTool === 'wall' || activeTool === 'window') {
       setIsDrawing(true)
-      setElements([...elements, startWall(p.x, p.y, elements)])
+      const draft =
+        activeTool === 'wall' ? startWall(p.x, p.y, elements) : startWindow(p.x, p.y, elements)
+      showDraft(draft)
     } else if (activeTool === 'door') {
-      commit([...elements, placeDoor(p.x, p.y, elements)])
-    } else if (activeTool === 'window') {
-      setIsDrawing(true)
-      setElements([...elements, startWindow(p.x, p.y, elements)])
+      dispatch({ type: 'addElements', elements: [placeDoor(p.x, p.y, elements)] })
     } else if (activeTool === 'label') {
-      commit([...elements, placeLabel(p.x, p.y)])
+      dispatch({ type: 'addElements', elements: [placeLabel(p.x, p.y)] })
     }
+  }
+
+  const showDraft = (draft: WallElement | WindowElement) => {
+    draftRef.current = draft
+    setDraftId(draft.id)
+    preview({ type: 'addElements', elements: [draft] })
+  }
+
+  // The gesture ends: the drawn element, or the move, becomes one undo step.
+  const finishMove = (move: MoveInProgress) => {
+    moveRef.current = null
+    if (!move.moved) return false
+    dispatch({ type: 'moveElements', ids: move.ids, dx: move.dx, dy: move.dy })
+    return true
+  }
+  const finishDraft = () => {
+    const draft = draftRef.current
+    draftRef.current = null
+    setDraftId(null)
+    if (draft) dispatch({ type: 'addElements', elements: [draft] })
   }
 
   const onMouseMove = (e: Konva.KonvaEventObject<MouseEvent>) => {
@@ -143,8 +170,7 @@ export function usePlanPointer({ plan, activeTool, history, selection, measure }
     const move = moveRef.current
     if (move && (e.evt.buttons & 1) === 0) {
       // The button was released outside the canvas: finish the move here.
-      moveRef.current = null
-      if (move.moved) commit(elements)
+      finishMove(move)
       return
     }
     if (move) {
@@ -153,7 +179,9 @@ export function usePlanPointer({ plan, activeTool, history, selection, measure }
       // Ignore tiny jitters of a plain click (same threshold as Konva's drags).
       if (!move.moved && Math.hypot(dx, dy) * p.scale < Konva.dragDistance) return
       move.moved = true
-      setElements(translateElements(move.base, move.ids, dx, dy))
+      move.dx = dx
+      move.dy = dy
+      preview({ type: 'moveElements', ids: move.ids, dx, dy })
       return
     }
 
@@ -177,30 +205,22 @@ export function usePlanPointer({ plan, activeTool, history, selection, measure }
       return
     }
 
-    if (!isDrawing) return
-    // The wall or window being drawn is the last element; it follows the mouse.
-    if (activeTool === 'window') {
-      setElements((prev) => [
-        ...prev.slice(0, -1),
-        stretchWindow(prev[prev.length - 1] as WindowElement, p.x, p.y, prev.slice(0, -1)),
-      ])
-    } else if (activeTool === 'wall') {
-      setElements((prev) => {
-        const wall = prev[prev.length - 1] as WallElement
-        const end = wallEnd(wall, p.x, p.y, prev.slice(0, -1), e.evt.shiftKey)
-        return [...prev.slice(0, -1), { ...wall, endX: end.x, endY: end.y }]
-      })
+    const draft = draftRef.current
+    if (!isDrawing || !draft) return
+    // The wall or window being drawn follows the mouse.
+    if (draft.type === 'window') {
+      showDraft(stretchWindow(draft, p.x, p.y, elements))
+    } else {
+      const end = wallEnd(draft, p.x, p.y, elements, e.evt.shiftKey)
+      showDraft({ ...draft, endX: end.x, endY: end.y })
     }
   }
 
   const onMouseUp = (e: Konva.KonvaEventObject<MouseEvent>) => {
     const move = moveRef.current
     if (move) {
-      moveRef.current = null
-      if (move.moved) {
-        commit(elements) // one undo step for the whole move
-        justMovedRef.current = true
-      }
+      // One undo step for the whole move.
+      if (finishMove(move)) justMovedRef.current = true
       return
     }
 
@@ -214,9 +234,7 @@ export function usePlanPointer({ plan, activeTool, history, selection, measure }
       return
     }
 
-    if (isDrawing && (activeTool === 'wall' || activeTool === 'window')) {
-      commit(elements) // the finished wall/window is one undo step
-    }
+    if (isDrawing && (activeTool === 'wall' || activeTool === 'window')) finishDraft()
     setIsDrawing(false)
   }
 
@@ -229,7 +247,7 @@ export function usePlanPointer({ plan, activeTool, history, selection, measure }
       return
     }
     if (activeTool === 'delete') {
-      commit(elements.filter((el) => el.id !== id))
+      dispatch({ type: 'removeElements', ids: [id] })
     } else if (additive) {
       const { selectedIds } = selection
       selection.setSelection(
@@ -246,6 +264,8 @@ export function usePlanPointer({ plan, activeTool, history, selection, measure }
     onMouseUp,
     onElementClick,
     isDrawing,
+    // The element being drawn, while it is (the stage styles it as a draft).
+    drawingId: draftId,
     selectionBox,
     cursorPos,
   }

@@ -17,9 +17,12 @@ heuristic detector.
 import hashlib
 import logging
 import threading
+from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
+import numpy.typing as npt
 import segmentation_models_pytorch as smp
 import torch
 import torch.nn.functional as F
@@ -39,6 +42,9 @@ class Norm(torch.nn.Module):
     normalisation happens inside. Its attribute names ('m', 's', 'net') are
     part of the weight keys in best.pt, so they must not change."""
 
+    m: torch.Tensor
+    s: torch.Tensor
+
     def __init__(self, net: torch.nn.Module):
         super().__init__()
         self.net = net
@@ -46,7 +52,8 @@ class Norm(torch.nn.Module):
         self.register_buffer("s", torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.net((x - self.m) / self.s)
+        out: torch.Tensor = self.net((x - self.m) / self.s)
+        return out
 
 
 class Segmenter:
@@ -58,7 +65,7 @@ class Segmenter:
         self._lock = threading.Lock()
 
     @torch.no_grad()
-    def predict(self, bgr: np.ndarray, out_size: tuple[int, int]) -> np.ndarray:
+    def predict(self, bgr: npt.NDArray[np.uint8], out_size: tuple[int, int]) -> npt.NDArray[np.uint8]:
         """
         bgr: HxWx3 uint8 image. Returns class ids (uint8, 0-4) at
         out_size=(height, width), which should have the image's aspect ratio.
@@ -74,14 +81,14 @@ class Segmenter:
         y0, x0 = (INPUT_SIZE - nh) // 2, (INPUT_SIZE - nw) // 2
 
         canvas = np.full((INPUT_SIZE, INPUT_SIZE, 3), 255, np.uint8)  # white letterbox, like training
-        canvas[y0:y0 + nh, x0:x0 + nw] = cv2.resize(bgr, (nw, nh), interpolation=cv2.INTER_AREA)
+        canvas[y0 : y0 + nh, x0 : x0 + nw] = cv2.resize(bgr, (nw, nh), interpolation=cv2.INTER_AREA)
         x = torch.from_numpy(canvas[..., ::-1].copy()).permute(2, 0, 1).float()[None] / 255  # RGB, [0,1]
 
         with self._lock:
             x = x.to(self.device)
             with torch.autocast(self.device.type, dtype=torch.float16, enabled=self.device.type == "cuda"):
                 logits = self.model(x)  # 1x5x512x512
-            logits = logits[:, :, y0:y0 + nh, x0:x0 + nw].float()  # drop the padding
+            logits = logits[:, :, y0 : y0 + nh, x0 : x0 + nw].float()  # drop the padding
             logits = F.interpolate(logits, size=out_size, mode="bilinear", align_corners=False)
             return logits.argmax(1)[0].to(torch.uint8).cpu().numpy()
 
@@ -141,7 +148,7 @@ def get() -> Segmenter:
     return _segmenter
 
 
-def _sha256(path) -> str:
+def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -149,7 +156,7 @@ def _sha256(path) -> str:
     return digest.hexdigest()
 
 
-def describe() -> tuple[dict | None, dict | None]:
+def describe() -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """(gpu, model) details for GET /status, or None when not available."""
     if _segmenter is None:
         return None, None

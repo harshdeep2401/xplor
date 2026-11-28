@@ -8,7 +8,7 @@
 //     X-Request-Id, so a crash report shows which request failed before it.
 import axios from 'axios'
 import type { AxiosError } from 'axios'
-import { clearSession } from './session'
+import { clearSession, isSigningOut } from './session'
 import { noteApiFailure } from './errorReporting'
 
 const apiClient = axios.create({
@@ -28,7 +28,8 @@ apiClient.interceptors.response.use(
     })
     if (error.response?.status === 401) {
       clearSession()
-      if (window.location.pathname !== '/login') {
+      // During a logout the page navigates itself once the server has answered.
+      if (!isSigningOut() && window.location.pathname !== '/login') {
         window.location.assign('/login')
       }
     }

@@ -30,9 +30,13 @@ code works for small scans and large photos.
 """
 
 import math
+from collections.abc import Iterator
+from itertools import pairwise
+from typing import Any
 
 import cv2
 import numpy as np
+import numpy.typing as npt
 from skimage.morphology import skeletonize
 
 from app.schemas import DetectionResult, Door, Room, Wall, Window
@@ -46,15 +50,26 @@ COLLINEAR_DEG = 5.0
 
 _NEIGHBOURS = ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1))
 
+Array = npt.NDArray[Any]
+# Node positions [x, y] (mutable: clean-up moves nodes) and segments between
+# two node indices.
+Pos = list[list[float]]
+Seg = tuple[int, int]
+Pixel = tuple[int, int]
+# (node_a, node_b, [(x, y), ...]) as traced along the skeleton.
+Edge = tuple[int, int, list[Pixel]]
+# (x, y, width) of a door or window.
+Opening = tuple[float, float, float]
 
-def vectorize(mask: np.ndarray, scale: float = 1.0) -> DetectionResult:
+
+def vectorize(mask: Array, scale: float = 1.0) -> DetectionResult:
     """
     mask: HxW uint8 class ids (see segmenter.CLASSES).
     scale: factor from mask pixels to source-image pixels (the mask may have
     been produced at a reduced size); all output coordinates are multiplied
     by it.
     """
-    structure = np.isin(mask, (WALL, DOOR, WINDOW)).astype(np.uint8)
+    structure: Array = np.isin(mask, (WALL, DOOR, WINDOW)).astype(np.uint8)
     structure = cv2.morphologyEx(structure, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
     skeleton = skeletonize(structure.astype(bool))
     if not skeleton.any():
@@ -85,11 +100,12 @@ def vectorize(mask: np.ndarray, scale: float = 1.0) -> DetectionResult:
 # Walls
 # ---------------------------------------------------------------------------
 
-def _walls(skeleton: np.ndarray, dist: np.ndarray, thickness: float, scale: float) -> list[Wall]:
+
+def _walls(skeleton: Array, dist: Array, thickness: float, scale: float) -> list[Wall]:
     nodes, edges = _skeleton_graph(skeleton)
     eps = max(2.0, thickness / 2)
     pos: list[list[float]] = [list(p) for p in nodes]
-    segs: list[tuple[int, int]] = []
+    segs: list[Seg] = []
 
     for a, b, path in edges:
         if len(path) < 2:
@@ -115,14 +131,14 @@ def _walls(skeleton: np.ndarray, dist: np.ndarray, thickness: float, scale: floa
                 pos.append([float(x), float(y)])
                 chain.append(len(pos) - 1)
             chain.append(nb)
-            segs.extend((u, v) for u, v in zip(chain, chain[1:]) if u != v)
+            segs.extend((u, v) for u, v in pairwise(chain) if u != v)
 
     segs = _prune(pos, segs, spur_len=1.5 * thickness, min_isolated_len=3 * thickness)
     segs = _merge_collinear(pos, segs)
     _snap_to_axes(pos, segs)
     _extend_free_ends(pos, segs, thickness / 2)
 
-    walls = []
+    walls: list[Wall] = []
     for a, b in segs:
         (x1, y1), (x2, y2) = pos[a], pos[b]
         if math.hypot(x2 - x1, y2 - y1) < 1.0:
@@ -141,7 +157,7 @@ def _walls(skeleton: np.ndarray, dist: np.ndarray, thickness: float, scale: floa
     return walls
 
 
-def _skeleton_graph(skeleton: np.ndarray):
+def _skeleton_graph(skeleton: Array) -> tuple[list[tuple[float, float]], list[Edge]]:
     """
     Trace a 1-px skeleton into a graph.
 
@@ -159,15 +175,15 @@ def _skeleton_graph(skeleton: np.ndarray):
     node_of = node_of.astype(np.int32)  # 0 = not a node pixel
     nodes = [(float(cx), float(cy)) for cx, cy in centroids]  # [0] is unused
     visited = np.zeros((h, w), bool)
-    edges = []
+    edges: list[Edge] = []
 
-    def neighbours(y, x):
+    def neighbours(y: int, x: int) -> Iterator[Pixel]:
         for dy, dx in _NEIGHBOURS:
             yy, xx = y + dy, x + dx
             if 0 <= yy < h and 0 <= xx < w and sk[yy, xx]:
                 yield yy, xx
 
-    def walk(start, y, x):
+    def walk(start: Pixel, y: int, x: int) -> tuple[int | None, list[Pixel]]:
         """Follow a path that leaves node pixel `start` through (y, x)."""
         prev = start
         path = [(start[1], start[0]), (x, y)]
@@ -186,7 +202,7 @@ def _skeleton_graph(skeleton: np.ndarray):
             prev, (y, x) = (y, x), nxt
             path.append((x, y))
 
-    def trace_from(y, x):
+    def trace_from(y: int, x: int) -> None:
         start_label = node_of[y, x]
         for ny, nx in neighbours(y, x):
             if node_of[ny, nx] or visited[ny, nx]:
@@ -211,18 +227,18 @@ def _skeleton_graph(skeleton: np.ndarray):
     return nodes, edges
 
 
-def _length(pos, seg) -> float:
+def _length(pos: Pos, seg: Seg) -> float:
     (x1, y1), (x2, y2) = pos[seg[0]], pos[seg[1]]
     return math.hypot(x2 - x1, y2 - y1)
 
 
-def _direction(pos, seg) -> float:
+def _direction(pos: Pos, seg: Seg) -> float:
     """Undirected angle in degrees, [0, 180)."""
     (x1, y1), (x2, y2) = pos[seg[0]], pos[seg[1]]
     return math.degrees(math.atan2(y2 - y1, x2 - x1)) % 180.0
 
 
-def _degrees(segs) -> dict[int, int]:
+def _degrees(segs: list[Seg]) -> dict[int, int]:
     deg: dict[int, int] = {}
     for a, b in segs:
         deg[a] = deg.get(a, 0) + 1
@@ -230,11 +246,11 @@ def _degrees(segs) -> dict[int, int]:
     return deg
 
 
-def _prune(pos, segs, spur_len: float, min_isolated_len: float):
+def _prune(pos: Pos, segs: list[Seg], spur_len: float, min_isolated_len: float) -> list[Seg]:
     """Drop short spurs off junctions, then short isolated fragments."""
     for _ in range(2):
         deg = _degrees(segs)
-        kept = []
+        kept: list[Seg] = []
         for seg in segs:
             da, db = deg[seg[0]], deg[seg[1]]
             length = _length(pos, seg)
@@ -248,7 +264,7 @@ def _prune(pos, segs, spur_len: float, min_isolated_len: float):
     return segs
 
 
-def _merge_collinear(pos, segs):
+def _merge_collinear(pos: Pos, segs: list[Seg]) -> list[Seg]:
     """Join two segments that meet end to end (at a node with nothing else
     attached) and point the same way."""
     segs = list(segs)
@@ -278,7 +294,7 @@ def _merge_collinear(pos, segs):
     return segs
 
 
-def _axis(pos, seg) -> str | None:
+def _axis(pos: Pos, seg: Seg) -> str | None:
     angle = _direction(pos, seg)
     if min(angle, 180.0 - angle) <= AXIS_SNAP_DEG:
         return "h"
@@ -287,7 +303,15 @@ def _axis(pos, seg) -> str | None:
     return None
 
 
-def _snap_to_axes(pos, segs) -> None:
+def _find(parent: dict[int, int], n: int) -> int:
+    """Union-find root of node n (with path halving)."""
+    while parent.setdefault(n, n) != n:
+        parent[n] = parent[parent[n]]
+        n = parent[n]
+    return n
+
+
+def _snap_to_axes(pos: Pos, segs: list[Seg]) -> None:
     """Make near-horizontal/vertical segments exact by moving the nodes, so
     walls that share a node still share it afterwards.
 
@@ -296,27 +320,20 @@ def _snap_to_axes(pos, segs) -> None:
     gets the line's mean y. Same for vertical lines and x."""
     for kind, coord in (("h", 1), ("v", 0)):
         parent: dict[int, int] = {}
-
-        def find(n: int) -> int:
-            while parent.setdefault(n, n) != n:
-                parent[n] = parent[parent[n]]
-                n = parent[n]
-            return n
-
         for a, b in segs:
             if _axis(pos, (a, b)) == kind:
-                parent[find(a)] = find(b)
+                parent[_find(parent, a)] = _find(parent, b)
 
         lines: dict[int, list[int]] = {}
         for n in parent:
-            lines.setdefault(find(n), []).append(n)
+            lines.setdefault(_find(parent, n), []).append(n)
         for members in lines.values():
             value = sum(pos[n][coord] for n in members) / len(members)
             for n in members:
                 pos[n][coord] = value
 
 
-def _extend_free_ends(pos, segs, amount: float) -> None:
+def _extend_free_ends(pos: Pos, segs: list[Seg], amount: float) -> None:
     """The skeleton stops about half a wall thickness short of a wall's free
     end; push free ends out by that much."""
     deg = _degrees(segs)
@@ -331,7 +348,7 @@ def _extend_free_ends(pos, segs, amount: float) -> None:
                 pos[end][1] += dy / length * amount
 
 
-def _segment_thickness(dist: np.ndarray, p1, p2, fallback: float) -> float:
+def _segment_thickness(dist: Array, p1: tuple[float, float], p2: tuple[float, float], fallback: float) -> float:
     """2 x the distance-to-edge along the middle of the segment."""
     h, w = dist.shape
     samples = []
@@ -345,29 +362,34 @@ def _segment_thickness(dist: np.ndarray, p1, p2, fallback: float) -> float:
     return max(1.0, 2.0 * float(np.median(samples)) - 1.0)
 
 
-def _drop_small_components(binary: np.ndarray, min_area: float) -> np.ndarray:
+def _drop_small_components(binary: Array, min_area: float) -> Array:
     n, labels, stats, _ = cv2.connectedComponentsWithStats(binary, connectivity=8)
     keep = np.zeros(n, bool)
     keep[1:] = stats[1:, cv2.CC_STAT_AREA] >= min_area
-    return keep[labels].astype(np.uint8)
+    kept: Array = keep[labels].astype(np.uint8)
+    return kept
 
 
 # ---------------------------------------------------------------------------
 # Openings and rooms
 # ---------------------------------------------------------------------------
 
-def _openings(mask: np.ndarray, cls: int, thickness: float, scale: float):
+
+def _openings(mask: Array, cls: int, thickness: float, scale: float) -> list[Opening]:
     """(x, y, width) per connected blob of class `cls`."""
     binary = (mask == cls).astype(np.uint8)
     n, labels, stats, _ = cv2.connectedComponentsWithStats(binary, connectivity=8)
-    out = []
+    out: list[Opening] = []
     for i in range(1, n):
         if stats[i, cv2.CC_STAT_AREA] < max(4.0, 0.5 * thickness * thickness):
             continue
-        ys, xs = np.nonzero(labels[
-            stats[i, cv2.CC_STAT_TOP]: stats[i, cv2.CC_STAT_TOP] + stats[i, cv2.CC_STAT_HEIGHT],
-            stats[i, cv2.CC_STAT_LEFT]: stats[i, cv2.CC_STAT_LEFT] + stats[i, cv2.CC_STAT_WIDTH],
-        ] == i)
+        ys, xs = np.nonzero(
+            labels[
+                stats[i, cv2.CC_STAT_TOP] : stats[i, cv2.CC_STAT_TOP] + stats[i, cv2.CC_STAT_HEIGHT],
+                stats[i, cv2.CC_STAT_LEFT] : stats[i, cv2.CC_STAT_LEFT] + stats[i, cv2.CC_STAT_WIDTH],
+            ]
+            == i
+        )
         pts = np.column_stack((xs + stats[i, cv2.CC_STAT_LEFT], ys + stats[i, cv2.CC_STAT_TOP])).astype(np.float32)
         (cx, cy), (rw, rh), _ = cv2.minAreaRect(pts)
         width = max(rw, rh)
@@ -379,12 +401,12 @@ def _openings(mask: np.ndarray, cls: int, thickness: float, scale: float):
     return out
 
 
-def _rooms(mask: np.ndarray, thickness: float, scale: float) -> list[Room]:
+def _rooms(mask: Array, thickness: float, scale: float) -> list[Room]:
     binary = (mask == ROOM).astype(np.uint8)
     binary = cv2.morphologyEx(binary, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     min_area = max(16 * thickness * thickness, 0.0005 * mask.shape[0] * mask.shape[1])
     contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    rooms = []
+    rooms: list[Room] = []
     for contour in sorted(contours, key=lambda c: tuple(cv2.boundingRect(c)[1::-1])):
         area = cv2.contourArea(contour)
         if area < min_area:

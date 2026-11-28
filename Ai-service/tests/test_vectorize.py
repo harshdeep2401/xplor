@@ -14,7 +14,7 @@ def two_room_plan() -> np.ndarray:
     mask = np.zeros((300, 400), np.uint8)
     cv2.rectangle(mask, (50, 50), (350, 250), ROOM, -1)
     cv2.rectangle(mask, (50, 50), (350, 250), WALL, T)
-    cv2.line(mask, (200, 50), (200, 250), WALL, T)
+    cv2.line(mask, (200, 50), (200, 250), (WALL,), T)
     mask[130:170, 195:206] = DOOR  # in the dividing wall, centred at (200, 150)
     mask[45:56, 90:150] = WINDOW  # in the top wall, centred at (120, 50)
     return mask
@@ -68,7 +68,7 @@ def test_scale_maps_coordinates_back_to_the_source_image():
     scaled = vectorize(two_room_plan(), scale=2.0)
 
     assert len(scaled.walls) == len(small.walls)
-    for a, b in zip(small.walls, scaled.walls):
+    for a, b in zip(small.walls, scaled.walls, strict=True):
         assert abs(b.startX - 2 * a.startX) <= 0.2 and abs(b.endY - 2 * a.endY) <= 0.2
         assert abs(b.thickness - 2 * a.thickness) <= 0.2
     assert abs(scaled.doors[0].width - 2 * small.doors[0].width) <= 0.2

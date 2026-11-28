@@ -10,6 +10,7 @@
 // back in one call. See ai-service/README.md ("Why sync, not async/webhook")
 // for when/why that should change.
 
+import { randomUUID } from 'crypto'
 import { z } from 'zod'
 import { env } from '../config/env'
 import { logger } from '../config/logger'
@@ -30,7 +31,8 @@ interface ProcessFloorPlanArgs {
 
 // Shape of the FastAPI response, checked on arrival (it crosses a network
 // boundary). `detection` is checked against detection-v1 by the caller;
-// `metadata` is stored on the job, unknown keys included.
+// `metadata` is stored on the job, unknown keys included. FastAPI sends unused
+// fields as null rather than leaving them out.
 const floorPlanResultSchema = z.object({
   status: z.string(),
   detection: z.unknown().optional(),
@@ -41,8 +43,8 @@ const floorPlanResultSchema = z.object({
       processingTimeMs: z.number().optional(),
       method: z.string().optional(),
     })
-    .optional(),
-  error: z.string().optional(),
+    .nullish(),
+  error: z.string().nullish(),
 })
 export type FloorPlanResult = z.infer<typeof floorPlanResultSchema>
 
@@ -72,27 +74,36 @@ export const processFloorPlan = async ({
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), AI_SERVICE_TIMEOUT_MS)
 
-  // Every call goes into the System Status page's activity log.
+  // Every call goes into the System Status page's activity log and gets its
+  // own request id: the AI service tags its log lines with it (X-Request-Id),
+  // so one call can be followed across both machines.
+  const requestId = randomUUID()
   const at = new Date().toISOString()
   const started = Date.now()
   let response: Response | undefined
-  const record = (ok: boolean, error: string | null, result?: FloorPlanResult) =>
+  const record = (ok: boolean, error: string | null, result?: FloorPlanResult) => {
+    const roundTripMs = Date.now() - started
+    logger[ok ? 'info' : 'warn'](
+      { jobId, aiRequestId: requestId, httpStatus: response?.status ?? null, roundTripMs, error },
+      ok ? 'AI call finished' : 'AI call failed',
+    )
     recordAiCall({
       ...describeRoute(AI_SERVICE_ENDPOINT, response?.headers.get('cf-ray') ?? null),
       at,
       jobId,
       ok,
       httpStatus: response?.status ?? null,
-      roundTripMs: Date.now() - started,
+      roundTripMs,
       processingMs: result?.metadata?.processingTimeMs ?? null,
       method: result?.metadata?.method ?? null,
       error,
     })
+  }
 
   try {
     response = await fetch(AI_SERVICE_ENDPOINT, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${secret}` },
+      headers: { Authorization: `Bearer ${secret}`, 'X-Request-Id': requestId },
       body: form,
       signal: controller.signal,
     })
@@ -103,7 +114,7 @@ export const processFloorPlan = async ({
         cause: error,
       })
     }
-    logger.warn({ err: error, jobId }, 'Could not reach the AI service')
+    logger.warn({ err: error, jobId, aiRequestId: requestId }, 'Could not reach the AI service')
     record(false, 'unreachable')
     throw new Error('Could not reach the AI service (is it running?)', { cause: error })
   } finally {

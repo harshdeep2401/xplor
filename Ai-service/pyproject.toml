@@ -45,9 +45,70 @@ torchvision = { index = "pytorch-cu126" }
 [dependency-groups]
 dev = [
     "httpx==0.28.1",
+    "jsonschema>=4.26.0",
+    "mypy>=2.4.1",
+    "pillow>=12.3.0",
     "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+    "types-jsonschema>=4.26.0.20261006",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+# Lint + format: `uv run ruff check` and `uv run ruff format` (scripts/check.py
+# runs everything CI runs).
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["Model"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, import order, bugbear, pyupgrade, simplify, no print
+# in the service (scripts and the eval may print).
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "T20"]
+
+[tool.ruff.lint.per-file-ignores]
+"eval/**" = ["T20"]
+"scripts/**" = ["T20"]
+
+# Types: `uv run mypy`. Strict for the service; the trained model's libraries
+# ship no type information.
+[tool.mypy]
+python_version = "3.12"
+files = ["app", "eval", "tests", "scripts"]
+strict = true
+plugins = ["pydantic.mypy"]
+# Namespace packages (no __init__.py): module names start at Ai-service/.
+explicit_package_bases = true
+mypy_path = "."
+# scikit-image ships type information but leaves some functions unannotated.
+untyped_calls_exclude = ["skimage"]
+
+[[tool.mypy.overrides]]
+module = ["segmentation_models_pytorch.*", "skimage.*", "scipy.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Tests use fixtures and monkeypatch freely; keep them checked, not strict.
+module = ["tests.*"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+disallow_any_generics = false
+
+# Coverage: `uv run pytest --cov` (scripts/check.py, CI). eval/evaluate.py is
+# the dataset runner (needs the labelled plans and Node), checked by running
+# it; its metrics (eval/metrics.py) are unit-tested.
+[tool.coverage.run]
+source = ["app", "eval"]
+omit = ["eval/evaluate.py"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+# The floor where F8 left it; raise it as tests are added, never lower it.
+fail_under = 91

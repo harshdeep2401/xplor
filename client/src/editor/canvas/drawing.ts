@@ -21,7 +21,9 @@ export const MIN_WINDOW_WIDTH_PX = 10
 const STRAIGHTEN_RATIO = 0.2
 
 // Ids are unique per editor session and sort by creation time.
-const newId = (type: EditorElement['type']) => `${type}_${Date.now()}`
+// Random, not the clock: two elements made in one millisecond (a paste) must not
+// share an id, which addElements refuses.
+const newId = (type: EditorElement['type']) => `${type}_${crypto.randomUUID()}`
 
 // A zero-length wall starting at (x, y) — snapped to existing walls — whose end
 // then follows the mouse (wallEnd).

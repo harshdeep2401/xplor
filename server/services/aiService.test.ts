@@ -48,7 +48,11 @@ describe('processFloorPlan', () => {
     expect(result).toMatchObject({ status: 'completed', metadata: { imageWidth: 10, extra: 1 } })
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe(process.env.FASTAPI_WEBHOOK_URL)
-    expect(init?.headers).toEqual({ Authorization: `Bearer ${process.env.FASTAPI_SECRET}` })
+    // The secret, and a request id the AI service tags its log lines with.
+    expect(init?.headers).toEqual({
+      Authorization: `Bearer ${process.env.FASTAPI_SECRET}`,
+      'X-Request-Id': expect.stringMatching(/^[0-9a-f-]{36}$/),
+    })
     const form = init?.body as FormData
     expect(form.get('jobId')).toBe('job-1')
     expect((form.get('image') as File).name).toBe('plan.png')
@@ -68,6 +72,30 @@ describe('processFloorPlan', () => {
     fetchMock.mockResolvedValueOnce(json({ status: 'failed', error: 'No walls' }))
     await expect(processFloorPlan(args)).resolves.toMatchObject({ error: 'No walls' })
     expect(recentAiCalls()[0]).toMatchObject({ ok: false, error: 'detection failed' })
+  })
+
+  test('accepts the nulls FastAPI sends for unused fields', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({
+        jobId: 'job-1',
+        status: 'completed',
+        detection: { walls: [] },
+        metadata: { method: 'unet', imageWidth: 10, imageHeight: 10, notes: null },
+        error: null,
+      }),
+    )
+    await expect(processFloorPlan(args)).resolves.toMatchObject({ status: 'completed' })
+
+    fetchMock.mockResolvedValueOnce(
+      json({
+        jobId: 'job-1',
+        status: 'failed',
+        detection: null,
+        metadata: null,
+        error: 'No walls',
+      }),
+    )
+    await expect(processFloorPlan(args)).resolves.toMatchObject({ error: 'No walls' })
   })
 
   test('HTTP errors are thrown with FastAPI’s detail', async () => {

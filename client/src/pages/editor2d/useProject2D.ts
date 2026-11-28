@@ -11,17 +11,19 @@ import {
   DEFAULT_PIXELS_PER_METRE,
   DEFAULT_WALL_HEIGHT_M,
 } from '../../editor/canvas/canvasV2'
-import type { ElementHistory } from './useElementHistory'
+import type { PlanDoc } from '../../editor/commands/plan/commands'
+import type { PlanEditor } from './usePlanDocument'
 import type { Editor2DProject } from './types'
 
 // Autosave waits this long after the last edit.
 const AUTOSAVE_DELAY_MS = 1500
 
-// The project behind the 2D editor: loading it, the real-world scale and wall
-// height, autosave (as the canvas-v2 contract), and converting to 3D.
+// The project behind the 2D editor: loading its drawing (elements, scale, wall
+// height) into the editor, autosave (as the canvas-v2 contract), and converting
+// to 3D. The drawing itself lives in the editor (usePlanDocument).
 export function useProject2D(
   projectId: string | undefined,
-  { elements, reset, loaded }: Pick<ElementHistory, 'elements' | 'reset' | 'loaded'>,
+  { doc, reset, loaded }: Pick<PlanEditor, 'doc' | 'reset' | 'loaded'>,
 ) {
   const navigate = useNavigate()
   const [project, setProject] = useState<Editor2DProject | null>(null)
@@ -29,12 +31,6 @@ export function useProject2D(
   const [saveStatus, setSaveStatus] = useState('Saved')
   // True after an autosave failed, so the next successful save can say so.
   const saveFailedRef = useRef(false)
-
-  // Project scale + wall height — the real-world metrics the canvas-v2 contract
-  // needs (px→metre factor and ceiling height). Persisted with the drawing so the
-  // 2D→3D converter uses real values instead of guessed defaults.
-  const [pixelsPerMetre, setPixelsPerMetre] = useState(DEFAULT_PIXELS_PER_METRE)
-  const [wallHeight, setWallHeight] = useState(DEFAULT_WALL_HEIGHT_M)
 
   useEffect(() => {
     const load = async () => {
@@ -45,20 +41,19 @@ export function useProject2D(
         // The stored canvas is either the canvas-v2 contract or the legacy
         // { elements: [] } shape (older projects). Resolve both.
         const raw = data.project.canvas
-        let loadedElements: EditorElement[]
+        // The scale (px per metre) and wall height ride along in canvas-v2, so
+        // the 2D→3D converter uses real values instead of guessed defaults.
         if (isCanvasV2(raw)) {
-          const canvas = fromCanvasV2(raw)
-          loadedElements = canvas.elements
-          setPixelsPerMetre(canvas.pixelsPerMetre)
-          setWallHeight(canvas.wallHeight)
+          reset(fromCanvasV2(raw))
         } else {
-          loadedElements = (raw as { elements?: EditorElement[] } | null)?.elements || []
-          // Legacy canvas carries no scale/height — fall back to the project's
+          // A legacy canvas carries no scale/height: fall back to the project's
           // canonical columns (or the built-in defaults).
-          setPixelsPerMetre(data.project.scalePixelsPerMeter ?? DEFAULT_PIXELS_PER_METRE)
-          setWallHeight(data.project.defaultWallHeightM ?? DEFAULT_WALL_HEIGHT_M)
+          reset({
+            elements: (raw as { elements?: EditorElement[] } | null)?.elements || [],
+            pixelsPerMetre: data.project.scalePixelsPerMeter ?? DEFAULT_PIXELS_PER_METRE,
+            wallHeight: data.project.defaultWallHeightM ?? DEFAULT_WALL_HEIGHT_M,
+          })
         }
-        reset(loadedElements)
       } catch (error) {
         const message = getApiErrorMessage(error, 'Could not open this project.')
         setLoadError(message)
@@ -72,11 +67,11 @@ export function useProject2D(
   // wall height). Returns whether it worked. A failure shows one toast that
   // stays until a later save succeeds (autosave retries on the next edit).
   const saveProject = useCallback(
-    async (toSave: EditorElement[]): Promise<boolean> => {
+    async (toSave: PlanDoc): Promise<boolean> => {
       setSaveStatus('Saving...')
       try {
         await apiClient.put(`/projects/${projectId}`, {
-          canvas: toCanvasV2(toSave, pixelsPerMetre, wallHeight),
+          canvas: toCanvasV2(toSave.elements, toSave.pixelsPerMetre, toSave.wallHeight),
         })
         setSaveStatus('Saved')
         if (saveFailedRef.current) {
@@ -94,23 +89,22 @@ export function useProject2D(
         return false
       }
     },
-    [projectId, pixelsPerMetre, wallHeight],
+    [projectId],
   )
 
-  // Autosave after edits. Editing scale/wallHeight also persists (they ride
-  // along in the canvas-v2 payload), so they're part of the trigger.
+  // Autosave after edits (scale and wall height are part of the drawing too).
   useEffect(() => {
     if (!project || !loaded) return // nothing to save before the first load
     const timer = setTimeout(() => {
-      void saveProject(elements)
+      void saveProject(doc)
     }, AUTOSAVE_DELAY_MS)
     return () => clearTimeout(timer)
-  }, [elements, saveProject, project, loaded])
+  }, [doc, saveProject, project, loaded])
 
   // Convert the current 2D plan → canonical 3D scene, then open the 3D editor.
   // Save first, so the backend converts the latest drawing, not a stale one.
   const convertTo3D = useCallback(async () => {
-    if (!(await saveProject(elements))) return
+    if (!(await saveProject(doc))) return
     setSaveStatus('Converting…')
     try {
       await apiClient.post(`/projects/${projectId}/convert`)
@@ -119,16 +113,12 @@ export function useProject2D(
       setSaveStatus('Convert failed')
       toast.error(getApiErrorMessage(error, 'Could not convert the plan to 3D. Please try again.'))
     }
-  }, [projectId, elements, saveProject, navigate])
+  }, [projectId, doc, saveProject, navigate])
 
   return {
     project,
     loadError,
     saveStatus,
-    pixelsPerMetre,
-    setPixelsPerMetre,
-    wallHeight,
-    setWallHeight,
     convertTo3D,
   }
 }

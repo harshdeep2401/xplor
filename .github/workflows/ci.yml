@@ -105,7 +105,7 @@ jobs:
         working-directory: server
 
   ai-service:
-    name: AI service (compile + tests)
+    name: AI service (lint + format + types + tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -116,10 +116,15 @@ jobs:
       # Note: this installs CUDA torch (several GB); CI runs it on CPU.
       - run: uv sync --frozen
         working-directory: Ai-service
-      # Byte-compile all modules: catches syntax errors deterministically
-      # without needing the runtime env/config the app expects at import.
-      - run: uv run python -m compileall app
+      # The same checks as `uv run python scripts/check.py` locally.
+      - run: uv run ruff check
         working-directory: Ai-service
-      # Vectorization + service behaviour; needs no model weights.
-      - run: uv run pytest -q
+      - run: uv run ruff format --check
+        working-directory: Ai-service
+      - run: uv run mypy
+        working-directory: Ai-service
+      # Service behaviour, the detection-v1 contract, the segmenter on random
+      # weights (CPU) and the evaluation metrics, with the coverage floor in
+      # pyproject.toml. Tests that need the trained weights are skipped here.
+      - run: uv run pytest --cov -q
         working-directory: Ai-service

@@ -22,16 +22,21 @@ module is kept so DETECTOR=opencv can be used for comparison runs.
 """
 
 import time
-import uuid
+from typing import Any, cast
 
 import cv2
 import numpy as np
+import numpy.typing as npt
 
 from app.config import settings
-from app.schemas import DetectionResult, DetectionMetadata, Wall, Room
+from app.schemas import DetectionMetadata, DetectionResult, Room, Wall
+
+Array = npt.NDArray[Any]
+# x1, y1, x2, y2 of a Hough segment.
+Segment = tuple[float, float, float, float]
 
 
-def _merge_lines(lines: np.ndarray, angle_tol_deg: float = 5.0, dist_tol_px: float = 12.0):
+def _merge_lines(lines: Array | None, angle_tol_deg: float = 5.0, dist_tol_px: float = 12.0) -> list[Segment]:
     """
     Collapse near-duplicate/near-collinear Hough segments into fewer,
     longer walls. Greedy: sort by length, absorb any remaining segment
@@ -41,19 +46,19 @@ def _merge_lines(lines: np.ndarray, angle_tol_deg: float = 5.0, dist_tol_px: flo
     if lines is None or len(lines) == 0:
         return []
 
-    segments = [tuple(l[0]) for l in lines]
+    segments = cast(list[Segment], [tuple(line[0]) for line in lines])
 
-    def angle(seg):
+    def angle(seg: Segment) -> float:
         x1, y1, x2, y2 = seg
-        return np.degrees(np.arctan2(y2 - y1, x2 - x1)) % 180
+        return float(np.degrees(np.arctan2(y2 - y1, x2 - x1)) % 180)
 
-    def length(seg):
+    def length(seg: Segment) -> float:
         x1, y1, x2, y2 = seg
-        return np.hypot(x2 - x1, y2 - y1)
+        return float(np.hypot(x2 - x1, y2 - y1))
 
     segments.sort(key=length, reverse=True)
 
-    kept = []
+    kept: list[Segment] = []
     for seg in segments:
         x1, y1, x2, y2 = seg
         a = angle(seg)
@@ -77,7 +82,7 @@ def _merge_lines(lines: np.ndarray, angle_tol_deg: float = 5.0, dist_tol_px: flo
     return kept
 
 
-def _detect_walls(gray: np.ndarray) -> list[Wall]:
+def _detect_walls(gray: Array) -> list[Wall]:
     edges = cv2.Canny(gray, 50, 150, apertureSize=3)
     lines = cv2.HoughLinesP(
         edges,
@@ -90,14 +95,14 @@ def _detect_walls(gray: np.ndarray) -> list[Wall]:
 
     merged = _merge_lines(lines) if lines is not None else []
 
-    walls = []
+    walls: list[Wall] = []
     for x1, y1, x2, y2 in merged:
         length = float(np.hypot(x2 - x1, y2 - y1))
         if length < settings.min_wall_length_px:
             continue
         walls.append(
             Wall(
-                id=f"wall_{uuid.uuid4().hex[:8]}",
+                id=f"wall_{len(walls) + 1}",
                 startX=float(x1),
                 startY=float(y1),
                 endX=float(x2),
@@ -107,12 +112,10 @@ def _detect_walls(gray: np.ndarray) -> list[Wall]:
     return walls
 
 
-def _detect_rooms(gray: np.ndarray) -> list[Room]:
+def _detect_rooms(gray: Array) -> list[Room]:
     # Adaptive threshold copes better with scanned/photographed plans than
     # a single global threshold.
-    binary = cv2.adaptiveThreshold(
-        gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 25, 10
-    )
+    binary = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 25, 10)
 
     # Close small gaps in wall lines so rooms form closed contours.
     kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
@@ -120,14 +123,14 @@ def _detect_rooms(gray: np.ndarray) -> list[Room]:
 
     contours, hierarchy = cv2.findContours(closed, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
 
-    rooms = []
+    rooms: list[Room] = []
     for cnt in contours:
         area = cv2.contourArea(cnt)
         if area < settings.min_room_area_px:
             continue
 
         epsilon = 0.01 * cv2.arcLength(cnt, True)
-        approx = cv2.approxPolyDP(cnt, epsilon, True)
+        approx: Array = cv2.approxPolyDP(cnt, epsilon, True)
         points = [[float(p[0][0]), float(p[0][1])] for p in approx]
 
         if len(points) < 3:
@@ -135,7 +138,7 @@ def _detect_rooms(gray: np.ndarray) -> list[Room]:
 
         rooms.append(
             Room(
-                id=f"room_{uuid.uuid4().hex[:8]}",
+                id=f"room_{len(rooms) + 1}",
                 points=points,
                 areaPx=float(area),
             )
@@ -144,7 +147,7 @@ def _detect_rooms(gray: np.ndarray) -> list[Room]:
     return rooms
 
 
-def detect(img: np.ndarray) -> tuple[DetectionResult, DetectionMetadata]:
+def detect(img: Array) -> tuple[DetectionResult, DetectionMetadata]:
     """img: decoded BGR image (see detector.decode_image)."""
     start = time.monotonic()
 
@@ -168,10 +171,7 @@ def detect(img: np.ndarray) -> tuple[DetectionResult, DetectionMetadata]:
         processingTimeMs=elapsed_ms,
         wallCount=len(walls),
         roomCount=len(rooms),
-        notes=(
-            "Classical CV (Canny + Hough + contours), no trained model. "
-            "Doors/windows not detected yet."
-        ),
+        notes=("Classical CV (Canny + Hough + contours), no trained model. Doors/windows not detected yet."),
     )
 
     return result, metadata

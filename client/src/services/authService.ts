@@ -1,5 +1,5 @@
 import axios from 'axios'
-import type { SessionUser } from './session'
+import { beginSignOut, type SessionUser } from './session'
 import apiClient from './apiClient'
 
 // Auth calls that happen while signed out (or whose 401 means "wrong password",
@@ -40,6 +40,7 @@ export const registerRequest = async (data: RegisterData): Promise<AuthResponse>
 
 // Ends the session on the server too (the cookie can't be cleared from here).
 export const logoutRequest = async (): Promise<void> => {
+  beginSignOut()
   await publicClient.post('/auth/logout', undefined, { timeout: 5000 })
 }
 

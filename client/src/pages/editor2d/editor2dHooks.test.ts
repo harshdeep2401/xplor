@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import type { EditorElement } from '../../editor/canvas/elements'
-import { useElementHistory } from './useElementHistory'
+import { usePlanDocument } from './usePlanDocument'
 import { useSelection } from './useSelection'
 import { useMeasureTools } from './useMeasureTools'
 
@@ -16,44 +16,79 @@ const wall = (id: string, x = 0): EditorElement => ({
 })
 const door: EditorElement = { id: 'd', type: 'door', x: 0, y: 0, width: 90, height: 4, rotation: 0 }
 
-describe('useElementHistory', () => {
-  test('commits are undo steps; in-progress changes are not', () => {
-    const { result } = renderHook(() => useElementHistory())
+const plan = (elements: EditorElement[]) => ({ elements, pixelsPerMetre: 100, wallHeight: 2.7 })
+
+describe('usePlanDocument', () => {
+  test('commands are undo steps; previews and rejected commands are not', () => {
+    const { result } = renderHook(() => usePlanDocument())
     expect(result.current.loaded).toBe(false)
-    act(() => result.current.reset([wall('a')]))
+    act(() => result.current.reset(plan([wall('a')])))
     expect(result.current).toMatchObject({ loaded: true, canUndo: false, canRedo: false })
 
-    act(() => result.current.setElements([wall('a', 5)])) // dragging
-    act(() => result.current.commit([wall('a', 10)]))
-    expect(result.current.canUndo).toBe(true)
+    // Dragging: shown, not committed.
+    act(() => result.current.preview({ type: 'moveElements', ids: ['a'], dx: 5, dy: 0 }))
+    expect(result.current.shown.elements).toEqual([wall('a', 5)])
+    expect(result.current.doc.elements).toEqual([wall('a')])
+    expect(result.current.canUndo).toBe(false)
+
+    // Released: one step, and the preview ends.
+    act(() => {
+      result.current.dispatch({ type: 'moveElements', ids: ['a'], dx: 10, dy: 0 })
+    })
+    expect(result.current.shown).toBe(result.current.doc)
+    expect(result.current.doc.elements).toEqual([wall('a', 10)])
+
+    let refused: { ok: boolean } = { ok: true }
+    act(() => {
+      refused = result.current.dispatch({ type: 'removeElements', ids: ['ghost'] })
+    })
+    expect(refused.ok).toBe(false)
 
     let undone = false
     act(() => {
       undone = result.current.undo()
     })
     expect(undone).toBe(true)
-    expect(result.current.elements).toEqual([wall('a')])
+    expect(result.current.doc.elements).toEqual([wall('a')])
     act(() => {
       result.current.redo()
     })
-    expect(result.current.elements).toEqual([wall('a', 10)])
-    expect(result.current.canRedo).toBe(false)
+    expect(result.current.doc.elements).toEqual([wall('a', 10)])
+    expect(result.current).toMatchObject({ canUndo: true, canRedo: false })
   })
 
-  test('a new edit after undo drops the redo branch; patchElement is one step', () => {
-    const { result } = renderHook(() => useElementHistory())
-    act(() => result.current.reset([wall('a')]))
-    act(() => result.current.commit([wall('a'), wall('b')]))
+  test('scale and wall height are undoable; a new edit after undo drops the redo', () => {
+    const { result } = renderHook(() => usePlanDocument())
+    act(() => result.current.reset(plan([wall('a')])))
+    act(() => {
+      result.current.dispatch({ type: 'setScale', pixelsPerMetre: 40 })
+    })
+    act(() => {
+      result.current.dispatch({ type: 'setWallHeight', metres: 3 })
+    })
     act(() => {
       result.current.undo()
     })
-    act(() => result.current.patchElement('a', { thickness: 50 }))
+    expect(result.current.doc).toMatchObject({ pixelsPerMetre: 40, wallHeight: 2.7 })
+    act(() => {
+      result.current.dispatch({ type: 'patchElement', id: 'a', patch: { thickness: 50 } })
+    })
     expect(result.current.canRedo).toBe(false)
-    expect(result.current.elements).toEqual([{ ...wall('a'), thickness: 50 }])
     act(() => {
       result.current.undo()
+      result.current.undo()
     })
-    expect(result.current.elements).toEqual([wall('a')])
+    expect(result.current.doc).toEqual(plan([wall('a')]))
+  })
+
+  test('two dispatches in one event build on each other', () => {
+    const { result } = renderHook(() => usePlanDocument())
+    act(() => result.current.reset(plan([])))
+    act(() => {
+      result.current.dispatch({ type: 'addElements', elements: [wall('a')] })
+      result.current.dispatch({ type: 'moveElements', ids: ['a'], dx: 1, dy: 0 })
+    })
+    expect(result.current.doc.elements).toEqual([wall('a', 1)])
   })
 })
 
@@ -61,8 +96,11 @@ describe('useSelection', () => {
   function setup() {
     return renderHook(
       () => {
-        const history = useElementHistory()
-        const selection = useSelection(history)
+        const history = usePlanDocument()
+        const selection = useSelection({
+          elements: history.doc.elements,
+          dispatch: history.dispatch,
+        })
         return { history, selection }
       },
       { initialProps: undefined },
@@ -71,7 +109,7 @@ describe('useSelection', () => {
 
   test('one selected vs several; delete, copy/paste with offset, rotate, nudge', () => {
     const result = setup()
-    act(() => result.current.history.reset([wall('a'), wall('b', 200), door]))
+    act(() => result.current.history.reset(plan([wall('a'), wall('b', 200), door])))
 
     act(() => result.current.selection.setSelection(['a']))
     expect(result.current.selection.selectedElement?.id).toBe('a')
@@ -84,26 +122,26 @@ describe('useSelection', () => {
       result.current.selection.copySelection()
     })
     act(() => result.current.selection.pasteClipboard())
-    const els = result.current.history.elements
+    const els = result.current.history.doc.elements
     expect(els).toHaveLength(5)
     expect(els[3]).toMatchObject({ type: 'wall', startX: 20, startY: 20 })
     expect(result.current.selection.selectedIds).toEqual([els[3].id, els[4].id])
 
     act(() => result.current.selection.nudgeSelection(5, 0))
-    expect(result.current.history.elements[3]).toMatchObject({ startX: 25 })
+    expect(result.current.history.doc.elements[3]).toMatchObject({ startX: 25 })
 
     act(() => result.current.selection.deleteSelection())
-    expect(result.current.history.elements.map((e) => e.id)).toEqual(['a', 'b', 'd'])
+    expect(result.current.history.doc.elements.map((e) => e.id)).toEqual(['a', 'b', 'd'])
 
     act(() => result.current.selection.setSelection(['d']))
     act(() => result.current.selection.rotateSelected())
-    expect(result.current.history.elements.find((e) => e.id === 'd')).toMatchObject({
+    expect(result.current.history.doc.elements.find((e) => e.id === 'd')).toMatchObject({
       rotation: 90,
     })
     // Walls don't rotate.
     act(() => result.current.selection.setSelection(['a']))
     act(() => result.current.selection.rotateSelected())
-    expect(result.current.history.elements[0]).toEqual(wall('a'))
+    expect(result.current.history.doc.elements[0]).toEqual(wall('a'))
   })
 })
 

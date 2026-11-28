@@ -19,12 +19,22 @@ def png_bytes(img: np.ndarray) -> bytes:
     return buf.tobytes()
 
 
+def blank_png() -> bytes:
+    return png_bytes(np.full((64, 64, 3), 255, np.uint8))
+
+
 def upload(client, headers=AUTH, data=None):
     return client.post(
         "/process-floor-plan",
         headers=headers,
         data={"jobId": "j1"},
-        files={"image": ("plan.png", data if data is not None else png_bytes(np.full((64, 64, 3), 255, np.uint8)), "image/png")},
+        files={
+            "image": (
+                "plan.png",
+                data if data is not None else png_bytes(np.full((64, 64, 3), 255, np.uint8)),
+                "image/png",
+            )
+        },
     )
 
 
@@ -49,6 +59,7 @@ def client_opencv(monkeypatch):
 
 # --- availability ----------------------------------------------------------
 
+
 def test_health_reports_unavailable_without_weights(client_without_model):
     resp = client_without_model.get("/health")
     assert resp.status_code == 503
@@ -69,6 +80,7 @@ def test_liveness_stays_up_without_weights(client_without_model):
 
 
 # --- authentication --------------------------------------------------------
+
 
 @pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer wrong"}, {"Authorization": SECRET}])
 def test_detection_requires_the_secret(client_opencv, headers):
@@ -113,6 +125,7 @@ def test_bad_image_is_a_failed_detection_not_an_error(client_opencv):
 
 # --- image decoding --------------------------------------------------------
 
+
 def test_decode_puts_transparent_png_on_white():
     rgba = np.zeros((20, 20, 4), np.uint8)  # fully transparent black
     rgba[5:15, 5:15] = (0, 0, 0, 255)  # opaque black square
@@ -135,6 +148,7 @@ def test_decode_rejects_oversized_images(monkeypatch):
 
 
 # --- status (System Status page) -------------------------------------------
+
 
 def test_status_requires_the_secret(client_opencv):
     assert client_opencv.get("/status").status_code == 401
@@ -159,3 +173,68 @@ def test_status_without_weights_says_why(client_without_model):
     assert body["ready"] is False
     assert "best.pt" in body["error"]
     assert body["gpu"] is None and body["model"] is None
+
+
+# --- request validation and error responses --------------------------------
+# Every refusal is JSON with a human-readable "detail" (the server puts it on
+# the Job), and validation failures name the field.
+
+
+def test_missing_job_id_is_a_validation_error(client_opencv):
+    resp = client_opencv.post("/process-floor-plan", headers=AUTH, files={"image": ("p.png", blank_png(), "image/png")})
+    assert resp.status_code == 422
+    assert any(err["loc"][-1] == "jobId" for err in resp.json()["detail"])
+
+
+def test_missing_image_is_a_validation_error(client_opencv):
+    resp = client_opencv.post("/process-floor-plan", headers=AUTH, data={"jobId": "j1"})
+    assert resp.status_code == 422
+    assert any(err["loc"][-1] == "image" for err in resp.json()["detail"])
+
+
+def test_empty_image_is_a_failed_detection(client_opencv):
+    resp = upload(client_opencv, data=b"")
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "jobId": "j1",
+        "status": "failed",
+        "detection": None,
+        "metadata": None,
+        "error": "Uploaded image is empty",
+    }
+
+
+def test_too_many_pixels_is_a_failed_detection(client_opencv, monkeypatch):
+    monkeypatch.setattr(settings, "max_image_pixels", 100)
+    body = upload(client_opencv).json()
+    assert body["status"] == "failed" and "pixels" in body["error"]
+
+
+def test_refusals_are_json_with_a_detail(client_opencv, monkeypatch):
+    unauthorized = upload(client_opencv, headers={})
+    assert unauthorized.json() == {"detail": "Missing or wrong API key"}
+    assert unauthorized.headers["WWW-Authenticate"] == "Bearer"
+
+    # Refused from Content-Length alone (the limit plus 64 KB of form framing).
+    monkeypatch.setattr(settings, "max_image_bytes", 10)
+    too_large = upload(client_opencv, data=b"x" * 100_000)
+    assert too_large.status_code == 413 and "larger than" in too_large.json()["detail"]
+
+
+def test_an_unparseable_content_length_is_refused(client_opencv):
+    resp = client_opencv.post("/status", headers={**AUTH, "Content-Length": "lots"})
+    assert resp.status_code == 413
+
+
+def test_unknown_routes_are_404_after_the_secret(client_opencv):
+    assert client_opencv.get("/nope").status_code == 401
+    assert client_opencv.get("/nope", headers=AUTH).status_code == 404
+
+
+def test_docs_can_be_switched_off(monkeypatch):
+    monkeypatch.setattr(settings, "fastapi_secret", SECRET)
+    monkeypatch.setattr(settings, "enable_docs", False)
+    monkeypatch.setattr(settings, "detector", "opencv")
+    with TestClient(app) as client:
+        # Not public any more: the path needs the secret like everything else.
+        assert client.get("/docs").status_code == 401

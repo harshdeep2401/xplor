@@ -23,8 +23,9 @@ Monorepo on Windows:
 2. `docs/plans/foundations-plan.md`: the current work plan. Read §0 (ground rules), §1 and the
    **Progress table** first. Work one workstream at a time, then STOP so the user can review and commit.
 3. `docs/plans/product-plan.md`: the product roadmap that follows the foundations plan.
-4. `docs/plans/continue-from-f6.md`: the handoff written when F6 finished (its working notes still
-   apply; the State section below is newer).
+4. **F9 in progress:** `docs/plans/f9-command-layer-design.md` (approved design) and
+   `docs/plans/continue-f9.md` (live progress and handoff). Read both before touching the editors.
+   `docs/plans/continue-from-f6.md` has older working notes that still apply.
 5. `docs/06-roadmap.md` (history), `contracts/README.md`.
 
 ## Hard rules (from the user, learned the hard way)
@@ -99,8 +100,9 @@ Playwright e2e. Details in `docs/05`.
 
 ## State (as of 2026-11-23)
 
-F1–F7 are done (F7 may still be uncommitted); F8 is next. The Progress table in
-`docs/plans/foundations-plan.md` is the source of truth. Decisions from F1–F7:
+F1–F8 are done (F8 may still be uncommitted); F9 (edit command layer; its design needs the user's
+approval first) is next. The Progress table in `docs/plans/foundations-plan.md` is the source of
+truth. Decisions from F1–F8:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).
 - Storage (F5): private files, signed links on read, local driver for dev/tests and R2 for production.
@@ -111,6 +113,9 @@ F1–F7 are done (F7 may still be uncommitted); F8 is next. The Progress table i
 - Runtime (F7): rate limits count in memory, or in any Redis via `RATE_LIMIT_STORE=redis` +
   `REDIS_URL` (no provider chosen yet). Error tracking is Sentry, off unless `SENTRY_DSN` /
   `VITE_SENTRY_DSN` is set; reports are scrubbed (user id only). `/ready` never checks the AI service.
+- AI service (F8): `uv run python scripts/check.py` = ruff + mypy + pytest with coverage floor. Detection
+  changes are measured with `eval/evaluate.py` against the committed `eval/baseline.json`; the labelled
+  test plans live in `D:/TrainXPLOR/data/processed/test` (test split only).
 - Migration `20261115120000_auth_roles_tokens` is applied to the **test branch only**. Main needs
   `npm run db:deploy` after the user's explicit yes, and right before deploying the matching code.
 - Production now refuses to start without `MAIL_DRIVER=resend`, `RESEND_API_KEY`, a real `MAIL_FROM`

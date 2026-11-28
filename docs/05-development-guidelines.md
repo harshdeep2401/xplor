@@ -83,8 +83,9 @@ chore(deps): bump prisma to 6.4.1
 
 ## 4. Code Style & Quality
 
-- **Linting is the source of truth.** JS/TS: ESLint (+ Prettier). Python: a formatter + linter
-  (e.g. Black + Ruff). CI runs them; fix warnings, don't suppress them without a reason.
+- **Linting is the source of truth.** JS/TS: ESLint (+ Prettier). Python: Ruff (lint + format, line
+  width 120) and mypy (strict for `app/` and `eval/`), configured in `Ai-service/pyproject.toml`. CI runs
+  them; fix warnings, don't suppress them without a reason.
 - **One command before every commit:** `npm run check` in `client/` and in `server/` runs typecheck,
   ESLint, the Prettier check and the tests — the same steps CI runs. `npm run lint:fix` and
   `npm run format` fix what can be fixed automatically.
@@ -302,7 +303,24 @@ chore(deps): bump prisma to 6.4.1
     `signUp`, `createProject`, `convertedProject`.
   - `npm test` runs both; `npm run test:coverage` adds coverage with floors (statements 93%,
     branches 80%, functions 95%, lines 95%) — raise them as coverage grows, never lower them to pass.
-- **Python service:** tests for schema validation and the render/detection outputs.
+- **Python service** (`Ai-service/`, pytest): `uv run python scripts/check.py` runs what CI runs (ruff,
+  format, mypy, `pytest --cov` with the floor in `pyproject.toml`, 91% lines + branches; raise it, never
+  lower it). Cover request validation (422), the shared secret (401/503), refusals (`{"detail": ...}`),
+  and check detector output against `contracts/detection-v1.schema.json` (`tests/test_contract.py`).
+  The segmenter's code runs in CI on **randomly initialised weights** on the CPU
+  (`tests/test_segmenter.py`); tests that need the trained `Model/best.pt` are skipped without it.
+  - *Logging* (`app/logs.py`): one JSON object per line (`LOG_FORMAT=text` for a terminal), every line
+    tagged with `requestId` (the `X-Request-Id` the server sends with each AI call, echoed back) and
+    `jobId`. Facts in `extra`, never images, results, secrets or headers. Health probes aren't logged.
+    The server logs the same id as `aiRequestId` ("AI call finished/failed").
+  - *Detection quality* is measured, not eyeballed: `uv run python eval/evaluate.py --data
+    D:/TrainXPLOR/data/processed/test` (TEST split only) scores walls (P/R/F1 with 3 px tolerance, IoU,
+    count error), doors and windows (centre-matching F1, count error) and closed rooms through the
+    server's own bridge, for `unet`, `opencv` and `oracle` (the vectorizer on the ground truth).
+    Results go to `eval/results/` (not committed); `eval/baseline.json`/`.md` is the committed
+    reference every run is compared with. A change to detection or vectorization reports its
+    before/after numbers; when it is accepted, `--save-baseline`. Same `plansSha256` = comparable runs;
+    same `outputSha256` = identical detections.
 - **Client** (Vitest + jsdom, `client/vitest.config.js`):
   - *Logic* — keep editor logic in pure modules (e.g. `editor/canvas/editing.ts`,
     `editor/scene/wallPieces.ts`) next to a `*.test.ts`.
@@ -407,7 +425,7 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
   `R2_TEST_SECRET_ACCESS_KEY` and `R2_TEST_BUCKET_NAME` are set.
 - **Run commands:** API `npm run dev` (port 5001), client `npm run dev`, AI service
   `uv run uvicorn app.main:app --port 8000`, or everything backend via `docker compose up --build`.
-  Tests: `npm test` in `server/`, `uv run pytest` in `Ai-service/`; `npm run check` in `client/` and
+  Tests: `npm test` in `server/`, `uv run python scripts/check.py` in `Ai-service/`; `npm run check` in `client/` and
   `server/` for everything CI checks.
 - **npm scripts must be shell-neutral.** npm runs scripts with `cmd.exe` on Windows, so POSIX shell syntax
   (`$(…)`, `find`, `rm -rf`, `VAR=x cmd`) breaks there. Prefer Node-native flags or cross-platform tools
@@ -452,6 +470,14 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     Handlers throw `PermanentJobError` for outcomes retrying cannot change; any other error is retried.
     Integration tests run the worker by calling `processNextJob()`; the worker itself is started only
     from `server.ts`.
+  - **Every change to a 2D drawing is a command** (`client/src/editor/commands/plan/`, design in
+    `docs/plans/f9-command-layer-design.md`). `usePlanDocument` holds the drawing (elements, px/m,
+    wall height) and its history: `dispatch(cmd)` = one undo step (or a rejection with a reason and
+    no step), `preview(cmd)` = show a gesture in progress, never a step. `applyPlanCommand` is pure
+    and is where rules live (unique ids, valid values, windows go with their wall); tools only turn
+    input into commands (snapping, angle lock). Commands carry every value they need (ids, final
+    coordinates), so replaying them rebuilds the drawing. Never add another way to change the
+    drawing: add a command (with a test in `apply.test.ts`).
   - Cross-cutting server services: `services/errorTracking/` (Sentry, `reportError`),
     `services/rateLimitStore.ts` (memory or Redis counts for the limiters in `middleware/security.ts`),
     `services/audit.ts` (security events into `AuditLog`). `server/instrument.ts` is imported first by
@@ -459,5 +485,8 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
   - Optional external services are tested when a test instance is configured and skipped otherwise:
     `R2_TEST_*` (storage contract) and `TEST_REDIS_URL` (Redis store; CI runs a Redis service, locally
     `docker run --rm -d -p 6390:6379 redis:7-alpine` and `TEST_REDIS_URL=redis://127.0.0.1:6390`).
+    The coverage floors must pass without them: cover the code paths with fakes too
+    (`rateLimitStore.fake.test.ts` fakes the Redis client), and keep the real-service tests for what a
+    fake can't prove.
   New behaviour goes into the layer it belongs to, not back into the page. The DOM parts get
   component tests; the Konva and WebGL canvases are covered by the Playwright journeys.
