@@ -3,8 +3,23 @@
 If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §P1 (and its "Since F9" note), then this file.
 
-**State:** P1.1–P1.2b committed. P1.3 (targets settled, docs) done 2026-11-29, awaiting the user's
-commit. Next: P1.4 (DXF import, server), starting from decisions 4–6.
+**State:** P1.1–P1.3 committed. P1.4 (DXF import, server) done 2026-11-29, awaiting the user's
+review and commit. Next: P1.5 (DXF import in the client: upload, layer picker, units, e2e).
+
+### P1.4 design (as built)
+
+- Library: **`dxf` 5.3.1** (bjnortier, MIT, last release 2025-09, resolves INSERT blocks with
+  their transforms), not `dxf-parser` (MIT, but last release 2021-11). GPL parsers (`dxf-json`,
+  `@dxfom/dxf`) ruled out. Production audit clean. Its output is untyped: checked with Zod.
+- `server/services/dxf/`: `read.ts` (file → segments, one opening per block insert, texts; units
+  from `$INSUNITS`), `summary.ts` (layers + guessed roles, units guess from extents), `build.ts`
+  (metres, y flipped, face pairs → centre lines with measured thickness, single lines 0.25 m on the
+  outer boundary else 0.12 m, gaps at doors/windows filled, then the detection bridge at 100 px/m:
+  weld, split, attach + fit openings, `legacyToHome`; labels from texts).
+- `POST /api/projects/:id/import-dxf` (multipart `file`, optional `mapping` JSON field): without
+  mapping → the layer summary only (nothing stored); with mapping → imports into an EMPTY project
+  (409 `PROJECT_NOT_EMPTY` otherwise). The DXF file itself is not stored. ASCII DXF only (binary
+  DXF → 422 with a clear message).
 
 ## Decisions (approved 2026-11-29, all as recommended)
 
@@ -44,7 +59,7 @@ Method: tune thresholds on the **val** split (`D:/TrainXPLOR/data/processed/val`
 | P1.2a Clean-up: `CleanupConfig`, walls, ablation | ✅ done 2026-11-29 (AI check 91 tests, coverage 94.31% → floor 93 → 94; test eval below; server/client untouched) | `app/services/wall_cleanup.py` (graph rules + `CleanupConfig`, moved out of `vectorize.py`: same output hash with the old settings, checked on val 400); new rule `collapse_chamfers` (default `chamfer_len=2`); `--cleanup` option in `evaluate.py`; `_detect_unet(img, cleanup)`. Rejected after measuring (deleted): line alignment (−0.007 wall F1, no gain over chamfers), longer spur / fragment limits (no change). Not built: parallel-duplicate merge (the skeleton gives centre lines, so it has nothing to merge on CubiCasa; DXF needs its own face-pair merge in P1.4). |
 | P1.2b Clean-up: thickness classes (one thickness per run), openings snapped onto cleaned walls | ✅ done 2026-11-29 (AI check 102 tests, coverage 94.94%; server check 229 + 5 skipped; test eval below) | `app/services/wall_thickness.py` (exterior = faces outside OR in the plan's thick group; one thickness per wall line and class); detection-v1 wall `exterior` (boolean or null; contract, Pydantic, TS types, README); server `services/converter/fitOpenings.ts` (+ test) called by `detectionToCanvas`; eval column "Exterior right"; `--cleanup` takes int / str settings; coverage `precision = 2`. Rejected: one thickness per class for the whole plan (−0.012 wall F1 on val 100). Not done: metre class values (0.25 / 0.12 m): images have no scale yet (decision 3), so they wait for DXF / calibration. |
 | P1.3 Targets: tune on val, report on test, save baseline, docs/05 | ✅ done 2026-11-29 | Tuning, test reports and baselines were done inside P1.2a / P1.2b; P1.3 settled the count target with the user (accepted at 63%, see decision 1) and recorded the outcome in `docs/06-roadmap.md` §6. No code change. |
-| P1.4 DXF import, server (parse, layers, face-pair merge, units, home-v1, endpoint, tests) | | |
+| P1.4 DXF import, server (parse, layers, face-pair merge, units, home-v1, endpoint, tests) | ✅ done 2026-11-29 (server check 253 + 5 skipped; coverage 95.09 / 84.32 / 96.43 / 96.27 → floors raised 93/80/95/95 → 95/84/96/96; prod audit 0) | `services/dxf/{read,summary,build,testing}.ts` + `dxf.test.ts` (18), `types/dxf.d.ts`, `controllers/dxfController.ts`, route in `projectRoutes.ts`, `uploadDxf` + DXF content check in `uploadMiddleware.ts`, `importDxfBody` in `schemas/projects.ts`, integration `tests/integration/dxf.test.ts` (5). Dependency `dxf` 5.3.1. Wall layers capped at 10,000 lines (`DXF_TOO_MANY_LINES`; pairing is quadratic: 6,000 lines ≈ 0.4 s). Not handled yet: polyline bulges (taken as chords), arcs and circles as walls, doors drawn without blocks, nested-block layers (inner entities take the outer INSERT's layer), DWG. NO real CAD export tested (the user has none): fixtures are hand-written DXF text. |
 | P1.5 DXF import, client (upload `.dxf`, layer picker, units override, e2e); full DoD | | |
 | P1.6 (stretch) OCR | decide after P1.5 | |
 | P1.7 (stretch) DWG | not in beta | |

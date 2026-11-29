@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { HomeV1 } from '@xplor/home'
 import { validateHomeV1 } from '../services/converter'
 import { contract } from './common'
+import { DXF_UNITS } from '../services/dxf/summary'
 
 // Canvas size: pixels for 2D projects, metres for 3D ones (the room size). The
 // column is an integer, so fractional metres are rounded.
@@ -43,3 +44,35 @@ export type SaveDocumentBody = z.infer<typeof saveDocumentBody>
 // PUT /api/projects/:id/view: the view the project opens in next time.
 export const setViewBody = z.object({ view: z.enum(['2d', '3d']) })
 export type SetViewBody = z.infer<typeof setViewBody>
+
+// POST /api/projects/:id/import-dxf (multipart): `mapping`, when sent, is a JSON
+// text field saying which layers hold what and the drawing's units. Without it
+// the request only reads the file and answers with its layers.
+const layerNames = z.array(z.string().min(1).max(255)).max(500)
+export const dxfMapping = z.object({
+  walls: layerNames.min(1, 'Choose at least one layer the walls are drawn on.'),
+  doors: layerNames.default([]),
+  windows: layerNames.default([]),
+  labels: layerNames.default([]),
+  units: z.enum(DXF_UNITS, { error: 'Units must be one of mm, cm, m, in or ft.' }),
+})
+export const importDxfBody = z
+  .object({
+    mapping: z
+      .string()
+      .max(200_000)
+      .optional()
+      .transform((text, ctx) => {
+        if (text === undefined) return undefined
+        try {
+          return JSON.parse(text) as unknown
+        } catch {
+          ctx.addIssue({ code: 'custom', message: 'The layer choice could not be read.' })
+          return z.NEVER
+        }
+      })
+      .pipe(dxfMapping.optional()),
+  })
+  // A request with no form at all has no body: the handler then says the file is missing.
+  .default({ mapping: undefined })
+export type ImportDxfBody = z.infer<typeof importDxfBody>

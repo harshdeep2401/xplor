@@ -19,12 +19,23 @@ const SIGNATURES: Record<string, (b: Buffer) => boolean> = {
   jpeg: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
   webp: (b) => b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP',
   glb: (b) => b.toString('latin1', 0, 4) === 'glTF',
+  // ASCII DXF: (an optional 999 comment, then) group code 0 and SECTION. Binary
+  // DXF passes here so the import can say how to save it as text instead.
+  dxf: (b) => {
+    const head = b.toString('latin1', 0, 256)
+    return (
+      head.startsWith('AutoCAD Binary DXF') ||
+      // A UTF-8 byte-order mark reads as three latin1 characters.
+      /^(\u00EF\u00BB\u00BF)?\s*(999\r?\n[^\n]*\r?\n\s*)?0\s*\r?\n\s*SECTION/.test(head)
+    )
+  },
 }
 
 // What the upload says it is: its extension, else its MIME type.
 function claimedKind(file: Express.Multer.File): string | null {
   const ext = file.originalname.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1]
   if (ext === 'glb') return 'glb'
+  if (ext === 'dxf') return 'dxf'
   if (ext === 'png' || file.mimetype === 'image/png') return 'png'
   if (ext === 'jpg' || ext === 'jpeg' || file.mimetype === 'image/jpeg') return 'jpeg'
   if (ext === 'webp' || file.mimetype === 'image/webp') return 'webp'
@@ -42,7 +53,7 @@ export const checkFileContent: RequestHandler = (req, _res, next) => {
   if (!kind || !SIGNATURES[kind](req.file.buffer)) {
     next(
       new UploadError(
-        "The file's contents don't match its type. Upload a real PNG, JPG, WEBP or GLB file.",
+        "The file's contents don't match its type. Upload a real PNG, JPG, WEBP, GLB or DXF file.",
         'INVALID_FILE_CONTENT',
       ),
     )
@@ -116,4 +127,19 @@ export const uploadProjectFile = multer({
   storage: multer.memoryStorage(),
   fileFilter: projectFileFilter,
   limits: { fileSize: 50 * 1024 * 1024 }, // 50MB
+})
+
+// CAD plans (P1.4): ASCII DXF, read in memory and never stored. Browsers send
+// all sorts of types for .dxf (image/vnd.dxf, application/dxf, octet-stream,
+// none), so the extension decides; checkFileContent checks the bytes.
+export const uploadDxf = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: (_req, file, cb) => {
+    if (file.originalname.toLowerCase().endsWith('.dxf')) {
+      cb(null, true)
+    } else {
+      cb(new UploadError('Invalid file type. Expected a .dxf drawing (DWG: save it as DXF first).'))
+    }
+  },
+  limits: { fileSize: 30 * 1024 * 1024 }, // 30MB: text DXFs of a home are a few MB
 })

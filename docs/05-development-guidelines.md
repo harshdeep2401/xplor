@@ -233,8 +233,19 @@ chore(deps): bump prisma to 6.4.1
     process falls back to counting in memory until it is back: limits get looser, never switched off,
     and requests never wait on Redis.
 - **Uploads:** type allow-lists per route, size limits, and `checkFileContent` checks the file's first
-  bytes really are PNG / JPEG / WEBP / GLB. Storage keys can't escape `UPLOAD_DIR`. JSON bodies are
-  capped at 2 MB.
+  bytes really are PNG / JPEG / WEBP / GLB / DXF (ASCII DXF starts with group code 0 and
+  `SECTION`). Storage keys can't escape `UPLOAD_DIR`. JSON bodies are capped at 2 MB.
+- **CAD import (DXF, P1.4)** `POST /api/projects/:id/import-dxf` (multipart `file`, 30 MB): parsed in
+  memory with the `dxf` package and never stored. `services/dxf/`: `read.ts` (file → line segments,
+  one record per block INSERT, texts; the package's untyped output is checked with Zod, its types
+  are declared in `types/dxf.d.ts`), `summary.ts` (layers + guessed roles + units from `$INSUNITS`
+  or the drawing's size), `build.ts` (metres, y flipped; wall face pairs → centre lines as thick as
+  the gap; single lines get 0.25 m on the outer edge, 0.12 m inside; gaps at doors / windows
+  bridged; then the image import's bridge at 100 px/m: weld, split, attach and fit openings,
+  `legacyToHome`). Without a `mapping` field the endpoint only answers with the summary; with one
+  it imports into an empty project (409 `PROJECT_NOT_EMPTY`). Binary DXF and DWG are refused with
+  a sentence saying how to export ASCII DXF. Tests write their DXFs as text
+  (`services/dxf/testing.ts`): no real CAD export has been tested yet.
 - **Auth** (`controllers/authController.ts`, `accountController.ts`, `middleware/authMiddleware.ts`):
   - The session is an **httpOnly cookie** (`xplor_session`, `services/sessionCookie.ts`), never in a
     response body or `localStorage`; page scripts can't read it. The cookie is `Secure` in production,
@@ -301,8 +312,8 @@ chore(deps): bump prisma to 6.4.1
   - Cover each route's happy path, its validation (400), auth (401), ownership (someone else's id →
     404) and its conflicts (409) — see the existing files for the pattern and `helpers.ts` for
     `signUp`, `createProject`, `convertedProject`.
-  - `npm test` runs both; `npm run test:coverage` adds coverage with floors (statements 93%,
-    branches 80%, functions 95%, lines 95%) — raise them as coverage grows, never lower them to pass.
+  - `npm test` runs both; `npm run test:coverage` adds coverage with floors (statements 95%,
+    branches 84%, functions 96%, lines 96%) — raise them as coverage grows, never lower them to pass.
 - **Python service** (`Ai-service/`, pytest): `uv run python scripts/check.py` runs what CI runs (ruff,
   format, mypy, `pytest --cov` with the floor in `pyproject.toml`, 94% lines + branches; raise it, never
   lower it). Cover request validation (422), the shared secret (401/503), refusals (`{"detail": ...}`),

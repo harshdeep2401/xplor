@@ -68,8 +68,8 @@ export default defineConfig({
       ],
       exclude: ['**/*.test.ts', 'config/db.ts'],
       reporter: ['text-summary', 'text', 'html'],
-      // Floors at the level reached in step 4; raise them as tests are added.
-      thresholds: { statements: 93, branches: 80, functions: 95, lines: 95 },
+      // Floors raised in P1.4 to the level reached (95.09 / 84.32 / 96.43 / 96.27); raise them as tests are added.
+      thresholds: { statements: 95, branches: 84, functions: 96, lines: 96 },
     },
     projects: [
       {

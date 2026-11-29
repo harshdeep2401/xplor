@@ -11,17 +11,20 @@ import {
   uploadFloorPlan as uploadFloorPlanMiddleware,
   uploadGlb,
   uploadProjectFile as uploadProjectFileMiddleware,
+  uploadDxf,
   checkFileContent,
 } from '../middleware/uploadMiddleware'
 import { storeGlb, getLatestGlb, uploadProjectFile } from '../controllers/projectFilesController'
 import { suggestFurniture } from '../controllers/suggestionController'
 import { getDocument, saveDocument, setView } from '../controllers/homeController'
+import { importDxf } from '../controllers/dxfController'
 
 import { validate } from '../middleware/validate'
 import { detectionLimiter, uploadLimiter } from '../middleware/security'
 import { idParams } from '../schemas/common'
 import {
   createProjectBody,
+  importDxfBody,
   saveDocumentBody,
   setViewBody,
   suggestionsBody,
@@ -43,6 +46,15 @@ router.post(
   uploadFloorPlanMiddleware.single('floorPlan'),
   checkFileContent,
   uploadFloorPlan,
+)
+// A CAD plan (P1.4): without a layer choice, what the file holds; with one, the import.
+router.post(
+  '/:id/import-dxf',
+  uploadLimiter,
+  uploadDxf.single('file'),
+  checkFileContent,
+  validate({ body: importDxfBody }),
+  importDxf,
 )
 // The home-v1 document (F9): what the 2D and 3D views edit.
 router.get('/:id/document', getDocument)
