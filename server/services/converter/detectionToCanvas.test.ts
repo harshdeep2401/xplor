@@ -1,11 +1,7 @@
 import { test } from 'vitest'
+import { sceneFromCanvas } from './testing'
 import assert from 'node:assert/strict'
-import {
-  detectionToCanvas,
-  convertCanvasToScene,
-  validateCanvasV2,
-  validateDetectionV1,
-} from './index'
+import { detectionToCanvas, validateCanvasV2, validateDetectionV1 } from './index'
 import type { CanvasV2, DetectionV1 } from './types'
 
 // A representative detector result exercising the bridge's cases: an explicit and
@@ -79,7 +75,7 @@ test('bridge is deterministic', () => {
 })
 
 test('bridged canvas converts to a 3D scene', () => {
-  const scene = convertCanvasToScene(detectionToCanvas(detection, defaults))
+  const scene = sceneFromCanvas(detectionToCanvas(detection, defaults))
   assert.equal(scene.walls.length, 2)
   // 300 px at 50 px/m -> 6 m
   assert.deepEqual(scene.walls[0].end, { x: 6, z: 0 })

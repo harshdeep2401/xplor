@@ -38,7 +38,7 @@ test('creates a 2D project', async ({ page, user, api }) => {
 
   await expect(page).toHaveURL(/\/editor\/[\w-]+$/)
   const id = page.url().split('/').pop()!
-  expect((await api.canvas(id)).walls ?? []).toEqual([])
+  expect((await api.level(id)).walls).toEqual([])
 })
 
 test('creates a 3D project sized from the dialog; it opens in 3D', async ({ page, user, api }) => {
@@ -79,9 +79,9 @@ test('imports a floor plan: the detected walls land in the 2D editor', async ({
   await expect(page).toHaveURL(/\/editor\/[\w-]+$/)
   const id = page.url().split('/').pop()!
   await expect(page.locator('.save-status')).toHaveText('Saved')
-  const canvas = await api.canvas(id)
-  expect(canvas.walls).toHaveLength(4)
-  expect(canvas.openings).toHaveLength(1)
+  const level = await api.level(id)
+  expect(level.walls).toHaveLength(4)
+  expect(level.openings).toHaveLength(1)
 })
 
 test('shows the detection progress while a slow plan is processed', async ({ page, user, api }) => {
@@ -104,7 +104,7 @@ test('shows the detection progress while a slow plan is processed', async ({ pag
   await expect(page).toHaveURL(/\/editor\/[\w-]+$/)
   const id = page.url().split('/').pop()!
   await expect(page.locator('.save-status')).toHaveText('Saved')
-  expect((await api.canvas(id)).walls).toHaveLength(4)
+  expect((await api.level(id)).walls).toHaveLength(4)
 })
 
 test('a plan with no detectable walls still opens the editor, and says why', async ({

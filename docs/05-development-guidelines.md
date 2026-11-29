@@ -269,10 +269,10 @@ chore(deps): bump prisma to 6.4.1
   backend (`SIGNED_URL_TTL_S` the link lifetime). The database and saved scenes hold a stable
   *reference* (`/uploads/<key>`) that opens nothing; the API swaps it for a short-lived signed link
   when it answers (`signUrl` / `signUrlsDeep`) and turns links back into references when the client
-  sends them (`unsignUrlsDeep` in `saveScene`). Rules: never put a signed link in the database; always
+  sends them (`unsignUrlsDeep` in `saveHome`). Rules: never put a signed link in the database; always
   go through `putObject`/`getObject`/`deleteObject`; when signing something a client can influence
-  (scene JSON) pass an `allow` filter so a reference to someone else's file never becomes a link
-  (`signScene` allows only `project-files/<projectId>/`). Keys carry a user or project prefix
+  (the home document) pass an `allow` filter so a reference to someone else's file never becomes a
+  link (`signHome` allows only `project-files/<projectId>/`). Keys carry a user or project prefix
   (`storage/keys.ts`). The furniture catalog is not an upload: it ships in `server/public` at `/static`.
 - **Known gaps** (tracked, not yet fixed): React's escaping is still the rule — never
   `dangerouslySetInnerHTML` user content. A local account that is never email-confirmed can be linked
@@ -489,11 +489,12 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     derived from the canvas + active Scene (`derived: true`, with `notes`); `PUT` takes
     `{ document, version }` (409 `DOCUMENT_CONFLICT` when stale, 422 `INVALID_DOCUMENT` for rule
     breaks such as duplicate ids); `PUT /:id/view` remembers 2D/3D. File links are signed on read and
-    unsigned on save, like scenes. **Until H5, every legacy write (canvas save, scene save, convert,
-    floor-plan import) includes `LEGACY_WRITE`**, which drops the stored document and bumps the
-    version, so the document never goes stale while the old editors still write the legacy data.
-    `npm run home:migrate -- --db=test|main [--apply]` (dry run by default) fills in documents;
-    on main only with the owner's yes.
+    unsigned on save. **The document is the only thing written** (since H5): the old canvas save,
+    `/convert` and `/scene` endpoints are gone, and the floor-plan import job writes the document
+    (detection → canvas-v2 bridge → `legacyToHome`). `Project.canvas` and the `Scene` table are
+    read-only, kept to derive the document of a project saved before F9.
+    `npm run home:migrate -- --db=test|main [--apply]` (dry run by default) stores those derived
+    documents; on main only with the owner's yes.
   - **The 2D editor is a view of the home document** (H3). `pages/home/useHomeDocument` holds the
     document and its history: `dispatch(cmd)` = one undo step (or a rejection with a reason and no
     step), `preview(cmd)` = a gesture in progress (returns its result; a rejected preview keeps

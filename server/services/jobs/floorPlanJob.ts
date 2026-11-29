@@ -1,4 +1,5 @@
 import type { Job, Prisma } from '@prisma/client'
+import { legacyToHome } from '@xplor/home'
 import { z } from 'zod'
 import { prisma } from '../../config/db'
 import { processFloorPlan } from '../aiService'
@@ -9,7 +10,7 @@ import {
   validateDetectionV1,
   formatErrors,
 } from '../converter'
-import { LEGACY_WRITE } from '../home'
+import { homeHasContent, homeProblem, loadHome } from '../home'
 import { PermanentJobError, type JobContext, type JobOutcome } from './queue'
 
 export const FLOOR_PLAN_JOB = 'floor_plan_processing'
@@ -22,18 +23,9 @@ export const floorPlanInput = z.object({
 })
 export type FloorPlanInput = z.infer<typeof floorPlanInput>
 
-// True if a stored canvas (legacy {elements} or canvas-v2) has any content.
-export function hasDrawing(canvas: unknown): boolean {
-  if (typeof canvas !== 'object' || canvas === null) return false
-  const c = canvas as Record<string, unknown>
-  return ['elements', 'walls', 'openings', 'labels'].some(
-    (key) => Array.isArray(c[key]) && (c[key] as unknown[]).length > 0,
-  )
-}
-
-// Detect the walls of an uploaded floor plan and bridge them into the project's
-// canvas-v2 (sized to the image, so the 2D editor can show the upload as a 1:1
-// trace layer). Throws PermanentJobError for outcomes retrying cannot change;
+// Detect the walls of an uploaded floor plan and turn them into the project's
+// home document (through canvas-v2, the detection bridge: in image pixels, so
+// the 2D editor shows the upload as a 1:1 trace layer under the plan). Throws PermanentJobError for outcomes retrying cannot change;
 // anything else (the AI service unreachable, a timeout, a 5xx) is transient.
 export async function runFloorPlanJob(
   job: Job,
@@ -86,6 +78,10 @@ export async function runFloorPlanJob(
     )
   }
 
+  const home = legacyToHome({ canvas }).home
+  const problem = homeProblem(home)
+  if (problem) throw new PermanentJobError('INVALID_DOCUMENT', problem)
+
   const { imageWidth, imageHeight } = result.metadata ?? {}
   return {
     metadata: result.metadata ?? undefined,
@@ -93,7 +89,7 @@ export async function runFloorPlanJob(
       // The user may have started drawing while detection ran: never overwrite that.
       const current = await tx.project.findUnique({ where: { id: project.id } })
       if (!current) throw new PermanentJobError('PROJECT_GONE', 'The project no longer exists.')
-      if (hasDrawing(current.canvas)) {
+      if (homeHasContent((await loadHome(current)).home)) {
         throw new PermanentJobError(
           'PROJECT_NOT_EMPTY',
           'The project was edited while the plan was being processed.',
@@ -102,9 +98,9 @@ export async function runFloorPlanJob(
       await tx.project.update({
         where: { id: project.id },
         data: {
-          canvas: canvas as unknown as Prisma.InputJsonValue,
-          ...LEGACY_WRITE,
-          // Image pixels map 1:1 to canvas pixels.
+          document: home as unknown as Prisma.InputJsonValue,
+          documentVersion: { increment: 1 },
+          // Image pixels map 1:1 to board pixels.
           ...(imageWidth && imageHeight
             ? { canvasWidth: imageWidth, canvasHeight: imageHeight }
             : {}),

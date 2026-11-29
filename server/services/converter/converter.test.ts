@@ -1,13 +1,12 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import {
-  convertCanvasToScene,
-  ConverterError,
-  emptyCanvas,
-  normalizeCanvas,
-  validateCanvasV2,
-} from './index'
+import { emptyCanvas, normalizeCanvas, validateCanvasV2 } from './index'
+import { sceneFromCanvas } from './testing'
 import type { CanvasV1, SceneV1 } from './types'
+
+// How a stored canvas (any accepted shape) is read: normalized to canvas-v2,
+// then derived into the home document and its scene (@xplor/home). Projects
+// that predate the home document are read this way.
 
 // A representative legacy canvas-v1 payload exercising every element type plus
 // the tricky cases: a door that snaps to a wall, a window attached by id, and a
@@ -85,14 +84,14 @@ const expectedScene: SceneV1 = {
 // this tests the conversion and not whatever the defaults happen to be.
 const GOLDEN_SCALE = { pixelsPerMetre: 100, wallHeight: 2.8 }
 
-test('converts a legacy canvas to the expected scene (golden)', () => {
-  const scene = convertCanvasToScene(legacyCanvas, GOLDEN_SCALE)
+test('reads a legacy canvas as the expected scene (golden)', () => {
+  const scene = sceneFromCanvas(legacyCanvas, GOLDEN_SCALE)
   assert.deepEqual(scene, expectedScene)
 })
 
 test('a legacy canvas with no scale gets the defaults (40 px/m, 2.7 m walls)', () => {
-  const scene = convertCanvasToScene(legacyCanvas)
-  const golden = convertCanvasToScene(legacyCanvas, GOLDEN_SCALE)
+  const scene = sceneFromCanvas(legacyCanvas)
+  const golden = sceneFromCanvas(legacyCanvas, GOLDEN_SCALE)
   assert.ok(scene.walls.every((w) => w.height === 2.7))
   // Same drawing at 40 px/m instead of 100: every length is 2.5× longer.
   const len = (w: { start: { x: number; z: number }; end: { x: number; z: number } }) =>
@@ -101,20 +100,20 @@ test('a legacy canvas with no scale gets the defaults (40 px/m, 2.7 m walls)', (
 })
 
 test('is deterministic: same input -> byte-identical output', () => {
-  const a = JSON.stringify(convertCanvasToScene(legacyCanvas))
-  const b = JSON.stringify(convertCanvasToScene(legacyCanvas))
+  const a = JSON.stringify(sceneFromCanvas(legacyCanvas))
+  const b = JSON.stringify(sceneFromCanvas(legacyCanvas))
   assert.equal(a, b)
 })
 
 test('drops openings that are too far from any wall', () => {
-  const scene = convertCanvasToScene(legacyCanvas)
+  const scene = sceneFromCanvas(legacyCanvas)
   const ids = scene.walls.flatMap((w) => (w.openings ?? []).map((o) => o.id))
   assert.ok(!ids.includes('d2'), 'far door d2 should be dropped')
   assert.deepEqual(ids.sort(), ['d1', 'win1'])
 })
 
 test('an empty canvas produces a valid, empty-structure scene', () => {
-  const scene = convertCanvasToScene({ elements: [] })
+  const scene = sceneFromCanvas({ elements: [] })
   assert.equal(scene.version, 'scene-v1')
   assert.deepEqual(scene.walls, [])
   assert.deepEqual(scene.rooms, [])
@@ -140,7 +139,7 @@ test('rejects an invalid canvas-v2 payload at the boundary', () => {
     walls: [{ id: 'w', start: { x: 0, y: 0 }, end: { x: 1, y: 0 }, thickness: 8 }],
     openings: [{ id: 'o', type: 'door', wallId: 'w', offset: 2, width: 40, height: 2.1 }],
   }
-  assert.throws(() => convertCanvasToScene(bad), ConverterError)
+  assert.equal(validateCanvasV2(normalizeCanvas(bad)), false)
 })
 
 test('emptyCanvas: a valid canvas-v2 with no walls, at the defaults or the given values', () => {

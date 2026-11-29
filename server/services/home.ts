@@ -1,15 +1,9 @@
 // The project's home-v1 document (F9, docs/plans/f9-home-document-design.md):
-// read it (stored, or derived from the legacy canvas + active scene while it
-// isn't stored yet), save it with an optimistic version, and the rule that keeps
-// both in step while the old editors still write the legacy data.
-import { Prisma, type Project } from '@prisma/client'
-import {
-  homeIntegrityProblem,
-  homeToCanvasV2,
-  homeToSceneV1,
-  legacyToHome,
-  type HomeV1,
-} from '@xplor/home'
+// read it (stored, or derived from the legacy canvas + active scene of a
+// project that has none yet: those are read-only since F9), and save it with an
+// optimistic version.
+import type { Prisma, Project } from '@prisma/client'
+import { homeIntegrityProblem, legacyToHome, type HomeV1 } from '@xplor/home'
 import { prisma } from '../config/db'
 import { ConflictError, UnprocessableError } from '../errors'
 import { formatErrors, normalizeCanvas, validateHomeV1 } from './converter'
@@ -86,50 +80,36 @@ export async function loadHome(project: ProjectForHome): Promise<LoadedHome> {
 export const signHome = (home: HomeV1, projectId: string): Promise<HomeV1> =>
   signUrlsDeep(home, (key) => key.startsWith(projectFilePrefix(projectId)))
 
+// Why `home` can't be stored (the contract, then the shared rules), or null.
+export function homeProblem(home: unknown): string | null {
+  if (!validateHomeV1(home)) {
+    return `The document is not a valid home-v1: ${formatErrors(validateHomeV1.errors)}`
+  }
+  return homeIntegrityProblem(home)
+}
+
+// Does the home hold anything (a wall, opening, label, item or light)?
+export const homeHasContent = (home: HomeV1): boolean =>
+  home.levels.some(
+    (l) =>
+      l.walls.length + l.openings.length + l.labels.length + l.items.length + l.lights.length > 0,
+  )
+
 // Store a document the client sent. `version` is the one it loaded: if someone
-// saved since, nothing is written (409). Returns the new version. Until the
-// old editors are gone (H5), the legacy canvas and active scene are kept as a
-// mirror of the document, so they show the same plan and furniture.
+// saved since, nothing is written (409). Returns the new version.
 export async function saveHome(projectId: string, raw: HomeV1, version: number): Promise<number> {
   const home = unsignUrlsDeep(raw)
-  if (!validateHomeV1(home)) {
-    throw new UnprocessableError(
-      `The document is not a valid home-v1: ${formatErrors(validateHomeV1.errors)}`,
-      'INVALID_DOCUMENT',
-    )
-  }
-  const problem = homeIntegrityProblem(home)
+  const problem = homeProblem(home)
   if (problem) throw new UnprocessableError(problem, 'INVALID_DOCUMENT')
 
-  const saved = await prisma.$transaction(async (tx) => {
-    const { count } = await tx.project.updateMany({
-      where: { id: projectId, documentVersion: version },
-      data: {
-        document: home as unknown as Prisma.InputJsonValue,
-        documentVersion: { increment: 1 },
-        // Mirror for the old 3D editor (until H4): it converts the stored canvas.
-        canvas: homeToCanvasV2(home) as unknown as Prisma.InputJsonValue,
-      },
-    })
-    if (count === 0) return false
-    // ...and it loads the active scene: keep its furniture where the document has it.
-    const active = await tx.scene.findFirst({
-      where: { projectId, isActive: true },
-      orderBy: { version: 'desc' },
-      select: { id: true, version: true },
-    })
-    if (active) {
-      await tx.scene.update({
-        where: { id: active.id },
-        data: {
-          sceneData: homeToSceneV1(home) as unknown as Prisma.InputJsonValue,
-          version: active.version + 1,
-        },
-      })
-    }
-    return true
+  const { count } = await prisma.project.updateMany({
+    where: { id: projectId, documentVersion: version },
+    data: {
+      document: home as unknown as Prisma.InputJsonValue,
+      documentVersion: { increment: 1 },
+    },
   })
-  if (!saved) {
+  if (count === 0) {
     const current = await prisma.project.findUnique({
       where: { id: projectId },
       select: { documentVersion: true },
@@ -141,14 +121,4 @@ export async function saveHome(projectId: string, raw: HomeV1, version: number):
     )
   }
   return version + 1
-}
-
-// While the old 2D/3D editors still save the legacy data (canvas, Scene), a
-// stored document would go stale. Every legacy write includes this: the stored
-// document is dropped (and the version bumped, so a client holding the old one
-// gets a 409), and the next read derives it from the fresh legacy data.
-// Removed in H5, when nothing writes the legacy data any more.
-export const LEGACY_WRITE: Pick<Prisma.ProjectUpdateInput, 'document' | 'documentVersion'> = {
-  document: Prisma.DbNull,
-  documentVersion: { increment: 1 },
 }

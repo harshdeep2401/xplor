@@ -5,7 +5,15 @@ import { prisma } from '../../config/db'
 import { env } from '../../config/env'
 import type { FloorPlanResult } from '../../services/aiService'
 import { processNextJob } from '../../services/jobs/worker'
-import { api, createProject, errorOf, signUp, twoRoomCanvas, type TestUser } from './helpers'
+import {
+  api,
+  createProject,
+  errorOf,
+  planProject,
+  signUp,
+  twoRoomHome,
+  type TestUser,
+} from './helpers'
 
 // The AI service runs on another machine; here it's replaced per test.
 const processFloorPlan = vi.fn<() => Promise<FloorPlanResult>>()
@@ -35,7 +43,7 @@ async function upload(user: TestUser, projectId: string): Promise<string> {
 const runWorker = () => processNextJob('test-worker')
 
 describe('project CRUD', () => {
-  test('create → list → get → save → delete', async () => {
+  test('create → list → get → delete', async () => {
     const user = await signUp()
     const created = await api()
       .post('/api/projects')
@@ -45,13 +53,9 @@ describe('project CRUD', () => {
     const project = created.body.project
     expect(project).toMatchObject({ name: 'Flat', canvasWidth: 1200, type: '2d', userId: user.id })
     expect(project).not.toHaveProperty('_id')
-    // New projects start as an empty canvas-v2 at the project's scale and wall height.
-    expect(project.canvas).toEqual({
-      version: 'canvas-v2',
-      scale: { pixelsPerMetre: 40 },
-      wallHeight: 2.7,
-      walls: [],
-    })
+    // The plan is the home document (its own endpoint); the legacy canvas is not sent.
+    expect(project).not.toHaveProperty('canvas')
+    expect(project).not.toHaveProperty('document')
     expect(project).toMatchObject({ scalePixelsPerMeter: 40, defaultWallHeightM: 2.7 })
 
     const second = await createProject(user, { name: 'Second', type: '3d', canvasWidth: 7.5 })
@@ -61,13 +65,8 @@ describe('project CRUD', () => {
 
     await api().get(`/api/projects/${project.id}`).set(user.auth).expect(200)
 
-    const canvas = twoRoomCanvas()
-    const saved = await api()
-      .put(`/api/projects/${project.id}`)
-      .set(user.auth)
-      .send({ canvas })
-      .expect(200)
-    expect(saved.body.project.canvas).toEqual(canvas)
+    // The old canvas save is gone: plans are saved as the home document.
+    await api().put(`/api/projects/${project.id}`).set(user.auth).send({ canvas: {} }).expect(404)
 
     await api().delete(`/api/projects/${project.id}`).set(user.auth).expect(200)
     const gone = await api().get(`/api/projects/${project.id}`).set(user.auth).expect(404)
@@ -98,9 +97,9 @@ describe('project CRUD', () => {
       expect(errorOf(res).code).toBe('PROJECT_NOT_FOUND')
     }
     await api()
-      .put(`/api/projects/${id}`)
+      .put(`/api/projects/${id}/document`)
       .set(other.auth)
-      .send({ canvas: twoRoomCanvas() })
+      .send({ document: twoRoomHome(), version: 0 })
       .expect(404)
 
     const list = await api().get('/api/projects').set(other.auth).expect(200)
@@ -116,12 +115,12 @@ describe('project CRUD', () => {
     )
     await api().post('/api/projects').set(user.auth).send({ type: 'vr' }).expect(400)
     await api().post('/api/projects').set(user.auth).send({ canvasWidth: -1 }).expect(400)
-    const notV2 = await api()
-      .put(`/api/projects/${id}`)
+    const notHome = await api()
+      .put(`/api/projects/${id}/document`)
       .set(user.auth)
-      .send({ canvas: { elements: [] } })
+      .send({ document: { elements: [] }, version: 0 })
       .expect(400)
-    expect(errorOf(notV2).message).toMatch(/^must be a valid canvas-v2/)
+    expect(errorOf(notHome).message).toMatch(/^must be a valid home-v1/)
   })
 })
 
@@ -136,7 +135,7 @@ describe('POST /api/projects/:id/upload-floor-plan', () => {
     windows: [],
   }
 
-  test('stores the image and turns the detection into the 2D drawing', async () => {
+  test('stores the image and turns the detection into the home document', async () => {
     processFloorPlan.mockResolvedValueOnce({
       status: 'completed',
       detection,
@@ -153,7 +152,6 @@ describe('POST /api/projects/:id/upload-floor-plan', () => {
       .expect(202)
     expect(res.body.job).toMatchObject({ status: 'pending', jobType: 'floor_plan_processing' })
     expect(processFloorPlan).not.toHaveBeenCalled()
-    expect(res.body.project.canvas.walls).toEqual([])
 
     await runWorker()
     const job = (await api().get(`/api/jobs/${res.body.job.id}`).set(user.auth).expect(200)).body
@@ -161,9 +159,13 @@ describe('POST /api/projects/:id/upload-floor-plan', () => {
     expect(job).toMatchObject({ status: 'completed', progress: 100, attempts: 1 })
     expect(job.metadata).toMatchObject({ wallCount: 2, originalFilename: 'my plan.png' })
     const project = (await api().get(`/api/projects/${id}`).set(user.auth).expect(200)).body.project
-    expect(project).toMatchObject({ canvasWidth: 640, canvasHeight: 480 })
-    expect(project.canvas.version).toBe('canvas-v2')
-    expect(project.canvas.walls).toHaveLength(2)
+    expect(project).toMatchObject({ canvasWidth: 640, canvasHeight: 480, documentVersion: 1 })
+    const doc = (await api().get(`/api/projects/${id}/document`).set(user.auth).expect(200)).body
+    expect(doc).toMatchObject({ derived: false, version: 1 })
+    expect(doc.document.levels[0].walls).toHaveLength(2)
+    // In metres: the detection's 400 image px at the project's 40 px/m are 10 m.
+    expect(doc.document.levels[0].walls[0].end.x).toBe(10)
+    expect(doc.document.trace.pixelsPerMetre).toBe(40)
 
     // The image is stored under UPLOAD_DIR. The API hands out a signed link to it
     // (the database keeps only the reference); without the signature it is private.
@@ -215,14 +217,9 @@ describe('POST /api/projects/:id/upload-floor-plan', () => {
     expect(errorOf(again).code).toBe('FLOOR_PLAN_IN_PROGRESS')
   })
 
-  test('refuses a project that already has a drawing, a wrong file type, or no file', async () => {
+  test('refuses a project that already has a plan, a wrong file type, or no file', async () => {
     const user = await signUp()
-    const id = await createProject(user)
-    await api()
-      .put(`/api/projects/${id}`)
-      .set(user.auth)
-      .send({ canvas: twoRoomCanvas() })
-      .expect(200)
+    const { projectId: id } = await planProject(user)
     const busy = await api()
       .post(`/api/projects/${id}/upload-floor-plan`)
       .set(user.auth)

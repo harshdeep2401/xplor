@@ -85,8 +85,8 @@ The Prisma schema (`server/prisma/schema.prisma`) targets PostgreSQL. IDs use `c
 | `User` | Identity, plan link, auth provider | `email @unique`, `password`, `googleId`, `authProvider`, `planId → SubscriptionPlan` |
 | `SubscriptionPlan` | Plan definition | `jobsPerMonth`, `adminLimit`, `screenLimit`, `furnitureLimit`, `priceMonthly/Yearly Decimal(10,2)`, `features Json` |
 | `UserSubscription` | Active subscription | `status`, `currentPeriodStart/End`, `jobsUsedThisPeriod`, `@@index([userId])` |
-| `Project` | A user's project | `userId → User` (cascade), `type ('2d'\|'3d')`, `canvas Json` (canvas-v2; new projects start empty at 40 px/m, 2.7 m walls), `status`, `floorPlanUrl`, `thumbnailUrl`, `@@index([userId])` |
-| `Scene` | Versioned 3D scene | `projectId → Project` (cascade), `version Int`, `sceneData Json`, `isActive`, **`@@unique([projectId, version])`** |
+| `Project` | A user's project | `userId → User` (cascade), `type ('2d'\|'3d')`, `document Json?` (home-v1, F9) + `documentVersion` + `lastView`, `canvas Json` (legacy canvas-v2, read-only since F9), `status`, `floorPlanUrl`, `thumbnailUrl`, `@@index([userId])` |
+| `Scene` | Versioned 3D scene (legacy, read-only since F9) | `projectId → Project` (cascade), `version Int`, `sceneData Json`, `isActive`, **`@@unique([projectId, version])`**. Read only to derive the document of a project saved before F9. |
 | `Job` | Metered unit of work | `userId`, `projectId`, `jobType`, `status`, `startedAt/completedAt`, `durationMinutes`, `errorMessage`, `metadata Json`, `@@index([userId]) @@index([status]) @@index([createdAt])` |
 | `Asset` | Furniture catalog | `fileUrl`, `category`, `isPremium` |
 | `VrOutput` | VR artifact | `projectId`, `jobId`, `outputUrl`, `format`, `fileSizeMb` |
@@ -175,13 +175,14 @@ in place.
   header, or direct), and an in-memory log of recent AI calls (`services/aiActivity.ts`). The client
   shows it at `/status` (`pages/SystemStatus.tsx`); demo use: `docs/guides/demo.md`.
 - The Node API validates the result against `detection-v1`, then a deterministic **bridge**
-  (`services/converter/detectionToCanvas.ts`) produces the **same `canvas-v2` contract** the 2D editor
-  produces, so it plugs into Module 4 unchanged:
+  (`services/converter/detectionToCanvas.ts`) produces a `canvas-v2` in image pixels, which
+  `legacyToHome` (`@xplor/home`) turns into the project's home document:
   1. **Weld** detected walls (`weldWalls.ts`): snap endpoints within 20 px onto corner/T-junction
      intersections and split walls at junctions, so rooms close (room detection needs shared vertices).
   2. Map to canvas elements and reuse `normalizeCanvas` to attach doors/windows to the nearest wall.
-  3. Write the result to `project.canvas` with the canvas sized to the image (1:1 pixels), so the editor
-     shows the upload as a **trace layer**. Imports are refused (409) if the project already has a drawing.
+  3. Write the result as the project's home document, with the board sized to the image (1:1 pixels)
+     and the document's `trace` set, so the editor shows the upload as a **trace layer**. Imports are
+     refused (409) if the project's home already has anything in it.
 - Detection is in image pixels and carries no real-world scale; the user sets `pixelsPerMetre` with the
   editor's **Calibrate** tool (a known length). Detection is probabilistic; the 2D editor is the cleanup
   surface.
@@ -220,14 +221,14 @@ in place.
 │   ├── GET    /                       (list, owner-scoped)
 │   ├── POST   /                       (create)
 │   ├── GET    /:id                    (owner-checked)
-│   ├── PUT    /:id                    (save canvas, owner-checked)
 │   ├── DELETE /:id                    (owner-checked)
-│   └── POST   /:id/upload-floor-plan  (pre-signed R2)
-├── /scenes
-│   ├── GET   /project/:projectId      (active + history)
-│   ├── POST  /                        (create version)
-│   ├── PATCH /:id                     (optimistic update; 409 on stale)
-│   └── GET   /:id/versions
+│   ├── GET    /:id/document           (the home-v1 document, its version and lastView)
+│   ├── PUT    /:id/document           (save it; 409 DOCUMENT_CONFLICT when stale)
+│   ├── PUT    /:id/view               (the view the project opens in: 2d | 3d)
+│   ├── POST   /:id/upload-floor-plan  (image stored; detection runs as a job)
+│   ├── POST   /:id/suggestions        (furniture for each room of a home-v1)
+│   ├── POST   /:id/files              (models and textures imported in 3D)
+│   └── POST|GET /:id/glb              (GLB snapshots of the 3D view)
 ├── /jobs
 │   ├── GET   /                        (owner-scoped, filterable)
 │   ├── GET   /:id                     (poll status)

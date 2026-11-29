@@ -4,7 +4,6 @@ export interface Project {
   id: string
   name: string
   type: '2d' | '3d'
-  canvas?: unknown
   canvasWidth?: number
   canvasHeight?: number
   status?: string

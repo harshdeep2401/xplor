@@ -2,7 +2,8 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { z } from 'zod'
 import { registerBody, loginBody } from './auth'
-import { createProjectBody, saveProjectBody, saveSceneBody, suggestionsBody } from './projects'
+import { emptyHome } from '@xplor/home'
+import { createProjectBody, saveDocumentBody, suggestionsBody } from './projects'
 import { jobsQuery, updateJobStatusBody } from './jobs'
 import { idParams } from './common'
 import { validate } from '../middleware/validate'
@@ -55,25 +56,17 @@ test('createProject: defaults, rounding and type', () => {
   assert.equal(createProjectBody.safeParse({ canvasWidth: '100' }).success, false)
 })
 
-test('saveProject: the canvas must be canvas-v2', () => {
-  const canvas = {
-    version: 'canvas-v2',
-    scale: { pixelsPerMetre: 100 },
-    wallHeight: 2.8,
-    walls: [{ id: 'w1', start: { x: 0, y: 0 }, end: { x: 300, y: 0 }, thickness: 10 }],
-  }
-  assert.ok(saveProjectBody.safeParse({ canvas }).success)
-  const bad = saveProjectBody.safeParse({ canvas: { elements: [] } })
+test('document save / suggestions: a home-v1 and bounded numbers', () => {
+  const home = emptyHome({ wallHeight: 2.7 })
+  assert.ok(saveDocumentBody.safeParse({ document: home, version: 0 }).success)
+  const bad = saveDocumentBody.safeParse({ document: { version: 'canvas-v2' }, version: 0 })
   assert.equal(bad.success, false)
-  assert.match(firstMessage(bad) ?? '', /^must be a valid canvas-v2/)
-})
-
-test('saveScene / suggestions: scene-v1 and bounded numbers', () => {
-  assert.equal(saveSceneBody.safeParse({ sceneData: { nope: 1 } }).success, false)
-  assert.equal(suggestionsBody.safeParse({ scene: {} }).success, false)
-  const sceneless = suggestionsBody.safeParse({ scene: null, limit: 50 })
-  assert.equal(sceneless.success, false)
-  assert.equal(sceneless.error?.issues.length, 2)
+  assert.match(firstMessage(bad) ?? '', /^must be a valid home-v1/)
+  assert.ok(suggestionsBody.safeParse({ home, limit: 5 }).success)
+  // The old scene-v1 body is gone.
+  const old = suggestionsBody.safeParse({ scene: {}, limit: 50 })
+  assert.equal(old.success, false)
+  assert.equal(old.error?.issues.length, 2)
 })
 
 test('jobs: status enum and ids', () => {

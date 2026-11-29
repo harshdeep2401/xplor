@@ -10,26 +10,25 @@ read and write:
 
 | File | What it describes | Produced by | Consumed by |
 |------|-------------------|-------------|-------------|
-| [`canvas-v2.schema.json`](./canvas-v2.schema.json) | Structured 2D floor-plan input (Path A) | 2D editor | the converter |
-| [`scene-v1.schema.json`](./scene-v1.schema.json) | Canonical 3D scene (source of truth) | the converter + 3D editor | GLB/VR render, storage |
-| [`home-v1.schema.json`](./home-v1.schema.json) | A project's home: the ONE document the 2D plan and the 3D scene are views of (F9; being introduced) | both editors, through `@xplor/home` commands | server storage, `describeHome`, `homeToSceneV1` |
+| [`home-v1.schema.json`](./home-v1.schema.json) | A project's home: the ONE stored document the 2D plan and the 3D scene are views of (F9) | both editor views, through `@xplor/home` commands; the floor-plan import | server storage, `describeHome`, `homeToSceneV1` |
+| [`scene-v1.schema.json`](./scene-v1.schema.json) | A level of a home as a 3D scene: DERIVED (`homeToSceneV1`), not stored since F9 | `@xplor/home` | the 3D view's walls and floors, furniture suggestions, GLB export |
+| [`canvas-v2.schema.json`](./canvas-v2.schema.json) | 2D plan in board pixels: the detection bridge's output, and how projects saved before F9 were stored (read-only) | the detection → canvas-v2 bridge | `legacyToHome` |
 | [`detection-v1.schema.json`](./detection-v1.schema.json) | Walls/rooms/doors/windows detected in a floor-plan image (Path B) | AI service (`POST /process-floor-plan`) | the detection → canvas-v2 bridge |
 
 ## The pipeline these contracts sit in
 
 ```
-floor-plan image ──► detector ──► detection-v1 ──► bridge ──┐
-                  (AI service)                              ▼
-2D editor ───────────────────────────────────────────► canvas-v2 ──►  converter  ──► scene-v1 ──► GLB / VR (derived, regenerable)
-                                                                   (deterministic)        ▲
-                                                                             3D editor ────┘  (enriches assets / lighting / materials)
+floor-plan image ──► detector ──► detection-v1 ──► bridge ──► canvas-v2 ──► legacyToHome ──┐
+                  (AI service)                                                               ▼
+2D view ◄──── commands (@xplor/home) ────► home-v1 (stored) ──► homeToSceneV1 ──► scene-v1 ──► 3D view, GLB / VR
+3D view ◄────────────────────────────────►                       (derived, regenerable)
 ```
 
-The **scene is canonical; GLB and VR are derived** and can always be regenerated from it
-(`docs/01` §3). A change to either contract is a **versioned, breaking change** — bump the
+The **home document is canonical; the scene, GLB and VR are derived** and can always be
+regenerated from it. A change to either contract is a **versioned, breaking change** — bump the
 version tag (`canvas-v2` → `canvas-v3`), never mutate a schema in place.
 
-## home-v1 (F9: replacing stored canvas-v2 + scene-v1)
+## home-v1 (F9: the stored document)
 
 Design: [`docs/plans/f9-home-document-design.md`](../docs/plans/f9-home-document-design.md). Logic in
 the shared package `@xplor/home` (`shared/home/`).
@@ -46,7 +45,9 @@ the shared package `@xplor/home` (`shared/home/`).
   stands in, conflicts, 3D geometry, the sun. `homeToSceneV1` gives the derived scene-v1.
 - `trace` says how the project's floor-plan image (`Project.floorPlanUrl`) lies under the plan
   (image px per metre, offset); the image URL itself stays on the project.
-- Until the H2–H5 steps land, projects are still stored as canvas-v2 + scene-v1 (below).
+- Since F9 (H5) it is the only stored form of a plan. A project saved before F9 (canvas-v2 +
+  scene-v1, no document) is read through `legacyToHome` until its first save stores the document;
+  `npm run home:migrate` (server) stores them all at once.
 
 ## Units & coordinate conventions
 
@@ -65,22 +66,19 @@ the shared package `@xplor/home` (`shared/home/`).
     standing on the floor and real size = `baseSize × scale`, whatever units the file used.
     `catalogId` points at the furniture catalog (`Asset` table); `roomId` is set by the
     server on save from the asset's position.
-  - Positions are absolute plan coordinates (the 3D editor recentres the plan for display
-    and converts back on save), so converting the 2D plan again keeps furniture in place.
+  - Positions are absolute plan coordinates (home-v1's, in metres).
 - **detection-v1** — everything is in **source-image pixels** (origin top-left, +y
   downward). No real-world scale is applied; the bridge supplies it when producing
   canvas-v2. Walls are **centre-line segments** (two endpoints + `thickness`), never
   bounding boxes. Doors/windows are a **centre point** + `width` and get snapped to the
   nearest wall within 60 px; anything farther is dropped.
 - Doors and windows are **parametric**: attached to a wall by id and positioned by a
-  normalized offset along it (0 = start, 1 = end) — never free x/y. This is what makes the
-  2D→3D conversion well-defined.
+  normalized offset along it (0 = start, 1 = end) — never free x/y (in home-v1 too).
 
 ## Legacy canvas-v1 (still accepted on read)
 
-The 2D editor **emits `canvas-v2`** (autosave via `client/src/editor/canvas/canvasV2.ts`), and new
-projects are created with an empty `canvas-v2` (`emptyCanvas` in the server converter: 40 px/m, 2.7 m
-walls, no walls yet). Older projects may still hold the original flat shape — *canvas-v1* — in `project.canvas`:
+Projects from before canvas-v2 may still hold the original flat shape — *canvas-v1* — in
+`project.canvas` (read only, to derive their home document):
 
 ```jsonc
 { "elements": [
@@ -93,13 +91,13 @@ walls, no walls yet). Older projects may still hold the original flat shape — 
 
 `normalizeCanvas` (server converter) migrates it to `canvas-v2` — filling in the project's scale/wall
 height and snapping free-xy doors/windows to the nearest wall — and passes `canvas-v2` through unchanged.
-The detection bridge reuses the same path. 3D edits are saved as versioned `scene-v1` rows.
+The detection bridge reuses the same path. Nothing writes `project.canvas` or `Scene` rows since F9.
 
 ## Validation
 
 - **Node API** — Ajv (draft 2020-12) in `server/services/converter/validate.ts` compiles these files
-  directly: `canvas-v2` and `scene-v1` at both converter boundaries, and `detection-v1` on every AI-service
-  response before the bridge runs.
+  directly: `home-v1` on every document save (plus the shared rules in `@xplor/home`), `canvas-v2` out
+  of the detection bridge, and `detection-v1` on every AI-service response before the bridge runs.
 - **Python AI service** — produces `detection-v1` through the Pydantic models in `Ai-service/app/schemas.py`;
   the schema can be checked there with `jsonschema` (e.g. in tests or when integrating a new detector).
 

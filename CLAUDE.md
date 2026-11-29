@@ -13,7 +13,8 @@ Monorepo on Windows:
 - `client/`: React 19, Vite 8, TypeScript strict, Tailwind. Konva 2D editor, react-three-fiber 3D editor.
 - `server/`: Express 5, Prisma 6, Neon Postgres, run with `tsx`.
 - `Ai-service/`: FastAPI + PyTorch (MiT-B3 segmentation), managed with `uv`.
-- `contracts/`: JSON Schemas (canvas-v2, scene-v1, detection-v1) shared by all three; TS types are
+- `contracts/`: JSON Schemas (home-v1 = the stored document; scene-v1 derived; canvas-v2 the detection
+  bridge and legacy reads; detection-v1) shared by all three; TS types are
   generated into `contracts/ts/` (`npm run contracts:types`).
 
 ## Read first

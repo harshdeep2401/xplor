@@ -1,14 +1,12 @@
 import type { Request, Response } from 'express'
-import { type Prisma } from '@prisma/client'
 import { prisma } from '../config/db'
 import { BadRequestError, ConflictError } from '../errors'
 import { currentUserId, getOwnedProject } from '../services/access'
 import { putObject, floorPlanKey, signUrl } from '../services/storage'
-import { emptyCanvas } from '../services/converter'
-import { FLOOR_PLAN_JOB, hasDrawing } from '../services/jobs/floorPlanJob'
-import { LEGACY_WRITE } from '../services/home'
+import { FLOOR_PLAN_JOB } from '../services/jobs/floorPlanJob'
+import { homeHasContent, loadHome } from '../services/home'
 import type { IdParams } from '../schemas/common'
-import type { CreateProjectBody, SaveProjectBody } from '../schemas/projects'
+import type { CreateProjectBody } from '../schemas/projects'
 
 // Bodies and ids are checked by schemas/ before these run; failures are thrown
 // and answered by middleware/errorHandler.ts. Projects that belong to someone
@@ -17,11 +15,13 @@ import type { CreateProjectBody, SaveProjectBody } from '../schemas/projects'
 // The project as sent to the client: its floor-plan image is stored as a
 // reference, which becomes a short-lived signed link here (services/storage).
 // The home document has its own endpoint (GET /:id/document) and is left out,
-// so the project list stays small.
-const present = async <P extends { floorPlanUrl: string | null; document?: unknown }>(
+// so the project list stays small, as is the legacy canvas (read-only since F9).
+const present = async <
+  P extends { floorPlanUrl: string | null; document?: unknown; canvas?: unknown },
+>(
   project: P,
-): Promise<Omit<P, 'document'>> => {
-  const { document: _document, ...rest } = project
+): Promise<Omit<P, 'document' | 'canvas'>> => {
+  const { document: _document, canvas: _canvas, ...rest } = project
   return {
     ...rest,
     floorPlanUrl: project.floorPlanUrl ? await signUrl(project.floorPlanUrl) : null,
@@ -39,7 +39,6 @@ const createProject = async (req: Request<object, unknown, CreateProjectBody>, r
       type,
       lastView: type,
       userId: currentUserId(req),
-      canvas: emptyCanvas() as unknown as Prisma.InputJsonValue,
     },
   })
   res.status(201).json({ message: 'Project created successfully', project: await present(project) })
@@ -58,16 +57,6 @@ const getProjects = async (req: Request, res: Response) => {
     orderBy: { updatedAt: 'desc' },
   })
   res.status(200).json({ projects: await Promise.all(projects.map(present)) })
-}
-
-// PUT /api/projects/:id  Body: { canvas } (canvas-v2, from the 2D editor)
-const saveProject = async (req: Request<IdParams, unknown, SaveProjectBody>, res: Response) => {
-  const existing = await getOwnedProject(req.params.id, currentUserId(req))
-  const project = await prisma.project.update({
-    where: { id: existing.id },
-    data: { canvas: req.body.canvas as unknown as Prisma.InputJsonValue, ...LEGACY_WRITE },
-  })
-  res.status(200).json({ message: 'Project saved successfully', project: await present(project) })
 }
 
 // DELETE /api/projects/:id
@@ -92,8 +81,8 @@ const uploadFloorPlan = async (req: Request<IdParams>, res: Response) => {
   const userId = currentUserId(req)
   const project = await getOwnedProject(req.params.id, userId)
 
-  // Detection replaces the whole canvas, so never run it over existing work.
-  if (hasDrawing(project.canvas)) {
+  // Detection replaces the whole plan, so never run it over existing work.
+  if (homeHasContent((await loadHome(project)).home)) {
     throw new ConflictError(
       'Project already has a drawing. Import a floor plan into a new project instead.',
       'PROJECT_NOT_EMPTY',
@@ -147,4 +136,4 @@ const uploadFloorPlan = async (req: Request<IdParams>, res: Response) => {
   })
 }
 
-export { createProject, getProject, getProjects, saveProject, deleteProject, uploadFloorPlan }
+export { createProject, getProject, getProjects, deleteProject, uploadFloorPlan }

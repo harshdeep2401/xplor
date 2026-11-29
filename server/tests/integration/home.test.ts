@@ -1,14 +1,15 @@
 // The home-v1 document endpoints (F9): GET/PUT /api/projects/:id/document and
-// PUT /:id/view, and how they stay in step with the legacy canvas/scene saves.
+// PUT /:id/view, and how a project from before F9 (canvas + scene, no
+// document) is read.
 import { emptyHome, type HomeV1, type Item } from '@xplor/home'
 import { describe, expect, test } from 'vitest'
 import { prisma } from '../../config/db'
 import { signUrl } from '../../services/storage'
 import {
   api,
-  convertedProject,
   createProject,
   errorOf,
+  legacyProject,
   signUp,
   twoRoomCanvas,
   type TestUser,
@@ -58,7 +59,6 @@ describe('GET /api/projects/:id/document', () => {
 
   test('a project with a 2D plan and 3D furniture: one document, in metres', async () => {
     const user = await signUp()
-    const { projectId, scene, version } = await convertedProject(user)
     const sofa = {
       id: 'sofa-1',
       name: 'Sofa',
@@ -71,11 +71,10 @@ describe('GET /api/projects/:id/document', () => {
         scale: { x: 1, y: 1, z: 1 },
       },
     }
-    await api()
-      .put(`/api/projects/${projectId}/scene`)
-      .set(user.auth)
-      .send({ sceneData: { ...scene, assets: [sofa] }, baseVersion: version })
-      .expect(200)
+    const projectId = await legacyProject(user, {
+      canvas: twoRoomCanvas(),
+      sceneData: { version: 'scene-v1', units: 'metre', walls: [], assets: [sofa] },
+    })
 
     const { body } = await getDocument(user, projectId)
     const level = body.document.levels[0]
@@ -173,82 +172,6 @@ describe('PUT /api/projects/:id/document', () => {
     expect(body.document.levels[0].items[0].source).toMatch(/\?exp=\d+&sig=/)
     expect(body.document.levels[0].items[1].source).toBe(theirs) // never signed
   })
-
-  test('while the old editors save the legacy data, a stored document is dropped', async () => {
-    // Until H5 the old 2D/3D editors write canvas/Scene; the document must not go stale.
-    const user = await signUp()
-    const projectId = await createProject(user)
-    await api()
-      .put(`/api/projects/${projectId}/document`)
-      .set(user.auth)
-      .send({ document: emptyHome({ wallHeight: 2.7 }), version: 0 })
-      .expect(200)
-
-    await api()
-      .put(`/api/projects/${projectId}`)
-      .set(user.auth)
-      .send({ canvas: twoRoomCanvas() })
-      .expect(200)
-
-    const { body } = await getDocument(user, projectId)
-    expect(body).toMatchObject({ derived: true, version: 2 })
-    expect(body.document.levels[0].walls).toHaveLength(7)
-    // A client still holding version 1 can't overwrite the newer plan.
-    await api()
-      .put(`/api/projects/${projectId}/document`)
-      .set(user.auth)
-      .send({ document: emptyHome({ wallHeight: 2.7 }), version: 1 })
-      .expect(409)
-  })
-})
-
-describe('the legacy mirror (until the old 3D editor is gone)', () => {
-  test('a document save shows in the old canvas and scene; an old 3D save comes back', async () => {
-    const user = await signUp()
-    const { projectId } = await convertedProject(user)
-    const loaded = (await getDocument(user, projectId)).body
-    const home = withItems(loaded.document as HomeV1, [
-      { ...chair('c1'), position: { x: 1, y: 1, elevation: 0 } },
-    ])
-    const saved = await api()
-      .put(`/api/projects/${projectId}/document`)
-      .set(user.auth)
-      .send({ document: home, version: loaded.version })
-      .expect(200)
-
-    // The old 3D editor reads the active scene: the chair is there, where the document has it.
-    const scene = (await api().get(`/api/projects/${projectId}/scene`).set(user.auth).expect(200))
-      .body.scene
-    expect(scene.sceneData.assets).toEqual([
-      expect.objectContaining({
-        id: 'c1',
-        transform: expect.objectContaining({ position: { x: 1, y: 0, z: 1 } }),
-      }),
-    ])
-    expect(scene.sceneData.walls).toHaveLength(7)
-    const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId } })
-    expect((project.canvas as { walls: unknown[] }).walls).toHaveLength(7)
-
-    // The old 3D editor moves the chair and saves its scene: the document follows.
-    const moved = {
-      ...scene.sceneData,
-      assets: [
-        {
-          ...scene.sceneData.assets[0],
-          transform: { ...scene.sceneData.assets[0].transform, position: { x: 2, y: 0, z: 1 } },
-        },
-      ],
-    }
-    await api()
-      .put(`/api/projects/${projectId}/scene`)
-      .set(user.auth)
-      .send({ sceneData: moved, baseVersion: scene.version })
-      .expect(200)
-    const after = (await getDocument(user, projectId)).body
-    expect(after.version).toBeGreaterThan(saved.body.version)
-    expect(after.document.levels[0].items[0].position).toEqual({ x: 2, y: 1, elevation: 0 })
-    expect(after.document.levels[0].walls).toEqual(home.levels[0].walls)
-  })
 })
 
 describe('PUT /api/projects/:id/view, and the project responses', () => {
@@ -277,30 +200,5 @@ describe('PUT /api/projects/:id/view, and the project responses', () => {
     expect(one.body.project).not.toHaveProperty('document')
     const list = await api().get('/api/projects').set(user.auth).expect(200)
     expect(list.body.projects[0]).not.toHaveProperty('document')
-  })
-})
-
-describe('POST /api/projects/:id/suggestions with the home document', () => {
-  test('suggests furniture per room from the home; scene and home together are refused', async () => {
-    const user = await signUp()
-    const { projectId } = await convertedProject(user)
-    const { body } = await getDocument(user, projectId)
-
-    const res = await api()
-      .post(`/api/projects/${projectId}/suggestions`)
-      .set(user.auth)
-      .send({ home: body.document })
-      .expect(200)
-    expect(res.body.rooms.map((r: { type: string }) => r.type).sort()).toEqual([
-      'bedroom',
-      'living',
-    ])
-
-    const both = await api()
-      .post(`/api/projects/${projectId}/suggestions`)
-      .set(user.auth)
-      .send({ home: body.document, scene: { version: 'scene-v1', units: 'metre', walls: [] } })
-      .expect(400)
-    expect(errorOf(both).code).toBe('VALIDATION_FAILED')
   })
 })

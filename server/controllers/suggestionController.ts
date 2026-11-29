@@ -6,19 +6,19 @@ import { getRecommender } from '../services/recommender'
 import type { IdParams } from '../schemas/common'
 import type { SuggestionsBody } from '../schemas/projects'
 
-// POST /api/projects/:id/suggestions  Body: { scene | home, roomId?, limit? }
-// Furniture suggestions for the scene the 3D editor is showing right now
-// (sent in the body, so unsaved edits count), per room, each with a spot to
-// place it. Nothing is stored. The body is checked by schemas/projects.ts
-// (suggestionsBody): scene is a valid scene-v1, limit is 1–20.
+// POST /api/projects/:id/suggestions  Body: { home, roomId?, limit? }
+// Furniture suggestions for the home the 3D view is showing right now (sent in
+// the body, so unsaved edits count), per room of its first level, each with a
+// spot to place it. Nothing is stored. The body is checked by
+// schemas/projects.ts (suggestionsBody): home is a valid home-v1, limit 1–20.
 export const suggestFurniture = async (
   req: Request<IdParams, unknown, SuggestionsBody>,
   res: Response,
 ) => {
   const { roomId, limit } = req.body
   await assertOwnsProject(req.params.id, currentUserId(req))
-  // The schema guarantees exactly one of the two.
-  const scene = req.body.scene ?? homeToSceneV1(req.body.home!)
+  // The recommender reads rooms and furniture in scene-v1 terms (derived).
+  const scene = homeToSceneV1(req.body.home)
 
   const recommender = getRecommender()
   const rooms = recommender.recommend({ scene, catalog: await listCatalog(), roomId, limit })

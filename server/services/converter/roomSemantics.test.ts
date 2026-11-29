@@ -1,8 +1,8 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { convertCanvasToScene } from './index'
+import { sceneFromCanvas } from './testing'
 import { describeRoom, pointInPolygon, roomTypeFromName, roomTypeFromShape } from './roomSemantics'
-import { assignAssetRooms, carryOverEditorContent } from './sceneAssets'
+import { assignAssetRooms } from './sceneAssets'
 import type { CanvasV2, SceneAsset, SceneV1, Vec2 } from './types'
 
 const rect = (x0: number, z0: number, x1: number, z1: number): Vec2[] => [
@@ -87,8 +87,8 @@ const twoRooms: CanvasV2 = {
   labels: [{ id: 'l1', position: { x: 600, y: 150 }, text: 'Kitchen' }],
 }
 
-test('converter names and types rooms from 2D labels', () => {
-  const scene = convertCanvasToScene(twoRooms)
+test('rooms are named and typed from 2D labels', () => {
+  const scene = sceneFromCanvas(twoRooms)
   const rooms = scene.rooms ?? []
   assert.equal(rooms.length, 2)
   const kitchen = rooms.find((r) => r.name === 'Kitchen')
@@ -112,7 +112,7 @@ const asset = (id: string, x: number, z: number, extra: Partial<SceneAsset> = {}
 })
 
 test('assignAssetRooms sets roomId from position and clears stale ids', () => {
-  const scene = convertCanvasToScene(twoRooms)
+  const scene = sceneFromCanvas(twoRooms)
   const kitchenId = scene.rooms!.find((r) => r.name === 'Kitchen')!.id
   const withAssets: SceneV1 = {
     ...scene,
@@ -121,50 +121,4 @@ test('assignAssetRooms sets roomId from position and clears stale ids', () => {
   const out = assignAssetRooms(withAssets)
   assert.equal(out.assets![0].roomId, kitchenId)
   assert.equal('roomId' in out.assets![1], false)
-})
-
-test('carryOverEditorContent keeps assets, their materials and point lights', () => {
-  const fresh = convertCanvasToScene(twoRooms)
-  const previous: SceneV1 = {
-    ...fresh,
-    assets: [asset('sofa', 2, 1.5, { materialId: 'mat-sofa' })],
-    materials: [
-      ...(fresh.materials ?? []),
-      { id: 'mat-sofa', color: '#ff0000' },
-      { id: 'unused', color: '#00ff00' },
-    ],
-    lighting: {
-      ...fresh.lighting,
-      lights: [
-        ...(fresh.lighting?.lights ?? []),
-        {
-          id: 'bulb',
-          type: 'point',
-          color: '#ffffff',
-          intensity: 3,
-          position: { x: 1, y: 2, z: 1 },
-        },
-      ],
-    },
-  }
-  const next = carryOverEditorContent(previous, convertCanvasToScene(twoRooms))
-  assert.deepEqual(
-    next.assets!.map((a) => a.id),
-    ['sofa'],
-  )
-  assert.ok(next.assets![0].roomId, 'room re-assigned against the new rooms')
-  assert.deepEqual(
-    next.materials!.map((m) => m.id),
-    ['wall-default', 'mat-sofa'],
-  )
-  assert.deepEqual(
-    next.lighting!.lights!.map((l) => l.id),
-    ['sun', 'bulb'],
-  )
-})
-
-test('carryOverEditorContent ignores old glTF saves and empty history', () => {
-  const fresh = convertCanvasToScene(twoRooms)
-  assert.deepEqual(carryOverEditorContent({ format: 'gltf', gltf: {} }, fresh).assets, [])
-  assert.deepEqual(carryOverEditorContent(undefined, fresh).assets, [])
 })

@@ -74,21 +74,15 @@ export class Api {
     return ((await res.json()) as { project: { id: string } }).project.id
   }
 
-  async saveCanvas(projectId: string, canvas: unknown) {
-    const res = await this.request.put(`${API_URL}/projects/${projectId}`, {
-      data: { canvas },
-    })
-    expect(res.status()).toBe(200)
+  // Give the project the two-room plan (twoRoomPlan), saved as its home document.
+  async savePlan(projectId: string) {
+    await this.editDocument(projectId, (doc) => ({
+      ...doc,
+      levels: [{ ...doc.levels[0], ...twoRoomPlan }],
+    }))
   }
 
-  // The 2D drawing as saved (canvas-v2).
-  async canvas(projectId: string): Promise<SavedCanvas> {
-    const res = await this.request.get(`${API_URL}/projects/${projectId}`)
-    return ((await res.json()) as { project: { canvas: SavedCanvas } }).project.canvas
-  }
-
-  // The first level of the project's home document (F9; metres), as saved or
-  // as derived from the older 2D/3D data.
+  // The first level of the project's home document (F9; metres).
   async level(projectId: string): Promise<Level> {
     const res = await this.request.get(`${API_URL}/projects/${projectId}/document`)
     expect(res.status()).toBe(200)
@@ -112,13 +106,6 @@ export class Api {
   }
 }
 
-export interface SavedCanvas {
-  scale?: { pixelsPerMetre: number }
-  walls?: { id: string; start: { x: number; y: number }; end: { x: number; y: number } }[]
-  openings?: { type: 'door' | 'window'; wallId: string }[]
-  labels?: { text: string }[]
-}
-
 // Sign the browser in as `user` before any page script runs: the session
 // cookie the API issued, plus the user details the app keeps in localStorage
 // after a successful login.
@@ -127,24 +114,22 @@ export async function signInBrowser(page: Page, user: E2EUser, cookies: Cookie[]
   await page.addInitScript((u) => localStorage.setItem('user', JSON.stringify(u)), user.user)
 }
 
-// A 5 × 4 m living room next to a 3.6 × 4 m bedroom, joined by a door.
-export const twoRoomCanvas = {
-  version: 'canvas-v2',
-  scale: { pixelsPerMetre: 100 },
+// A 5 × 4 m living room next to a 3.6 × 4 m bedroom, joined by a door (metres).
+export const twoRoomPlan: Pick<Level, 'wallHeight' | 'walls' | 'openings' | 'labels'> = {
   wallHeight: 2.8,
   walls: [
-    { id: 'n1', start: { x: 0, y: 0 }, end: { x: 500, y: 0 }, thickness: 10 },
-    { id: 'n2', start: { x: 500, y: 0 }, end: { x: 860, y: 0 }, thickness: 10 },
-    { id: 'e', start: { x: 860, y: 0 }, end: { x: 860, y: 400 }, thickness: 10 },
-    { id: 's2', start: { x: 860, y: 400 }, end: { x: 500, y: 400 }, thickness: 10 },
-    { id: 's1', start: { x: 500, y: 400 }, end: { x: 0, y: 400 }, thickness: 10 },
-    { id: 'w', start: { x: 0, y: 400 }, end: { x: 0, y: 0 }, thickness: 10 },
-    { id: 'mid', start: { x: 500, y: 0 }, end: { x: 500, y: 400 }, thickness: 10 },
+    { id: 'n1', start: { x: 0, y: 0 }, end: { x: 5, y: 0 }, thickness: 0.1 },
+    { id: 'n2', start: { x: 5, y: 0 }, end: { x: 8.6, y: 0 }, thickness: 0.1 },
+    { id: 'e', start: { x: 8.6, y: 0 }, end: { x: 8.6, y: 4 }, thickness: 0.1 },
+    { id: 's2', start: { x: 8.6, y: 4 }, end: { x: 5, y: 4 }, thickness: 0.1 },
+    { id: 's1', start: { x: 5, y: 4 }, end: { x: 0, y: 4 }, thickness: 0.1 },
+    { id: 'w', start: { x: 0, y: 4 }, end: { x: 0, y: 0 }, thickness: 0.1 },
+    { id: 'mid', start: { x: 5, y: 0 }, end: { x: 5, y: 4 }, thickness: 0.1 },
   ],
-  openings: [{ id: 'd1', type: 'door', wallId: 'mid', offset: 0.75, width: 90, height: 2.1 }],
+  openings: [{ id: 'd1', type: 'door', wallId: 'mid', offset: 0.75, width: 0.9, height: 2.1 }],
   labels: [
-    { id: 'l1', position: { x: 250, y: 200 }, text: 'Living room' },
-    { id: 'l2', position: { x: 680, y: 200 }, text: 'Bedroom' },
+    { id: 'l1', position: { x: 2.5, y: 2 }, text: 'Living room' },
+    { id: 'l2', position: { x: 6.8, y: 2 }, text: 'Bedroom' },
   ],
 }
 

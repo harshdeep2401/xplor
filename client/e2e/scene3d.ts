@@ -2,11 +2,11 @@
 // through the panels around it (object list, suggestions, library) and check
 // what was saved.
 import { expect, type Page } from '@playwright/test'
-import { twoRoomCanvas, type Api } from './fixtures'
+import type { Api } from './fixtures'
 
 export async function openPlanIn3D(page: Page, api: Api) {
   const projectId = await api.createProject({ name: 'Two rooms' })
-  await api.saveCanvas(projectId, twoRoomCanvas)
+  await api.savePlan(projectId)
   await api.setView(projectId, '3d')
   await page.goto(`/editor/${projectId}`)
   await expect(page.getByRole('button', { name: '3D', pressed: true })).toBeVisible()

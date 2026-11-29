@@ -1,8 +1,11 @@
 // Shared pieces for the integration tests: the app, signed-in users, and
 // sample plans.
 import request from 'supertest'
+import type { Prisma } from '@prisma/client'
+import { legacyToHome, type HomeV1 } from '@xplor/home'
 import { createApp } from '../../app'
-import type { CanvasV2, SceneV1 } from '../../services/converter'
+import { prisma } from '../../config/db'
+import type { CanvasV2 } from '../../services/converter'
 
 export const app = createApp()
 export const api = () => request(app)
@@ -71,18 +74,47 @@ export function twoRoomCanvas(): CanvasV2 {
   }
 }
 
-// A project with the two-room plan saved and converted to 3D.
-export async function convertedProject(
+// The two-room plan as a home document (metres).
+export const twoRoomHome = (): HomeV1 => legacyToHome({ canvas: twoRoomCanvas() }).home
+
+// A project whose home document is the two-room plan (saved through the API).
+export async function planProject(
   user: TestUser,
-): Promise<{ projectId: string; scene: SceneV1; version: number }> {
+  home: HomeV1 = twoRoomHome(),
+): Promise<{ projectId: string; home: HomeV1; version: number }> {
   const projectId = await createProject(user)
-  await api()
-    .put(`/api/projects/${projectId}`)
+  const res = await api()
+    .put(`/api/projects/${projectId}/document`)
     .set(user.auth)
-    .send({ canvas: twoRoomCanvas() })
+    .send({ document: home, version: 0 })
     .expect(200)
-  const res = await api().post(`/api/projects/${projectId}/convert`).set(user.auth).expect(201)
-  return { projectId, scene: res.body.scene.sceneData, version: res.body.scene.version }
+  return { projectId, home, version: res.body.version as number }
+}
+
+// A project as the editors before F9 left it: a canvas, and optionally an
+// active scene, but no home document. Written straight to the database, as
+// nothing writes these any more; the API derives the document from them.
+export async function legacyProject(
+  user: TestUser,
+  legacy: { canvas: unknown; sceneData?: unknown; metadata?: unknown },
+): Promise<string> {
+  const projectId = await createProject(user)
+  await prisma.project.update({
+    where: { id: projectId },
+    data: { canvas: legacy.canvas as Prisma.InputJsonValue },
+  })
+  if (legacy.sceneData) {
+    await prisma.scene.create({
+      data: {
+        projectId,
+        version: 1,
+        isActive: true,
+        sceneData: legacy.sceneData as Prisma.InputJsonValue,
+        ...(legacy.metadata ? { metadata: legacy.metadata as Prisma.InputJsonValue } : {}),
+      },
+    })
+  }
+  return projectId
 }
 
 // The `{ message, code }` every error response carries.

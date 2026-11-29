@@ -25,7 +25,7 @@ xplor/
 ├── client/       React 19 + Vite — 2D editor (Konva) and 3D editor (Three.js / React Three Fiber)
 ├── server/       Express 5 + Prisma — auth, projects, jobs; PostgreSQL (Neon)
 ├── Ai-service/   FastAPI — floor-plan image detection (trained MiT-B3 U-Net, PyTorch), managed with uv
-├── contracts/    JSON Schemas shared by all services: canvas-v2, scene-v1, detection-v1
+├── contracts/    JSON Schemas shared by all services: home-v1, scene-v1, canvas-v2, detection-v1
 └── docs/         Foundational docs (01–05), roadmap (06), status-reports/, reports/
 ```
 

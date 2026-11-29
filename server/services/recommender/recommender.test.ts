@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'fs'
 import path from 'path'
-import { convertCanvasToScene } from '../converter'
+import { sceneFromCanvas } from '../converter/testing'
 import type { CanvasV2, SceneAsset, SceneV1, Vec2 } from '../converter/types'
 import { pointInPolygon } from '../converter/roomSemantics'
 import { ruleBasedRecommender } from './ruleBased'
@@ -58,7 +58,7 @@ function room(w: number, d: number, label: string, door = false): SceneV1 {
       : [],
     labels: [{ id: 'l', position: { x: W / 2, y: D / 2 }, text: label }],
   }
-  return convertCanvasToScene(canvas)
+  return sceneFromCanvas(canvas)
 }
 
 const only = (rooms: RoomSuggestions[]) => {
@@ -248,7 +248,7 @@ test('suggestions avoid furniture already in the room and are deterministic', ()
 
 test('roomId filters; a room too small for a role is skipped, not forced', () => {
   const scene = room(1.2, 1.2, 'Bedroom')
-  const r = only(ruleBasedRecommender.recommend({ scene, catalog, roomId: 'room-0' }))
+  const r = only(ruleBasedRecommender.recommend({ scene, catalog, roomId: 'room-1' }))
   assert.equal(byRole(r, 'bed'), undefined, 'no bed fits in 1.2 m')
   assert.deepEqual(ruleBasedRecommender.recommend({ scene, catalog, roomId: 'nope' }), [])
 })

@@ -5,7 +5,7 @@ import { claimNextJob, completeJob, recordFailure } from '../../services/jobs/qu
 import { processNextJob } from '../../services/jobs/worker'
 import { FLOOR_PLAN_JOB } from '../../services/jobs/floorPlanJob'
 import { putObject } from '../../services/storage'
-import { createProject, signUp, twoRoomCanvas, api, type TestUser } from './helpers'
+import { api, createProject, signUp, twoRoomHome, type TestUser } from './helpers'
 
 // The AI service runs on another machine; here it's replaced per test.
 const processFloorPlan = vi.fn<() => Promise<FloorPlanResult>>()
@@ -109,7 +109,7 @@ describe('claiming', () => {
 })
 
 describe('running a floor-plan job', () => {
-  test('writes the canvas and completes the job', async () => {
+  test('writes the home document and completes the job', async () => {
     processFloorPlan.mockResolvedValueOnce(completed)
     const user = await signUp()
     const { job, projectId } = await queueJob(user)
@@ -122,8 +122,11 @@ describe('running a floor-plan job', () => {
       lockExpiresAt: null,
     })
     const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId } })
-    expect(project).toMatchObject({ canvasWidth: 640, canvasHeight: 480 })
-    expect(project.canvas).toMatchObject({ version: 'canvas-v2', walls: [{ id: 'w1' }] })
+    expect(project).toMatchObject({ canvasWidth: 640, canvasHeight: 480, documentVersion: 1 })
+    expect(project.document).toMatchObject({
+      version: 'home-v1',
+      levels: [{ walls: [{ id: 'w1' }] }],
+    })
     expect(await processNextJob('w')).toBe(false)
   })
 
@@ -187,9 +190,9 @@ describe('running a floor-plan job', () => {
     const { job, projectId } = await queueJob(user)
     processFloorPlan.mockImplementationOnce(async () => {
       await api()
-        .put(`/api/projects/${projectId}`)
+        .put(`/api/projects/${projectId}/document`)
         .set(user.auth)
-        .send({ canvas: twoRoomCanvas() })
+        .send({ document: twoRoomHome(), version: 0 })
         .expect(200)
       return completed
     })
@@ -200,7 +203,8 @@ describe('running a floor-plan job', () => {
       errorCode: 'PROJECT_NOT_EMPTY',
     })
     const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId } })
-    expect(project.canvas).toEqual(twoRoomCanvas())
+    expect(project.document).toEqual(twoRoomHome())
+    expect(project.documentVersion).toBe(1)
   })
 
   test('a job without a stored image fails for good', async () => {

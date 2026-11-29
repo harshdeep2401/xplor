@@ -3,7 +3,6 @@ import {
   createProject,
   getProject,
   getProjects,
-  saveProject,
   deleteProject,
   uploadFloorPlan,
 } from '../controllers/projectController'
@@ -14,14 +13,7 @@ import {
   uploadProjectFile as uploadProjectFileMiddleware,
   checkFileContent,
 } from '../middleware/uploadMiddleware'
-import {
-  convertProject,
-  getActiveScene,
-  saveScene,
-  storeGlb,
-  getLatestGlb,
-  uploadProjectFile,
-} from '../controllers/conversionController'
+import { storeGlb, getLatestGlb, uploadProjectFile } from '../controllers/projectFilesController'
 import { suggestFurniture } from '../controllers/suggestionController'
 import { getDocument, saveDocument, setView } from '../controllers/homeController'
 
@@ -31,8 +23,6 @@ import { idParams } from '../schemas/common'
 import {
   createProjectBody,
   saveDocumentBody,
-  saveProjectBody,
-  saveSceneBody,
   setViewBody,
   suggestionsBody,
 } from '../schemas/projects'
@@ -46,7 +36,6 @@ router.param('id', validate({ params: idParams }))
 router.post('/', validate({ body: createProjectBody }), createProject)
 router.get('/', getProjects)
 router.get('/:id', getProject)
-router.put('/:id', validate({ body: saveProjectBody }), saveProject)
 router.delete('/:id', deleteProject)
 router.post(
   '/:id/upload-floor-plan',
@@ -59,9 +48,6 @@ router.post(
 router.get('/:id/document', getDocument)
 router.put('/:id/document', validate({ body: saveDocumentBody }), saveDocument)
 router.put('/:id/view', validate({ body: setViewBody }), setView)
-router.post('/:id/convert', convertProject)
-router.get('/:id/scene', getActiveScene)
-router.put('/:id/scene', validate({ body: saveSceneBody }), saveScene)
 router.post('/:id/glb', uploadLimiter, uploadGlb.single('glb'), checkFileContent, storeGlb)
 router.get('/:id/glb', getLatestGlb)
 router.post(

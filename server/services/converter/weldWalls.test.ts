@@ -1,7 +1,8 @@
 import { test } from 'vitest'
+import { sceneFromCanvas } from './testing'
 import assert from 'node:assert/strict'
 import { weldWalls } from './weldWalls'
-import { detectionToCanvas, convertCanvasToScene } from './index'
+import { detectionToCanvas } from './index'
 import type { CanvasV1Wall } from './types'
 
 const wall = (id: string, x1: number, y1: number, x2: number, y2: number): CanvasV1Wall => ({
@@ -60,6 +61,6 @@ test('detector-style gaps still produce rooms in 3D', () => {
       { id: 'm', startX: 505, startY: 593, endX: 505, endY: 107 },
     ],
   })
-  const scene = convertCanvasToScene(canvas)
+  const scene = sceneFromCanvas(canvas)
   assert.equal(scene.rooms?.length, 2)
 })
