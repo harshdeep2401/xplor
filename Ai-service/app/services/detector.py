@@ -23,7 +23,7 @@ from app.services import activity, opencv_detecter
 
 if settings.detector == "unet":
     # Only imported when used, so DETECTOR=opencv starts without loading torch.
-    from app.services import segmenter, vectorize
+    from app.services import segmenter, vectorize, wall_cleanup
 
 
 def startup() -> None:
@@ -81,7 +81,10 @@ def detect(image_bytes: bytes) -> tuple[DetectionResult, DetectionMetadata]:
     return result
 
 
-def _detect_unet(img: npt.NDArray[np.uint8]) -> tuple[DetectionResult, DetectionMetadata]:
+def _detect_unet(
+    img: npt.NDArray[np.uint8], cleanup: "wall_cleanup.CleanupConfig | None" = None
+) -> tuple[DetectionResult, DetectionMetadata]:
+    """`cleanup`: other wall clean-up thresholds (the eval); None = the defaults."""
     start = time.monotonic()
     model = segmenter.get()  # raises ModelUnavailable
 
@@ -92,7 +95,7 @@ def _detect_unet(img: npt.NDArray[np.uint8]) -> tuple[DetectionResult, Detection
 
     mask = model.predict(img, out_size)
     inference_ms = int((time.monotonic() - start) * 1000)
-    result = vectorize.vectorize(mask, scale=1.0 / factor)
+    result = vectorize.vectorize(mask, scale=1.0 / factor, config=cleanup or wall_cleanup.DEFAULT_CONFIG)
 
     elapsed_ms = int((time.monotonic() - start) * 1000)
     metadata = DetectionMetadata(

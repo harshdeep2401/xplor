@@ -3,7 +3,8 @@
 If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §P1 (and its "Since F9" note), then this file.
 
-**State:** P1.1 (measure) done 2026-11-29, awaiting the user's review and commit. Next: P1.2a.
+**State:** P1.1 committed. P1.2a (wall clean-up) done 2026-11-29, awaiting the user's review and
+commit. Next: P1.2b (thickness classes, openings onto cleaned walls).
 
 ## Decisions (approved 2026-11-29, all as recommended)
 
@@ -36,7 +37,7 @@ Method: tune thresholds on the **val** split (`D:/TrainXPLOR/data/processed/val`
 | Step | Status | Notes |
 |---|---|---|
 | P1.1 Measure: fix the eval bridge, true vector ground truth, new metrics, baseline | ✅ done 2026-11-29 (AI check 79 tests, coverage 93.85% → floor raised 91 → 93; server check 221 + 5 skipped; full eval 400 test plans, detection hashes unchanged) | `server/scripts/evalImport.ts` + `evalImportFacts.ts` (+ test) replace `eval/bridge_rooms.ts`; `eval/truth.py` (vector labels on img_c, + tests); new metrics in `eval/metrics.py` (runs, centre lines, thickness error/spread, opening widths, room matching); `evaluate.py` second table "Import"; `baseline.json/.md` re-saved (strict JSON, NaN → null). Client untouched. |
-| P1.2a Clean-up: `CleanupConfig`, walls (duplicates, Manhattan, collinear runs across T/gaps, spurs, re-weld), ablation | | |
+| P1.2a Clean-up: `CleanupConfig`, walls, ablation | ✅ done 2026-11-29 (AI check 91 tests, coverage 94.31% → floor 93 → 94; test eval below; server/client untouched) | `app/services/wall_cleanup.py` (graph rules + `CleanupConfig`, moved out of `vectorize.py`: same output hash with the old settings, checked on val 400); new rule `collapse_chamfers` (default `chamfer_len=2`); `--cleanup` option in `evaluate.py`; `_detect_unet(img, cleanup)`. Rejected after measuring (deleted): line alignment (−0.007 wall F1, no gain over chamfers), longer spur / fragment limits (no change). Not built: parallel-duplicate merge (the skeleton gives centre lines, so it has nothing to merge on CubiCasa; DXF needs its own face-pair merge in P1.4). |
 | P1.2b Clean-up: thickness classes (one thickness per run), openings snapped onto cleaned walls | | |
 | P1.3 Targets: tune on val, report on test, save baseline, docs/05 | | |
 | P1.4 DXF import, server (parse, layers, face-pair merge, units, home-v1, endpoint, tests) | | |
@@ -89,6 +90,39 @@ and specks the pruning misses; the rest furniture, railings, outdoor lines); 90 
 (skeleton cutting outer corners at 45°); 13 short stubs on true walls. So P1.2a priorities: drop
 short pieces not part of the structure (and check whether the bridge's weld/split CREATES some),
 remove corner chamfers (Manhattan corner rule), join split lines; long false walls are model errors.
+
+### P1.2a results
+
+Tuned on val (400 plans, unet, chamfer length in × wall thickness):
+
+| setting | within 15% | plans 2×+ | wall F1 | rooms closed | rooms matched |
+|---|---|---|---|---|---|
+| off | 46% | 11 | 0.946 | 87.5% | 68.5% |
+| **2 (default)** | **59%** | **4** | 0.945 | **87.5%** | 68.6% |
+| 3 | 61% | 2 | 0.944 | 87.3% | 68.5% |
+| 4 | 62% | 2 | 0.943 | 87.3% | 68.5% |
+
+Reported on test (400, against the P1.1 baseline): unet runs within 15% **48.2% → 62.5%**, plans at
+2×+ **9 → 3**, run count err 0.245 → 0.162, centre F1 0.917 → 0.918, wall F1 0.947 → 0.945
+(−0.002, budget 0.005), door / window F1 unchanged, rooms closed 86.3% → 86.5%, rooms matched 67.1%
+→ 67.3%, openings not fitting 4.0% → 3.8%. Oracle (perfect mask): 65.8% → **80.0%** within 15%,
+0 plans at 2×. So target 1 (≥80%) is met by the vectorizer on true masks; the remaining gap for
+unet is model errors. Saved as `eval/baseline.json`.
+
+How the chamfer rule had to be shaped (each found by drawing the plans that got worse):
+1. Collapsing a diagonal to its middle when no walls cross merged two parallel offset lines (a jog);
+   axis snapping then moved both off the truth → jogs are SQUARED instead, never merged.
+2. Same when the two ends carry walls of the same direction even though a crossing exists → any
+   shared direction at both ends = jog.
+3. A jog with both directions at both ends must be squared the short way (22 × 2 px step → equal y).
+4. A real long diagonal wall at either end: leave the piece (moving the node turned that wall into
+   axis-snap range and opened a room).
+5. A short diagonal with a free end is dropped only as a spur off a junction; one that continues a
+   single wall end stays, because the server's `weldWalls` uses it to close rooms.
+
+Still open after P1.2a (for P1.3 or later): furniture / outdoor lines detected as walls (model
+errors); filled blocks (shafts drawn solid) skeletonise into X / Y shapes longer than 2× thickness;
+~33% of missed true runs are tiny labelled stubs. Thickness spread unchanged (P1.2b).
 
 ## Working notes
 

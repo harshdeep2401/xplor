@@ -63,7 +63,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -80,6 +80,7 @@ from app.schemas import DetectionResult  # noqa: E402
 from app.services import opencv_detecter, segmenter, vectorize  # noqa: E402
 from app.services.detector import _detect_unet  # noqa: E402
 from app.services.vectorize import DOOR, WALL, WINDOW  # noqa: E402
+from app.services.wall_cleanup import DEFAULT_CONFIG, CleanupConfig  # noqa: E402
 from eval import metrics  # noqa: E402
 from eval.truth import Truth, load_truth  # noqa: E402
 
@@ -148,6 +149,19 @@ class Run:
     truths: dict[str, Truth] = field(default_factory=dict)
     shapes: dict[str, tuple[int, ...]] = field(default_factory=dict)
     true_openings: dict[str, dict[str, list[tuple[float, float, float]]]] = field(default_factory=dict)
+    cleanup: CleanupConfig = DEFAULT_CONFIG
+
+
+def parse_cleanup(text: str) -> CleanupConfig:
+    """ "name=value,..." -> CleanupConfig (the defaults for anything not named)."""
+    known = {f.name for f in fields(CleanupConfig)}
+    values: dict[str, float] = {}
+    for item in filter(None, (part.strip() for part in text.split(","))):
+        name, _, value = item.partition("=")
+        if name not in known:
+            sys.exit(f"Unknown clean-up setting {name!r}; known: {', '.join(sorted(known))}")
+        values[name] = float(value)
+    return replace(DEFAULT_CONFIG, **values)
 
 
 def find_plans(data: Path, limit: int) -> list[Plan]:
@@ -162,12 +176,12 @@ def find_plans(data: Path, limit: int) -> list[Plan]:
     return plans[:limit] if limit else plans
 
 
-def detect(name: str, img: Any, gt: Any) -> DetectionResult:
+def detect(name: str, img: Any, gt: Any, cleanup: CleanupConfig) -> DetectionResult:
     if name == "opencv":
         return opencv_detecter.detect(img)[0]
     if name == "unet":
-        return _detect_unet(img)[0]
-    return vectorize.vectorize(gt)
+        return _detect_unet(img, cleanup)[0]
+    return vectorize.vectorize(gt, config=cleanup)
 
 
 def score_plan(plan: Plan, detectors: list[str], run: Run) -> None:
@@ -183,7 +197,7 @@ def score_plan(plan: Plan, detectors: list[str], run: Run) -> None:
 
     for name in detectors:
         started = time.monotonic()
-        result = detect(name, img, gt)
+        result = detect(name, img, gt, run.cleanup)
         ms = (time.monotonic() - started) * 1000
 
         walls = metrics.wall_scores(result.walls, structure)
@@ -335,6 +349,8 @@ def manifest(data: Path, plans: list[Plan], detectors: list[str], run: Run, devi
         "plans": len(plans),
         "plansSha256": hashlib.sha256(names.encode()).hexdigest()[:12],
         "detectors": detectors,
+        # The wall clean-up thresholds the unet and oracle detections used.
+        "cleanup": asdict(run.cleanup),
         "weightsSha256": (segmenter._fingerprint or "")[:12] if "unet" in detectors else None,
         "device": device,
         # Per detector: equal hashes = identical detections.
@@ -418,6 +434,11 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=0, help="score only the first N plans (sorted by name)")
     parser.add_argument("--detectors", default=",".join(DETECTORS), help="subset of " + ",".join(DETECTORS))
     parser.add_argument("--out", type=Path, default=SERVICE_ROOT / "eval" / "results")
+    parser.add_argument(
+        "--cleanup",
+        default="",
+        help="wall clean-up thresholds to try, e.g. chamfer_len=4,spur_len=2 (app/services/wall_cleanup.py)",
+    )
     parser.add_argument("--save-baseline", action="store_true", help="make this run the new eval/baseline.json")
     args = parser.parse_args()
     if not args.data:
@@ -439,7 +460,7 @@ def main() -> None:
             sys.exit(f"Model not available: {error}")
         print(f"Model on {device}")
 
-    run = Run()
+    run = Run(cleanup=parse_cleanup(args.cleanup))
     started = time.monotonic()
     for i, plan in enumerate(plans, 1):
         score_plan(plan, detectors, run)

@@ -12,10 +12,9 @@ Walls
      into a graph: nodes at junctions and free ends, edges as pixel paths.
   3. Simplify each path into straight segments (Douglas-Peucker). Segments
      share node objects, so connected walls keep meeting exactly.
-  4. Clean up: prune the short spurs skeletonization leaves at thick corners
-     and wall ends, merge collinear pieces, snap near-horizontal/vertical
-     segments to exactly horizontal/vertical, extend free ends to the wall's
-     end, and measure each wall's thickness from the distance transform.
+  4. Clean up the graph (wall_cleanup.py: spurs, chamfers, collinear pieces,
+     axis snapping, free ends; thresholds in CleanupConfig), then measure each
+     wall's thickness from the distance transform.
   (Corners the model left open are closed later by the bridge's weldWalls.)
 
 Doors / windows
@@ -40,13 +39,9 @@ import numpy.typing as npt
 from skimage.morphology import skeletonize
 
 from app.schemas import DetectionResult, Door, Room, Wall, Window
+from app.services.wall_cleanup import DEFAULT_CONFIG, CleanupConfig, clean_walls
 
 BACKGROUND, WALL, DOOR, WINDOW, ROOM = range(5)
-
-# Segments within this angle of horizontal/vertical are made exactly so.
-AXIS_SNAP_DEG = 8.0
-# Adjacent segments whose directions differ by less than this are merged.
-COLLINEAR_DEG = 5.0
 
 _NEIGHBOURS = ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1))
 
@@ -62,12 +57,14 @@ Edge = tuple[int, int, list[Pixel]]
 Opening = tuple[float, float, float]
 
 
-def vectorize(mask: Array, scale: float = 1.0) -> DetectionResult:
+def vectorize(mask: Array, scale: float = 1.0, config: CleanupConfig = DEFAULT_CONFIG) -> DetectionResult:
     """
     mask: HxW uint8 class ids (see segmenter.CLASSES).
     scale: factor from mask pixels to source-image pixels (the mask may have
     been produced at a reduced size); all output coordinates are multiplied
     by it.
+    config: the wall clean-up thresholds (wall_cleanup.py); the eval passes
+    others to measure them.
     """
     structure: Array = np.isin(mask, (WALL, DOOR, WINDOW)).astype(np.uint8)
     structure = cv2.morphologyEx(structure, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
@@ -83,7 +80,7 @@ def vectorize(mask: Array, scale: float = 1.0) -> DetectionResult:
     structure = _drop_small_components(structure, min_area=6 * thickness * thickness)
     skeleton &= structure.astype(bool)
 
-    walls = _walls(skeleton, dist, thickness, scale)
+    walls = _walls(skeleton, dist, thickness, scale, config)
     doors = [
         Door(id=f"door_{i + 1}", x=x, y=y, width=width)
         for i, (x, y, width) in enumerate(_openings(mask, DOOR, thickness, scale))
@@ -101,7 +98,7 @@ def vectorize(mask: Array, scale: float = 1.0) -> DetectionResult:
 # ---------------------------------------------------------------------------
 
 
-def _walls(skeleton: Array, dist: Array, thickness: float, scale: float) -> list[Wall]:
+def _walls(skeleton: Array, dist: Array, thickness: float, scale: float, config: CleanupConfig) -> list[Wall]:
     nodes, edges = _skeleton_graph(skeleton)
     eps = max(2.0, thickness / 2)
     pos: list[list[float]] = [list(p) for p in nodes]
@@ -133,10 +130,7 @@ def _walls(skeleton: Array, dist: Array, thickness: float, scale: float) -> list
             chain.append(nb)
             segs.extend((u, v) for u, v in pairwise(chain) if u != v)
 
-    segs = _prune(pos, segs, spur_len=1.5 * thickness, min_isolated_len=3 * thickness)
-    segs = _merge_collinear(pos, segs)
-    _snap_to_axes(pos, segs)
-    _extend_free_ends(pos, segs, thickness / 2)
+    segs = clean_walls(pos, segs, thickness, config)
 
     walls: list[Wall] = []
     for a, b in segs:
@@ -225,127 +219,6 @@ def _skeleton_graph(skeleton: Array) -> tuple[list[tuple[float, float]], list[Ed
         trace_from(y, x)
 
     return nodes, edges
-
-
-def _length(pos: Pos, seg: Seg) -> float:
-    (x1, y1), (x2, y2) = pos[seg[0]], pos[seg[1]]
-    return math.hypot(x2 - x1, y2 - y1)
-
-
-def _direction(pos: Pos, seg: Seg) -> float:
-    """Undirected angle in degrees, [0, 180)."""
-    (x1, y1), (x2, y2) = pos[seg[0]], pos[seg[1]]
-    return math.degrees(math.atan2(y2 - y1, x2 - x1)) % 180.0
-
-
-def _degrees(segs: list[Seg]) -> dict[int, int]:
-    deg: dict[int, int] = {}
-    for a, b in segs:
-        deg[a] = deg.get(a, 0) + 1
-        deg[b] = deg.get(b, 0) + 1
-    return deg
-
-
-def _prune(pos: Pos, segs: list[Seg], spur_len: float, min_isolated_len: float) -> list[Seg]:
-    """Drop short spurs off junctions, then short isolated fragments."""
-    for _ in range(2):
-        deg = _degrees(segs)
-        kept: list[Seg] = []
-        for seg in segs:
-            da, db = deg[seg[0]], deg[seg[1]]
-            length = _length(pos, seg)
-            is_spur = min(da, db) == 1 and max(da, db) >= 3 and length < spur_len
-            is_fragment = da == 1 and db == 1 and length < min_isolated_len
-            if not (is_spur or is_fragment):
-                kept.append(seg)
-        if len(kept) == len(segs):
-            break
-        segs = kept
-    return segs
-
-
-def _merge_collinear(pos: Pos, segs: list[Seg]) -> list[Seg]:
-    """Join two segments that meet end to end (at a node with nothing else
-    attached) and point the same way."""
-    segs = list(segs)
-    changed = True
-    while changed:
-        changed = False
-        incident: dict[int, list[int]] = {}
-        for i, (a, b) in enumerate(segs):
-            incident.setdefault(a, []).append(i)
-            incident.setdefault(b, []).append(i)
-        for node, idx in incident.items():
-            if len(idx) != 2:
-                continue
-            i, j = idx
-            if i == j:
-                continue
-            diff = abs(_direction(pos, segs[i]) - _direction(pos, segs[j]))
-            if min(diff, 180.0 - diff) >= COLLINEAR_DEG:
-                continue
-            far_i = segs[i][0] if segs[i][1] == node else segs[i][1]
-            far_j = segs[j][0] if segs[j][1] == node else segs[j][1]
-            if far_i == far_j:
-                continue
-            segs = [s for k, s in enumerate(segs) if k not in (i, j)] + [(far_i, far_j)]
-            changed = True
-            break
-    return segs
-
-
-def _axis(pos: Pos, seg: Seg) -> str | None:
-    angle = _direction(pos, seg)
-    if min(angle, 180.0 - angle) <= AXIS_SNAP_DEG:
-        return "h"
-    if abs(angle - 90.0) <= AXIS_SNAP_DEG:
-        return "v"
-    return None
-
-
-def _find(parent: dict[int, int], n: int) -> int:
-    """Union-find root of node n (with path halving)."""
-    while parent.setdefault(n, n) != n:
-        parent[n] = parent[parent[n]]
-        n = parent[n]
-    return n
-
-
-def _snap_to_axes(pos: Pos, segs: list[Seg]) -> None:
-    """Make near-horizontal/vertical segments exact by moving the nodes, so
-    walls that share a node still share it afterwards.
-
-    Horizontal segments joined through shared nodes form one wall line (e.g.
-    the two halves of a wall split by a T-junction); every node on that line
-    gets the line's mean y. Same for vertical lines and x."""
-    for kind, coord in (("h", 1), ("v", 0)):
-        parent: dict[int, int] = {}
-        for a, b in segs:
-            if _axis(pos, (a, b)) == kind:
-                parent[_find(parent, a)] = _find(parent, b)
-
-        lines: dict[int, list[int]] = {}
-        for n in parent:
-            lines.setdefault(_find(parent, n), []).append(n)
-        for members in lines.values():
-            value = sum(pos[n][coord] for n in members) / len(members)
-            for n in members:
-                pos[n][coord] = value
-
-
-def _extend_free_ends(pos: Pos, segs: list[Seg], amount: float) -> None:
-    """The skeleton stops about half a wall thickness short of a wall's free
-    end; push free ends out by that much."""
-    deg = _degrees(segs)
-    for a, b in segs:
-        for end, other in ((a, b), (b, a)):
-            if deg[end] != 1:
-                continue
-            dx, dy = pos[end][0] - pos[other][0], pos[end][1] - pos[other][1]
-            length = math.hypot(dx, dy)
-            if length > 0:
-                pos[end][0] += dx / length * amount
-                pos[end][1] += dy / length * amount
 
 
 def _segment_thickness(dist: Array, p1: tuple[float, float], p2: tuple[float, float], fallback: float) -> float:

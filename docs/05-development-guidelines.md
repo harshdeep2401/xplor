@@ -304,7 +304,7 @@ chore(deps): bump prisma to 6.4.1
   - `npm test` runs both; `npm run test:coverage` adds coverage with floors (statements 93%,
     branches 80%, functions 95%, lines 95%) — raise them as coverage grows, never lower them to pass.
 - **Python service** (`Ai-service/`, pytest): `uv run python scripts/check.py` runs what CI runs (ruff,
-  format, mypy, `pytest --cov` with the floor in `pyproject.toml`, 93% lines + branches; raise it, never
+  format, mypy, `pytest --cov` with the floor in `pyproject.toml`, 94% lines + branches; raise it, never
   lower it). Cover request validation (422), the shared secret (401/503), refusals (`{"detail": ...}`),
   and check detector output against `contracts/detection-v1.schema.json` (`tests/test_contract.py`).
   The segmenter's code runs in CI on **randomly initialised weights** on the CPU
@@ -323,6 +323,14 @@ chore(deps): bump prisma to 6.4.1
     however many pieces) against the true count, centre-line P/R/F1, thickness error and spread
     along a line, openings kept / not fitting / width error, rooms matched and typed. Tune
     thresholds on the **val** split, report on **test**, so the yardstick isn't tuned to.
+  - *Wall clean-up* (`app/services/wall_cleanup.py`): every rule that turns the traced skeleton into
+    walls is one pure, tested function, applied in a fixed order by `clean_walls`; every threshold
+    lives in `CleanupConfig` (in multiples of the plan's median wall thickness, or degrees), with a
+    comment saying how its default was measured. Try other values without editing code:
+    `eval/evaluate.py --cleanup chamfer_len=3,spur_len=2` (the run's manifest records them). A rule
+    is kept only if it improves the import numbers on val without breaking a guard rail (wall F1 −0.005,
+    door/window F1 −0.01, rooms closed: no drop); a rule that doesn't earn its place is deleted, not
+    left switched off.
     Results go to `eval/results/` (not committed); `eval/baseline.json`/`.md` is the committed
     reference every run is compared with. A change to detection or vectorization reports its
     before/after numbers; when it is accepted, `--save-baseline`. Same `plansSha256` = comparable runs;
