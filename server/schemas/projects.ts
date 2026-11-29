@@ -1,6 +1,8 @@
 import { z } from 'zod'
+import type { HomeV1 } from '@xplor/home'
 import {
   validateCanvasV2,
+  validateHomeV1,
   validateSceneV1,
   type CanvasV2,
   type SceneV1,
@@ -44,9 +46,28 @@ export const saveSceneBody = z.object({
 })
 export type SaveSceneBody = z.infer<typeof saveSceneBody>
 
-export const suggestionsBody = z.object({
-  scene: contract<SceneV1>(validateSceneV1, 'scene-v1'),
-  roomId: z.string().min(1).max(64).optional(),
-  limit: z.number().int().min(1).max(20).optional(),
-})
+// The 3D editor sends what it shows now (unsaved edits count): a scene-v1
+// (the old editor) or the home-v1 document (from F9 on). Exactly one.
+export const suggestionsBody = z
+  .object({
+    scene: contract<SceneV1>(validateSceneV1, 'scene-v1').optional(),
+    home: contract<HomeV1>(validateHomeV1, 'home-v1').optional(),
+    roomId: z.string().min(1).max(64).optional(),
+    limit: z.number().int().min(1).max(20).optional(),
+  })
+  .refine((b) => (b.scene === undefined) !== (b.home === undefined), {
+    message: 'Send either scene or home.',
+    path: ['scene'],
+  })
 export type SuggestionsBody = z.infer<typeof suggestionsBody>
+
+// PUT /api/projects/:id/document: the whole home, and the version it was loaded at.
+export const saveDocumentBody = z.object({
+  document: contract<HomeV1>(validateHomeV1, 'home-v1'),
+  version: z.number().int().min(0),
+})
+export type SaveDocumentBody = z.infer<typeof saveDocumentBody>
+
+// PUT /api/projects/:id/view: the view the project opens in next time.
+export const setViewBody = z.object({ view: z.enum(['2d', '3d']) })
+export type SetViewBody = z.infer<typeof setViewBody>

@@ -13,6 +13,8 @@ const renderAt = (path: string) =>
     </MemoryRouter>,
   )
 
+// Lazy pages compile on first import; on a cold Vite cache under a full run
+// that takes longer than findBy's default 1 s (the old "App.test flake").
 describe('App routes', () => {
   test('the landing page is part of the app (no loader)', () => {
     renderAt('/')
@@ -23,11 +25,15 @@ describe('App routes', () => {
   test('other pages show a loader while their code downloads, then the page', async () => {
     renderAt('/login')
     expect(screen.getByRole('status')).toHaveTextContent('Loading…')
-    expect(await screen.findByRole('button', { name: 'Log In' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'Log In' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
   })
 
   test('protected pages still send signed-out visitors to login', async () => {
     renderAt('/dashboard')
-    expect(await screen.findByRole('button', { name: 'Log In' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'Log In' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
   })
 })

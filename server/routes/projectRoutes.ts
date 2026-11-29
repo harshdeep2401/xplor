@@ -23,14 +23,17 @@ import {
   uploadProjectFile,
 } from '../controllers/conversionController'
 import { suggestFurniture } from '../controllers/suggestionController'
+import { getDocument, saveDocument, setView } from '../controllers/homeController'
 
 import { validate } from '../middleware/validate'
 import { detectionLimiter, uploadLimiter } from '../middleware/security'
 import { idParams } from '../schemas/common'
 import {
   createProjectBody,
+  saveDocumentBody,
   saveProjectBody,
   saveSceneBody,
+  setViewBody,
   suggestionsBody,
 } from '../schemas/projects'
 
@@ -52,6 +55,10 @@ router.post(
   checkFileContent,
   uploadFloorPlan,
 )
+// The home-v1 document (F9): what the 2D and 3D views edit.
+router.get('/:id/document', getDocument)
+router.put('/:id/document', validate({ body: saveDocumentBody }), saveDocument)
+router.put('/:id/view', validate({ body: setViewBody }), setView)
 router.post('/:id/convert', convertProject)
 router.get('/:id/scene', getActiveScene)
 router.put('/:id/scene', validate({ body: saveSceneBody }), saveScene)

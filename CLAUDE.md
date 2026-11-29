@@ -23,8 +23,10 @@ Monorepo on Windows:
 2. `docs/plans/foundations-plan.md`: the current work plan. Read §0 (ground rules), §1 and the
    **Progress table** first. Work one workstream at a time, then STOP so the user can review and commit.
 3. `docs/plans/product-plan.md`: the product roadmap that follows the foundations plan.
-4. **F9 in progress:** `docs/plans/f9-command-layer-design.md` (approved design) and
-   `docs/plans/continue-f9.md` (live progress and handoff). Read both before touching the editors.
+4. **F9 in progress:** `docs/plans/f9-home-document-design.md` (approved 2026-11-28: one home-v1
+   document for 2D + 3D, shared package `shared/home` = `@xplor/home`, steps H1–H5),
+   `docs/plans/continue-f9.md` (live progress and handoff) and the older
+   `docs/plans/f9-command-layer-design.md` (F9a, 2D commands). Read them before touching the editors.
    `docs/plans/continue-from-f6.md` has older working notes that still apply.
 5. `docs/06-roadmap.md` (history), `contracts/README.md`.
 
@@ -62,8 +64,9 @@ Monorepo on Windows:
 - **One shared test database:** never run server integration tests and Playwright e2e at the same time.
 - Full server `npm run check` ≈ 4 min; full e2e (`client`, `npm run e2e`) ≈ 4 min. Run them in the
   background.
-- `client/src/App.test.tsx` can time out once in the full run and passes alone; re-run before
-  treating it as real.
+- `client/src/App.test.tsx` used to time out in full runs (a 1 s wait for a lazy page); fixed
+  2026-11-28 with a 5 s wait. If it fails now, treat it as real.
+- `shared/home` (`@xplor/home`) needs its own `npm install` before client or server will run.
 - **Browser checks:** Chrome on the user's PC (`DESKTOP-SV12RMI`; the other connected browser can't
   reach its localhost) via the Chrome extension. Chrome autofills the user's real account on `/login`;
   **never submit that form**. Register a throwaway user through `POST /api/auth/register` instead (the

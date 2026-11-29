@@ -9,6 +9,7 @@ import {
   validateDetectionV1,
   formatErrors,
 } from '../converter'
+import { LEGACY_WRITE } from '../home'
 import { PermanentJobError, type JobContext, type JobOutcome } from './queue'
 
 export const FLOOR_PLAN_JOB = 'floor_plan_processing'
@@ -102,6 +103,7 @@ export async function runFloorPlanJob(
         where: { id: project.id },
         data: {
           canvas: canvas as unknown as Prisma.InputJsonValue,
+          ...LEGACY_WRITE,
           // Image pixels map 1:1 to canvas pixels.
           ...(imageWidth && imageHeight
             ? { canvasWidth: imageWidth, canvasHeight: imageHeight }

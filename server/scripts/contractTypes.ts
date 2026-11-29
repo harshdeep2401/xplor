@@ -13,7 +13,7 @@ import prettier from 'prettier'
 
 const contractsDir = path.join(__dirname, '..', '..', 'contracts')
 const outDir = path.join(contractsDir, 'ts')
-const CONTRACTS = ['canvas-v2', 'scene-v1', 'detection-v1']
+const CONTRACTS = ['canvas-v2', 'scene-v1', 'detection-v1', 'home-v1']
 
 // The generator predates draft 2020-12 and turns some valid constructs into
 // odd types. Rewrite a copy of the schema (never the file) so it reads them as

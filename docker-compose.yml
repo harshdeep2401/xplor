@@ -23,8 +23,10 @@ services:
       context: ./server
       # The converter loads the JSON Schemas in /contracts at startup
       # (services/converter/validate.ts); they live outside ./server.
+      # The shared home package (@xplor/home) is linked from ../shared/home.
       additional_contexts:
         contracts: ./contracts
+        shared: ./shared/home
     ports:
       - "127.0.0.1:5001:5001"
     env_file:

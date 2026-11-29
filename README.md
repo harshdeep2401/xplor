@@ -51,6 +51,13 @@ Windows and Linux — see `docs/05-development-guidelines.md` §10 for cross-pla
 
 ### 1. Database (Prisma / Neon)
 
+First install the shared home package (`@xplor/home`, used by both client and server):
+
+```bash
+cd shared/home
+npm install
+```
+
 ```bash
 cd server
 npm install                 # runs `prisma generate` via postinstall

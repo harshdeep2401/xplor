@@ -470,6 +470,31 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     Handlers throw `PermanentJobError` for outcomes retrying cannot change; any other error is retried.
     Integration tests run the worker by calling `processNextJob()`; the worker itself is started only
     from `server.ts`.
+  - **One home document (F9, in progress).** A project becomes one `home-v1` document
+    (`contracts/home-v1.schema.json`, metres, levels → walls, openings anchored to walls, labels,
+    items, lights); the 2D plan and the 3D scene are two views of it. Its logic is the shared package
+    **`@xplor/home`** (`shared/home/`, design in `docs/plans/f9-home-document-design.md`): types,
+    `describeHome` (rooms, the room each item stands in, editing area, conflicts: all DERIVED, never
+    stored), `homeToSceneV1` (the 3D structure), the commands with `applyHomeCommand` and the
+    undo history, and `legacyToHome` (migration). Rules: ids unique across the home; an opening sits
+    on a wall of its level and fits on it, and goes when the wall goes; items stay in the editing area;
+    no command may create a NEW conflict (item in a wall, items overlapping, opening not fitting), and
+    a wall change may not leave furniture that stood in a room outside every room. Existing conflicts
+    never block. `@xplor/home` is pure TypeScript consumed as source by client and server (linked as
+    `file:../shared/home`): no I/O, no clocks, no randomness (ESLint enforces `Math.random`/`Date.now`),
+    callers pass ids. It has its own `npm run check` (coverage floors in its `vitest.config.mts`).
+    Install it before the client or server (`cd shared/home && npm install`): its dependencies
+    resolve from its own `node_modules`. Vite dedupes `zod` so the bundle carries one copy.
+    Server side (`services/home.ts`): `Project.document` (+ `documentVersion`, `lastView`);
+    `GET /api/projects/:id/document` returns the stored document or, while there is none, one
+    derived from the canvas + active Scene (`derived: true`, with `notes`); `PUT` takes
+    `{ document, version }` (409 `DOCUMENT_CONFLICT` when stale, 422 `INVALID_DOCUMENT` for rule
+    breaks such as duplicate ids); `PUT /:id/view` remembers 2D/3D. File links are signed on read and
+    unsigned on save, like scenes. **Until H5, every legacy write (canvas save, scene save, convert,
+    floor-plan import) includes `LEGACY_WRITE`**, which drops the stored document and bumps the
+    version, so the document never goes stale while the old editors still write the legacy data.
+    `npm run home:migrate -- --db=test|main [--apply]` (dry run by default) fills in documents;
+    on main only with the owner's yes.
   - **Every change to a 2D drawing is a command** (`client/src/editor/commands/plan/`, design in
     `docs/plans/f9-command-layer-design.md`). `usePlanDocument` holds the drawing (elements, px/m,
     wall height) and its history: `dispatch(cmd)` = one undo step (or a rejection with a reason and

@@ -24,6 +24,7 @@
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.6.0",
     "@sentry/browser": "^10.78.0",
+    "@xplor/home": "file:../shared/home",
     "axios": "^1.15.0",
     "firebase": "^12.12.1",
     "konva": "^10.2.5",

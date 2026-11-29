@@ -21,6 +21,7 @@ import {
   signUrlsDeep,
   unsignUrlsDeep,
 } from '../services/storage'
+import { LEGACY_WRITE } from '../services/home'
 import type { IdParams } from '../schemas/common'
 import type { SaveSceneBody } from '../schemas/projects'
 
@@ -106,6 +107,7 @@ export const convertProject = async (req: Request<IdParams>, res: Response) => {
         where: { projectId: project.id, isActive: true },
         data: { isActive: false },
       })
+      await tx.project.update({ where: { id: project.id }, data: LEGACY_WRITE })
       return tx.scene.create({
         data: {
           projectId: project.id,
@@ -176,15 +178,18 @@ export const saveScene = async (req: Request<IdParams, unknown, SaveSceneBody>, 
 
   // No scene yet (e.g. legacy project never converted) → start at v1.
   if (!active) {
-    const created = await prisma.scene.create({
-      data: {
-        projectId,
-        version: 1,
-        sceneData: sceneData as unknown as Prisma.InputJsonValue,
-        ...metadataField,
-        isActive: true,
-      },
-    })
+    const [created] = await prisma.$transaction([
+      prisma.scene.create({
+        data: {
+          projectId,
+          version: 1,
+          sceneData: sceneData as unknown as Prisma.InputJsonValue,
+          ...metadataField,
+          isActive: true,
+        },
+      }),
+      prisma.project.update({ where: { id: projectId }, data: LEGACY_WRITE }),
+    ])
     res.status(201).json({ scene: { id: created.id, version: created.version } })
     return
   }
@@ -194,14 +199,17 @@ export const saveScene = async (req: Request<IdParams, unknown, SaveSceneBody>, 
   }
 
   try {
-    const updated = await prisma.scene.update({
-      where: { id: active.id },
-      data: {
-        sceneData: sceneData as unknown as Prisma.InputJsonValue,
-        ...metadataField,
-        version: active.version + 1,
-      },
-    })
+    const [updated] = await prisma.$transaction([
+      prisma.scene.update({
+        where: { id: active.id },
+        data: {
+          sceneData: sceneData as unknown as Prisma.InputJsonValue,
+          ...metadataField,
+          version: active.version + 1,
+        },
+      }),
+      prisma.project.update({ where: { id: projectId }, data: LEGACY_WRITE }),
+    ])
     res.status(200).json({ scene: { id: updated.id, version: updated.version } })
   } catch (err) {
     if (isUniqueClash(err)) throw versionConflict(active.version)

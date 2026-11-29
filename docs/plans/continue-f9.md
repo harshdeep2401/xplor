@@ -16,6 +16,31 @@ If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
    server converter does with a window whose wall is gone, and note it here.
 7. F9a (2D) then STOP for review/commit; F9b (3D) then STOP.
 
+## Revision (2026-11-28): one home document
+
+F9a is committed. The user then chose ONE combined document for 2D + 3D instead of the original
+F9b: furniture editable in 2D; reopen in the last view (3D once taken to 3D); migrate existing
+projects; levels in the format now (one used). Design draft: `docs/plans/f9-home-document-design.md`
+(**approved 2026-11-28**; §10.4 = BLOCK wall changes that create new furniture conflicts; the
+rest as recommended). Work H1–H5, stop after each. The original F9b (§5–6 of
+`f9-command-layer-design.md`) is superseded. The approved "removing a wall removes its openings"
+falls out of anchored openings in `home-v1`.
+
+### Home-document steps (H1–H5)
+
+| Step | Status | Notes |
+|---|---|---|
+| H1 contract + `shared/home` + `legacyToHome` | ✅ done 2026-11-28 (shared check 74 tests, client check 223, build, e2e 25/25, server check 223 + 5 skipped, Docker image builds and loads the package); awaiting review/commit | `@xplor/home` = own npm package (a bare `shared/` can't resolve `zod`/`vitest`), linked `file:../shared/home` into client + server; Vite `resolve.dedupe: ['zod']`; CI `shared` job + install-first in client/server jobs; Dockerfile + compose `shared` build context. 74 tests in shared, 3 in server (`converter/home.test.ts`, Ajv vs the generated output). Client `editor/commands/history.ts` re-exports the shared history. |
+| H2 server storage + endpoints + migration script | ✅ done 2026-11-29 (shared 77 tests, server check 235 + 5 skipped, coverage floors met, db:check-migrations, client 223, build, e2e 25/25); awaiting review/commit | Migration `20261128120000_home_document` (3 columns + `lastView='3d'` for 3D/scene projects) on the TEST branch only. `services/home.ts` (load/derive/save/sign, `LEGACY_WRITE`), `controllers/homeController.ts`, `PUT /:id/view`, suggestions accept `home`, `services/homeMigration.ts` + `npm run home:migrate`. Contract: `baseSize`/`scale` must be > 0 (`size3`). The user's dev servers were stopped (with permission) to regenerate Prisma; their dev server on MAIN will fail on project queries until `db:deploy`. |
+| H3 2D view on the document | next | Needs: the old 3D editor still reads scene-v1 via /convert from `canvas`; when the 2D editor saves the document, also write canvas-v2 (a `homeToCanvasV2`) until H4, or the 3D side goes stale. |
+
+H1 decisions taken along the way (in the design doc): a level `area` for wall-less levels; block
+rule = no NEW blocking conflict + no wall change leaving a housed item homeless (closing a room never
+counts against furniture elsewhere); `rescalePlan` also scales item positions (not sizes), opening
+widths and label sizes; item colour/texture live on the item (scene-v1 materials are derived).
+Missing `baseSize` in old assets → 1 m with a migration note (count them in H2's dry run before
+running it on real data).
+
 ## Progress
 
 | Step | Status | Notes |

@@ -84,6 +84,14 @@ model Project {
   thumbnailUrl        String?
   scalePixelsPerMeter Float      @default(40)
   defaultWallHeightM  Float      @default(2.7)
+  // The project's home-v1 document (contracts/home-v1.schema.json): the ONE
+  // document the 2D plan and 3D scene are views of (F9). Null until written;
+  // while it is null the API derives it from canvas + the active Scene.
+  document            Json?
+  // Bumped on every document save; a save carrying an older one gets 409.
+  documentVersion     Int        @default(0)
+  // The view the project opens in: "2d" or "3d".
+  lastView            String     @default("2d")
   jobs                Job[]
   user                User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   scenes              Scene[]

@@ -87,10 +87,9 @@ cd client && npm run check && npm run build && npm run e2e
 | F6 | ✅ done (2026-11-15) | httpOnly cookie session (sliding 7 days), logout revokes the token id, CSRF = SameSite + Origin check, roles (`requireAdmin`), password reset + email confirmation (Resend), delete account. Migration `20261115120000_auth_roles_tokens` on the test branch only until the user runs `db:deploy`. |
 | F7 | ✅ done (2026-11-23) | Rate limits: `RATE_LIMIT_STORE` (`memory` or `redis`) + `REDIS_URL` (any Redis; no provider chosen), memory fallback while Redis is down. Sentry in server + client (off without a DSN; request-id tags, PII scrubbed, lazy client SDK, source maps from the deployed build). `/ready` stays DB-only; System Status already showed AI reachability (component test added). Audit trail of security events in `AuditLog` with 90-day purge. No schema change. |
 | F8 | ✅ done (2026-11-23) | Ruff (lint + format) + mypy strict, `scripts/check.py` = CI's checks; pytest coverage floor 91% (lines + branches); tests for validation/auth/refusals, detection-v1 contract, segmenter on random CPU weights, eval metrics. JSON logs tagged with the server's `X-Request-Id` + job id. Eval harness: `eval/metrics.py` (P/R/F1, IoU, count error; walls drawn at exact thickness) + manifest/hashes + committed `eval/baseline.json`, on the 400 CubiCasa5K test plans in `D:/TrainXPLOR/data/processed/test`. No detection output changed (fingerprint). |
-| F9 | F9a done (2026-11-28), F9b next | 2D: every change is a command (`client/src/editor/commands/plan/`, `usePlanDocument`); scale and wall height undoable; deleting a wall removes its attached windows. Live notes: `docs/plans/continue-f9.md`. |
+| F9 | F9a done (2026-11-28); F9b replaced by ONE home document (H1–H5, `docs/plans/f9-home-document-design.md`); H1 done | 2D: every change is a command (`client/src/editor/commands/plan/`, `usePlanDocument`); scale and wall height undoable; deleting a wall removes its attached windows. Live notes: `docs/plans/continue-f9.md`. |
 
-Known flake: `client/src/App.test.tsx` ("Log In" not found) can fail in the full `test:coverage` run
-though it passes alone; re-run before treating it as real.
+Former flake: `client/src/App.test.tsx` ("Log In" not found) waited only 1 s for a lazy page; fixed 2026-11-28 (5 s wait). If it fails again it is real.
 
 ## 2. Workstreams (do them in this order)
 

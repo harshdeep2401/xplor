@@ -23,7 +23,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:check-migrations": "tsx scripts/checkMigrations.ts",
     "contracts:types": "tsx scripts/contractTypes.ts",
-    "user:role": "tsx scripts/setRole.ts"
+    "user:role": "tsx scripts/setRole.ts",
+    "home:migrate": "tsx scripts/migrateHome.ts"
   },
   "keywords": [],
   "author": "",
@@ -58,6 +59,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1169.0",
     "@prisma/client": "^6.4.1",
     "@sentry/node": "^10.78.0",
+    "@xplor/home": "file:../shared/home",
     "ajv": "^8.20.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",

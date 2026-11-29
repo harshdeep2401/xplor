@@ -6,6 +6,7 @@ import { currentUserId, getOwnedProject } from '../services/access'
 import { putObject, floorPlanKey, signUrl } from '../services/storage'
 import { emptyCanvas } from '../services/converter'
 import { FLOOR_PLAN_JOB, hasDrawing } from '../services/jobs/floorPlanJob'
+import { LEGACY_WRITE } from '../services/home'
 import type { IdParams } from '../schemas/common'
 import type { CreateProjectBody, SaveProjectBody } from '../schemas/projects'
 
@@ -15,10 +16,17 @@ import type { CreateProjectBody, SaveProjectBody } from '../schemas/projects'
 
 // The project as sent to the client: its floor-plan image is stored as a
 // reference, which becomes a short-lived signed link here (services/storage).
-const present = async <P extends { floorPlanUrl: string | null }>(project: P): Promise<P> => ({
-  ...project,
-  floorPlanUrl: project.floorPlanUrl ? await signUrl(project.floorPlanUrl) : null,
-})
+// The home document has its own endpoint (GET /:id/document) and is left out,
+// so the project list stays small.
+const present = async <P extends { floorPlanUrl: string | null; document?: unknown }>(
+  project: P,
+): Promise<Omit<P, 'document'>> => {
+  const { document: _document, ...rest } = project
+  return {
+    ...rest,
+    floorPlanUrl: project.floorPlanUrl ? await signUrl(project.floorPlanUrl) : null,
+  }
+}
 
 // POST /api/projects  Body: createProjectBody (name defaulted, sizes rounded)
 const createProject = async (req: Request<object, unknown, CreateProjectBody>, res: Response) => {
@@ -29,6 +37,7 @@ const createProject = async (req: Request<object, unknown, CreateProjectBody>, r
       canvasWidth: canvasWidth ?? 2000,
       canvasHeight: canvasHeight ?? 2000,
       type,
+      lastView: type,
       userId: currentUserId(req),
       canvas: emptyCanvas() as unknown as Prisma.InputJsonValue,
     },
@@ -56,7 +65,7 @@ const saveProject = async (req: Request<IdParams, unknown, SaveProjectBody>, res
   const existing = await getOwnedProject(req.params.id, currentUserId(req))
   const project = await prisma.project.update({
     where: { id: existing.id },
-    data: { canvas: req.body.canvas as unknown as Prisma.InputJsonValue },
+    data: { canvas: req.body.canvas as unknown as Prisma.InputJsonValue, ...LEGACY_WRITE },
   })
   res.status(200).json({ message: 'Project saved successfully', project: await present(project) })
 }

@@ -10,6 +10,24 @@ on:
   pull_request:
 
 jobs:
+  shared:
+    name: Shared home package (typecheck + lint + format + tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: shared/home/package-lock.json
+      - run: npm ci
+        working-directory: shared/home
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: shared/home
+      # typecheck, lint, format and tests with the coverage floors in vitest.config.mts.
+      - run: npm run check
+        working-directory: shared/home
+
   client:
     name: Client (lint + format + tests + build)
     runs-on: ubuntu-latest
@@ -20,7 +38,13 @@ jobs:
           # >= 22: `npm test` passes a glob to `node --test`.
           node-version: "22"
           cache: npm
-          cache-dependency-path: client/package-lock.json
+          cache-dependency-path: |
+            client/package-lock.json
+            shared/home/package-lock.json
+      # @xplor/home (shared/home) is linked as source; its own dependencies
+      # (zod) resolve from its own node_modules, so install it first.
+      - run: npm ci
+        working-directory: shared/home
       - run: npm ci
         working-directory: client
       # Known vulnerabilities in what ships (dev tools excluded). High or
@@ -66,7 +90,12 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: server/package-lock.json
+          cache-dependency-path: |
+            server/package-lock.json
+            shared/home/package-lock.json
+      # @xplor/home first (see the client job).
+      - run: npm ci
+        working-directory: shared/home
       # postinstall runs `prisma generate` (needs the schema, not a live DB),
       # producing the @prisma/client types the typecheck depends on.
       - run: npm ci

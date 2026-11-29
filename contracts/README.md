@@ -12,6 +12,7 @@ read and write:
 |------|-------------------|-------------|-------------|
 | [`canvas-v2.schema.json`](./canvas-v2.schema.json) | Structured 2D floor-plan input (Path A) | 2D editor | the converter |
 | [`scene-v1.schema.json`](./scene-v1.schema.json) | Canonical 3D scene (source of truth) | the converter + 3D editor | GLB/VR render, storage |
+| [`home-v1.schema.json`](./home-v1.schema.json) | A project's home: the ONE document the 2D plan and the 3D scene are views of (F9; being introduced) | both editors, through `@xplor/home` commands | server storage, `describeHome`, `homeToSceneV1` |
 | [`detection-v1.schema.json`](./detection-v1.schema.json) | Walls/rooms/doors/windows detected in a floor-plan image (Path B) | AI service (`POST /process-floor-plan`) | the detection → canvas-v2 bridge |
 
 ## The pipeline these contracts sit in
@@ -27,6 +28,25 @@ floor-plan image ──► detector ──► detection-v1 ──► bridge ─�
 The **scene is canonical; GLB and VR are derived** and can always be regenerated from it
 (`docs/01` §3). A change to either contract is a **versioned, breaking change** — bump the
 version tag (`canvas-v2` → `canvas-v3`), never mutate a schema in place.
+
+## home-v1 (F9: replacing stored canvas-v2 + scene-v1)
+
+Design: [`docs/plans/f9-home-document-design.md`](../docs/plans/f9-home-document-design.md). Logic in
+the shared package `@xplor/home` (`shared/home/`).
+
+- Everything in **metres**. Plan points are `(x, y)` with +y down the screen (as in 2D); in 3D, plan
+  `(x, y)` is world `(x, z)`, world `y` is up, the same mapping scene-v1 uses, so migrated furniture
+  stays where it was.
+- `levels[]` (one used for now): `wallHeight`, `walls` (centre lines, optional `curvature` and
+  per-wall `height`), `openings` (by `wallId` + `offset` 0..1, `width` along the wall), `labels`
+  (a label inside a room names it), `items` (furniture: `baseSize` × `scale`, bottom-centre at
+  `position` = plan x/y + `elevation`, Euler XYZ `rotation` in world axes, optional `color` /
+  `textureUrl`), `lights` (point/spot), and `area` (editing area of a level without walls).
+- Stored: only what was authored. **Derived, never stored:** rooms (from the walls), the room each item
+  stands in, conflicts, 3D geometry, the sun. `homeToSceneV1` gives the derived scene-v1.
+- `trace` says how the project's floor-plan image (`Project.floorPlanUrl`) lies under the plan
+  (image px per metre, offset); the image URL itself stays on the project.
+- Until the H2–H5 steps land, projects are still stored as canvas-v2 + scene-v1 (below).
 
 ## Units & coordinate conventions
 

@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import Ajv2020, { type ValidateFunction, type ErrorObject } from 'ajv/dist/2020'
+import type { HomeV1 } from '@xplor/home'
 import type { CanvasV2, SceneV1, DetectionV1 } from './types'
 
 // Runtime validation against the JSON Schema contracts — the schemas in
@@ -28,6 +29,11 @@ export const validateSceneV1: ValidateFunction<SceneV1> = ajv.compile<SceneV1>(
 // The AI service's detector output (Path B), checked before the bridge maps it.
 export const validateDetectionV1: ValidateFunction<DetectionV1> = ajv.compile<DetectionV1>(
   loadSchema('detection-v1.schema.json'),
+)
+
+// The one project document (2D and 3D are views of it), stored from F9 on.
+export const validateHomeV1: ValidateFunction<HomeV1> = ajv.compile<HomeV1>(
+  loadSchema('home-v1.schema.json'),
 )
 
 // Compact, human-readable summary of ajv errors for error messages/logs.

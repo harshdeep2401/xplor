@@ -1,11 +1,12 @@
 import type { Request, Response } from 'express'
+import { homeToSceneV1 } from '@xplor/home'
 import { assertOwnsProject, currentUserId } from '../services/access'
 import { listCatalog } from '../services/catalog'
 import { getRecommender } from '../services/recommender'
 import type { IdParams } from '../schemas/common'
 import type { SuggestionsBody } from '../schemas/projects'
 
-// POST /api/projects/:id/suggestions  Body: { scene, roomId?, limit? }
+// POST /api/projects/:id/suggestions  Body: { scene | home, roomId?, limit? }
 // Furniture suggestions for the scene the 3D editor is showing right now
 // (sent in the body, so unsaved edits count), per room, each with a spot to
 // place it. Nothing is stored. The body is checked by schemas/projects.ts
@@ -14,8 +15,10 @@ export const suggestFurniture = async (
   req: Request<IdParams, unknown, SuggestionsBody>,
   res: Response,
 ) => {
-  const { scene, roomId, limit } = req.body
+  const { roomId, limit } = req.body
   await assertOwnsProject(req.params.id, currentUserId(req))
+  // The schema guarantees exactly one of the two.
+  const scene = req.body.scene ?? homeToSceneV1(req.body.home!)
 
   const recommender = getRecommender()
   const rooms = recommender.recommend({ scene, catalog: await listCatalog(), roomId, limit })

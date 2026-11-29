@@ -20,6 +20,9 @@ const sentry = process.env.SENTRY_AUTH_TOKEN
 
 export default defineConfig({
   plugins: [react(), ...(sentry ? [sentry] : [])],
+  // @xplor/home (shared/home, linked as source) has its own node_modules; use
+  // the app's copy of shared libraries so the bundle carries one of each.
+  resolve: { dedupe: ['zod'] },
   build: {
     sourcemap: sentry ? 'hidden' : false,
     // Pages are loaded on first visit (src/App.tsx), so the entry stays small.
