@@ -39,6 +39,10 @@ export interface Wall {
    * Wall thickness in image pixels.
    */
   thickness?: number
+  /**
+   * true = an exterior wall (it faces the outside of the building or is in the plan's thick group), false = interior; null or absent = the detector does not classify walls. Informational: the bridge does not use it.
+   */
+  exterior?: boolean | null
 }
 /**
  * This interface was referenced by `DetectionV1`'s JSON-Schema

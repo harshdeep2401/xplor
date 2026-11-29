@@ -118,3 +118,36 @@ def test_a_chamfer_next_to_a_real_diagonal_wall_is_left_alone():
     before = [list(p) for p in pos]
     assert wc.collapse_chamfers(pos, list(segs), max_len=60, snap_deg=8) == segs
     assert pos == before
+
+
+def test_prune_drops_spurs_and_fragments_until_nothing_changes():
+    # Two short spurs off the junction at node 1 and a 4 px fragment (2,3).
+    # Dropping the 5 px spur leaves node 1 with three walls, so the 6 px spur
+    # is still one and goes too; the long walls stay.
+    pos = [[0.0, 0.0], [100.0, 0.0], [300.0, 0.0], [304.0, 0.0], [100.0, 5.0], [100.0, -6.0], [100.0, 100.0]]
+    segs = [(0, 1), (1, 6), (1, 4), (1, 5), (2, 3)]
+    assert wc.prune(pos, segs, spur_len=10, min_isolated_len=10) == [(0, 1), (1, 6)]
+
+
+def test_parallel_lines_have_no_crossing():
+    pos = [[0.0, 0.0], [100.0, 0.0], [0.0, 10.0], [100.0, 10.0]]
+    assert wc._intersection(pos, (0, 1), (2, 3)) is None
+    assert wc._intersection([[0.0, 0.0], [0.0, 0.0], [0.0, 0.0], [1.0, 1.0]], (0, 1), (2, 3)) is None
+
+
+def test_a_chamfer_without_an_axis_wall_at_one_end_stays():
+    # Two short diagonals in a row between two vertical walls: each has an
+    # axis-aligned wall at one end only, so there is no corner to square.
+    pos = [[90.0, -100.0], [90.0, -8.0], [100.0, 0.0], [110.0, 10.0], [110.0, 200.0]]
+    segs = [(0, 1), (1, 2), (2, 3), (3, 4)]
+    assert wc.collapse_chamfers(pos, list(segs), max_len=30, snap_deg=8) == segs
+
+
+def test_merge_collinear_joins_only_straight_continuations():
+    pos = [[0.0, 0.0], [100.0, 0.0], [200.0, 1.0], [200.0, 100.0]]
+    merged = wc.merge_collinear(pos, [(0, 1), (1, 2), (2, 3)], collinear_deg=5)
+    assert sorted(merged) == [(0, 2), (2, 3)]  # the corner at node 2 stays
+    # Two segments between the same two nodes are not one longer wall.
+    assert wc.merge_collinear(pos, [(0, 1), (1, 0)], collinear_deg=5) == [(0, 1), (1, 0)]
+    # A segment from a node to itself.
+    assert wc.merge_collinear(pos, [(0, 0)], collinear_deg=5) == [(0, 0)]

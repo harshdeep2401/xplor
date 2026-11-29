@@ -37,7 +37,9 @@ is compared with the VECTOR labels (eval/truth.py):
   centre lines    precision / recall / F1 of the walls' centre lines against the
                   true ones (same direction, within half the true thickness)
   thickness       error against the true wall's thickness on matched length;
-                  spread = how unevenly thick the pieces of one line are
+                  spread = how unevenly thick the pieces of one line are;
+                  exterior right = share of the detected wall length classed
+                  exterior / interior as labelled (`External`); detection-v1
   openings        share kept by the bridge, share not fitting on their wall,
                   width error against the true door / window
   rooms           true rooms (outdoor areas left out) matched by a stored room
@@ -118,6 +120,7 @@ IMPORT_COLUMNS = [
     ("cl_f1", "**Centre F1**"),
     ("thick_err", "Thickness err"),
     ("thick_spread", "**Thickness spread**"),
+    ("ext_acc", "**Exterior right**"),
     ("open_kept", "Openings kept"),
     ("open_misfit", "Openings not fitting"),
     ("door_width_err", "Door width err"),
@@ -129,7 +132,7 @@ TABLES = [
     ("Detection", SUMMARY_COLUMNS),
     ("Import (what the stored plan gets, against the vector labels)", IMPORT_COLUMNS),
 ]
-PERCENT = {"room_recall", "run_within15", "open_kept", "open_misfit", "room_matched", "room_type_acc"}
+PERCENT = {"ext_acc", "room_recall", "run_within15", "open_kept", "open_misfit", "room_matched", "room_type_acc"}
 # Summed over plans instead of averaged.
 COUNTS = {"run_double"}
 
@@ -155,12 +158,13 @@ class Run:
 def parse_cleanup(text: str) -> CleanupConfig:
     """ "name=value,..." -> CleanupConfig (the defaults for anything not named)."""
     known = {f.name for f in fields(CleanupConfig)}
-    values: dict[str, float] = {}
+    values: dict[str, Any] = {}
     for item in filter(None, (part.strip() for part in text.split(","))):
         name, _, value = item.partition("=")
         if name not in known:
             sys.exit(f"Unknown clean-up setting {name!r}; known: {', '.join(sorted(known))}")
-        values[name] = float(value)
+        kind = type(getattr(DEFAULT_CONFIG, name))  # int, float or str, as the field is
+        values[name] = kind(float(value)) if kind is not str else value
     return replace(DEFAULT_CONFIG, **values)
 
 
@@ -220,6 +224,12 @@ def score_plan(plan: Plan, detectors: list[str], run: Run) -> None:
                 "wall_f1": walls.f1,
                 "wall_iou": metrics.wall_iou(result.walls, structure),
                 "wall_count_err": metrics.count_error(len(result.walls), len(oracle.walls)),
+                "ext_acc": metrics.exterior_accuracy(
+                    [(w.startX, w.startY, w.endX, w.endY, w.thickness) for w in result.walls],
+                    [w.exterior for w in result.walls],
+                    [(w.x1, w.y1, w.x2, w.y2, w.thickness) for w in run.truths[plan.name].walls],
+                    [w.exterior for w in run.truths[plan.name].walls],
+                ),
                 "doors": len(result.doors),
                 "true_doors": len(true_doors),
                 "door_p": doors.precision,

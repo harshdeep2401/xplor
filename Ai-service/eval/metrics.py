@@ -353,3 +353,26 @@ def room_matches(
         if best >= 0:
             matches[i] = best
     return matches
+
+
+def exterior_accuracy(
+    detected: Sequence[Segment], flags: Sequence[bool | None], truth: Sequence[Segment], truth_exterior: Sequence[bool]
+) -> float:
+    """Share of the matched detected wall length whose exterior / interior
+    class is the true one. Each detected wall takes the class of the true
+    wall most of its centre line lies on (as in centre_line_scores). NaN when
+    the detector doesn't classify (a flag is None) or nothing matches."""
+    if not detected or not truth or any(f is None for f in flags):
+        return float("nan")
+    right = total = 0.0
+    true_thick = np.array([s[4] for s in truth])
+    for seg, flag in zip(detected, flags, strict=True):
+        points, angles, _ = _samples([seg])
+        dist, idx = _nearest(points, angles, truth)
+        hit = dist <= np.maximum(TOLERANCE_PX, true_thick[idx] / 2)
+        if not hit.any():
+            continue
+        cls = truth_exterior[int(np.bincount(idx[hit]).argmax())]
+        total += _length(seg)
+        right += _length(seg) * (flag == cls)
+    return right / total if total else float("nan")

@@ -330,7 +330,13 @@ chore(deps): bump prisma to 6.4.1
     `eval/evaluate.py --cleanup chamfer_len=3,spur_len=2` (the run's manifest records them). A rule
     is kept only if it improves the import numbers on val without breaking a guard rail (wall F1 −0.005,
     door/window F1 −0.01, rooms closed: no drop); a rule that doesn't earn its place is deleted, not
-    left switched off.
+    left switched off. After the graph clean-up, `app/services/wall_thickness.py` classes each wall
+    exterior or interior (reported as `exterior` in detection-v1) and gives each wall line of one
+    class one thickness. Detected doors and windows are fitted onto their wall line by the server's
+    bridge (`services/converter/fitOpenings.ts`), since only the bridge knows where it splits walls;
+    `normalizeCanvas` itself is unchanged because it also reads old saved projects.
+  - The coverage floor is compared at two decimals (`precision = 2` in `pyproject.toml`): with whole
+    numbers, 93.61% rounded up to a 94% floor and passed while pytest-cov printed "not reached".
     Results go to `eval/results/` (not committed); `eval/baseline.json`/`.md` is the committed
     reference every run is compared with. A change to detection or vectorization reports its
     before/after numbers; when it is accepted, `--save-baseline`. Same `plansSha256` = comparable runs;

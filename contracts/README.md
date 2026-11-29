@@ -71,7 +71,9 @@ the shared package `@xplor/home` (`shared/home/`).
   downward). No real-world scale is applied; the bridge supplies it when producing
   canvas-v2. Walls are **centre-line segments** (two endpoints + `thickness`), never
   bounding boxes. Doors/windows are a **centre point** + `width` and get snapped to the
-  nearest wall within 60 px; anything farther is dropped.
+  nearest wall within 60 px; anything farther is dropped. A wall may say whether it is
+  `exterior` (P1.2b; `null`/absent = the detector doesn't classify). It is informational:
+  the bridge ignores it, the evaluation scores it.
 - Doors and windows are **parametric**: attached to a wall by id and positioned by a
   normalized offset along it (0 = start, 1 = end) — never free x/y (in home-v1 too).
 

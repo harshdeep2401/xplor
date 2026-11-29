@@ -44,6 +44,21 @@ class CleanupConfig:
     # plans, plans at 2x 11 -> 4, rooms closed unchanged; 3 and 4 found a
     # little more but closed fewer rooms.
     chamfer_len: float = 2.0
+    # Wall classes and thickness (wall_thickness.py). A piece is exterior when
+    # at least exterior_hits of its probes, exterior_probe x its thickness (+ 2
+    # px) from its centre line on either side, land outside the plan, or when
+    # it is in the thick group of a plan whose two thickness groups differ by
+    # at least exterior_thick_ratio. (The measured thickness runs short of the
+    # drawn one, so a probe at half the thickness can still be on the wall.)
+    exterior_probe: float = 1.25
+    exterior_hits: int = 3
+    exterior_thick_ratio: float = 1.5
+    # P1.2b, val 400: 91.8% of the matched wall length classed as labelled (1.0 / 1.3: ~88% on val 100).
+    # "segment" (each piece as measured), "run" (one thickness per wall line
+    # and class) or "class" (one thickness per class for the whole plan).
+    # "run" (P1.2b, val 400): spread along a line 0.151 -> 0.071, wall F1 -0.001;
+    # "class" cost 0.012 wall F1 on val 100.
+    thickness_mode: str = "run"
 
 
 DEFAULT_CONFIG = CleanupConfig()
@@ -93,7 +108,7 @@ def axis(pos: Pos, seg: Seg, snap_deg: float) -> str | None:
     return None
 
 
-def _find(parent: dict[int, int], n: int) -> int:
+def find_root(parent: dict[int, int], n: int) -> int:
     """Union-find root of node n (with path halving)."""
     while parent.setdefault(n, n) != n:
         parent[n] = parent[parent[n]]
@@ -270,11 +285,11 @@ def snap_to_axes(pos: Pos, segs: list[Seg], snap_deg: float) -> None:
         parent: dict[int, int] = {}
         for a, b in segs:
             if axis(pos, (a, b), snap_deg) == kind:
-                parent[_find(parent, a)] = _find(parent, b)
+                parent[find_root(parent, a)] = find_root(parent, b)
 
         lines: dict[int, list[int]] = {}
         for n in parent:
-            lines.setdefault(_find(parent, n), []).append(n)
+            lines.setdefault(find_root(parent, n), []).append(n)
         for members in lines.values():
             value = sum(pos[n][coord] for n in members) / len(members)
             for n in members:

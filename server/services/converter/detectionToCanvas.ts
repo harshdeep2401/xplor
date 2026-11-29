@@ -8,6 +8,7 @@ import type {
 } from './types'
 import { normalizeCanvas, type CanvasDefaults } from './normalizeCanvas'
 import { weldWalls } from './weldWalls'
+import { fitOpenings } from './fitOpenings'
 
 // The Path B bridge: a detector's output (detection-v1, source-image pixels) ->
 // the same canvas-v2 the 2D editor produces, so both input paths converge before
@@ -64,5 +65,7 @@ export function detectionToCanvas(detection: DetectionV1, defaults: CanvasDefaul
   }))
 
   const elements: CanvasV1Element[] = [...weldWalls(walls), ...doors, ...windows]
-  return normalizeCanvas({ elements }, defaults)
+  // Openings are then fitted onto their wall line (fitOpenings): a weld split
+  // can fall under a window.
+  return fitOpenings(normalizeCanvas({ elements }, defaults))
 }

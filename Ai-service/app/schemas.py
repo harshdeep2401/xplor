@@ -18,6 +18,9 @@ class Wall(BaseModel):
     endX: float
     endY: float
     thickness: float = 8.0
+    # Exterior wall (faces outside or is in the plan's thick group); None = the
+    # detector does not classify walls.
+    exterior: bool | None = None
 
 
 class Room(BaseModel):

@@ -26,13 +26,14 @@ describe('importFacts', () => {
     expect(facts.rooms[0].points).toHaveLength(4)
   })
 
-  test('keeps openings that reach a wall, and says which fit on it', () => {
+  test('keeps openings that reach a wall, fitted onto it', () => {
     const facts = importFacts(box)!
     // The far door found no wall within reach and was dropped by the bridge.
     expect(facts.openings.map((o) => o.type)).toEqual(['window', 'window'])
     const ok = facts.openings.find((o) => o.width === 80)!
     expect(ok).toMatchObject({ x: 200, y: 0, fits: true })
-    expect(facts.openings.find((o) => o.width === 300)?.fits).toBe(false)
+    // Overhanging the wall's end by 50 px: slid back inside (fitOpenings).
+    expect(facts.openings.find((o) => o.width === 300)).toMatchObject({ x: 250, fits: true })
   })
 
   test('null for a detection that breaks its contract', () => {

@@ -14,7 +14,9 @@ Walls
      share node objects, so connected walls keep meeting exactly.
   4. Clean up the graph (wall_cleanup.py: spurs, chamfers, collinear pieces,
      axis snapping, free ends; thresholds in CleanupConfig), then measure each
-     wall's thickness from the distance transform.
+     wall's thickness from the distance transform, class it exterior or
+     interior and even out the thickness along a wall line
+     (wall_thickness.py).
   (Corners the model left open are closed later by the bridge's weldWalls.)
 
 Doors / windows
@@ -40,6 +42,7 @@ from skimage.morphology import skeletonize
 
 from app.schemas import DetectionResult, Door, Room, Wall, Window
 from app.services.wall_cleanup import DEFAULT_CONFIG, CleanupConfig, clean_walls
+from app.services.wall_thickness import classify_exterior, even_thickness, outside_of
 
 BACKGROUND, WALL, DOOR, WINDOW, ROOM = range(5)
 
@@ -80,7 +83,7 @@ def vectorize(mask: Array, scale: float = 1.0, config: CleanupConfig = DEFAULT_C
     structure = _drop_small_components(structure, min_area=6 * thickness * thickness)
     skeleton &= structure.astype(bool)
 
-    walls = _walls(skeleton, dist, thickness, scale, config)
+    walls = _walls(skeleton, dist, outside_of(mask, BACKGROUND), thickness, scale, config)
     doors = [
         Door(id=f"door_{i + 1}", x=x, y=y, width=width)
         for i, (x, y, width) in enumerate(_openings(mask, DOOR, thickness, scale))
@@ -98,7 +101,9 @@ def vectorize(mask: Array, scale: float = 1.0, config: CleanupConfig = DEFAULT_C
 # ---------------------------------------------------------------------------
 
 
-def _walls(skeleton: Array, dist: Array, thickness: float, scale: float, config: CleanupConfig) -> list[Wall]:
+def _walls(
+    skeleton: Array, dist: Array, outside: Array, thickness: float, scale: float, config: CleanupConfig
+) -> list[Wall]:
     nodes, edges = _skeleton_graph(skeleton)
     eps = max(2.0, thickness / 2)
     pos: list[list[float]] = [list(p) for p in nodes]
@@ -131,13 +136,16 @@ def _walls(skeleton: Array, dist: Array, thickness: float, scale: float, config:
             segs.extend((u, v) for u, v in pairwise(chain) if u != v)
 
     segs = clean_walls(pos, segs, thickness, config)
+    segs = [(a, b) for a, b in segs if math.dist(pos[a], pos[b]) >= 1.0]
+    measured = [
+        _segment_thickness(dist, (pos[a][0], pos[a][1]), (pos[b][0], pos[b][1]), fallback=thickness) for a, b in segs
+    ]
+    exterior = classify_exterior(pos, segs, measured, outside, config)
+    even = even_thickness(pos, segs, measured, exterior, config)
 
     walls: list[Wall] = []
-    for a, b in segs:
+    for (a, b), t, ext in zip(segs, even, exterior, strict=True):
         (x1, y1), (x2, y2) = pos[a], pos[b]
-        if math.hypot(x2 - x1, y2 - y1) < 1.0:
-            continue
-        t = _segment_thickness(dist, (x1, y1), (x2, y2), fallback=thickness)
         walls.append(
             Wall(
                 id=f"wall_{len(walls) + 1}",
@@ -146,6 +154,7 @@ def _walls(skeleton: Array, dist: Array, thickness: float, scale: float, config:
                 endX=round(x2 * scale, 1),
                 endY=round(y2 * scale, 1),
                 thickness=round(t * scale, 1),
+                exterior=ext,
             )
         )
     return walls

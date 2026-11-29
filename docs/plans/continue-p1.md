@@ -3,14 +3,18 @@
 If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §P1 (and its "Since F9" note), then this file.
 
-**State:** P1.1 committed. P1.2a (wall clean-up) done 2026-11-29, awaiting the user's review and
-commit. Next: P1.2b (thickness classes, openings onto cleaned walls).
+**State:** P1.1–P1.2b committed. P1.3 (targets settled, docs) done 2026-11-29, awaiting the user's
+commit. Next: P1.4 (DXF import, server), starting from decisions 4–6.
 
 ## Decisions (approved 2026-11-29, all as recommended)
 
 1. **Targets** (kept after P1.1's numbers, user 2026-11-29; re-check after P1.2a): wall RUNS within
    ±15% of the true count on ≥80% of test plans, no plan at ≥2×; wall F1 drops ≤0.005, door/window
    F1 ≤0.01, rooms closed not at all; exterior/interior class accuracy ≥90%.
+   **Outcome (user, 2026-11-29, P1.3): accepted at 63.0% within 15% and 4 plans at 2×** (the
+   vectorizer on true masks reaches 80% and 0: the gap is the model's errors, and model work is
+   outside P1). Every guard rail held; exterior accuracy 91.4% met its target. Revisit with model
+   work (more data / retraining) or real-world plans later.
 2. **"A wall" = a whole straight run** (what a homeowner counts and CubiCasa labels). The editor
    keeps splitting walls at T-junctions (rooms and dragging rely on shared corners).
 3. **Thickness:** class values exterior 0.25 m, interior 0.12 m. Image imports: classes relative per
@@ -38,8 +42,8 @@ Method: tune thresholds on the **val** split (`D:/TrainXPLOR/data/processed/val`
 |---|---|---|
 | P1.1 Measure: fix the eval bridge, true vector ground truth, new metrics, baseline | ✅ done 2026-11-29 (AI check 79 tests, coverage 93.85% → floor raised 91 → 93; server check 221 + 5 skipped; full eval 400 test plans, detection hashes unchanged) | `server/scripts/evalImport.ts` + `evalImportFacts.ts` (+ test) replace `eval/bridge_rooms.ts`; `eval/truth.py` (vector labels on img_c, + tests); new metrics in `eval/metrics.py` (runs, centre lines, thickness error/spread, opening widths, room matching); `evaluate.py` second table "Import"; `baseline.json/.md` re-saved (strict JSON, NaN → null). Client untouched. |
 | P1.2a Clean-up: `CleanupConfig`, walls, ablation | ✅ done 2026-11-29 (AI check 91 tests, coverage 94.31% → floor 93 → 94; test eval below; server/client untouched) | `app/services/wall_cleanup.py` (graph rules + `CleanupConfig`, moved out of `vectorize.py`: same output hash with the old settings, checked on val 400); new rule `collapse_chamfers` (default `chamfer_len=2`); `--cleanup` option in `evaluate.py`; `_detect_unet(img, cleanup)`. Rejected after measuring (deleted): line alignment (−0.007 wall F1, no gain over chamfers), longer spur / fragment limits (no change). Not built: parallel-duplicate merge (the skeleton gives centre lines, so it has nothing to merge on CubiCasa; DXF needs its own face-pair merge in P1.4). |
-| P1.2b Clean-up: thickness classes (one thickness per run), openings snapped onto cleaned walls | | |
-| P1.3 Targets: tune on val, report on test, save baseline, docs/05 | | |
+| P1.2b Clean-up: thickness classes (one thickness per run), openings snapped onto cleaned walls | ✅ done 2026-11-29 (AI check 102 tests, coverage 94.94%; server check 229 + 5 skipped; test eval below) | `app/services/wall_thickness.py` (exterior = faces outside OR in the plan's thick group; one thickness per wall line and class); detection-v1 wall `exterior` (boolean or null; contract, Pydantic, TS types, README); server `services/converter/fitOpenings.ts` (+ test) called by `detectionToCanvas`; eval column "Exterior right"; `--cleanup` takes int / str settings; coverage `precision = 2`. Rejected: one thickness per class for the whole plan (−0.012 wall F1 on val 100). Not done: metre class values (0.25 / 0.12 m): images have no scale yet (decision 3), so they wait for DXF / calibration. |
+| P1.3 Targets: tune on val, report on test, save baseline, docs/05 | ✅ done 2026-11-29 | Tuning, test reports and baselines were done inside P1.2a / P1.2b; P1.3 settled the count target with the user (accepted at 63%, see decision 1) and recorded the outcome in `docs/06-roadmap.md` §6. No code change. |
 | P1.4 DXF import, server (parse, layers, face-pair merge, units, home-v1, endpoint, tests) | | |
 | P1.5 DXF import, client (upload `.dxf`, layer picker, units override, e2e); full DoD | | |
 | P1.6 (stretch) OCR | decide after P1.5 | |
@@ -123,6 +127,27 @@ How the chamfer rule had to be shaped (each found by drawing the plans that got 
 Still open after P1.2a (for P1.3 or later): furniture / outdoor lines detected as walls (model
 errors); filled blocks (shafts drawn solid) skeletonise into X / Y shapes longer than 2× thickness;
 ~33% of missed true runs are tiny labelled stubs. Thickness spread unchanged (P1.2b).
+
+### P1.2b results
+
+Tuned on val (exterior signals first measured on val 100: facing outside 79%, thick group 73%,
+either 84%; the probe distance then scaled with the wall's thickness, since the measured thickness
+runs short of the drawn one). Val 400, chosen setting (run mode, thick ratio 1.5, probe 1.25×):
+spread 0.151 → 0.071, exterior right 91.8%, openings not fitting 4.2% → 0.0%, wall F1 −0.001.
+
+Test 400, against the P1.2a baseline (unet): thickness spread **0.147 → 0.067**, exterior right
+**91.4%** (target ≥ 90% met), openings not fitting **3.8% → 0.0%**, window width error 0.115 →
+0.106, thickness error 0.183 → 0.182, wall F1 0.945 → 0.943, IoU 0.722 → 0.719, door / window F1
+and rooms closed unchanged, runs within 15% 62.5% → 63.0%, plans at 2×+ 3 → 4 (thickness feeds
+the run grouping; noise level). Saved as `eval/baseline.json`. opencv's output hash changed only
+because every wall now carries `"exterior": null`.
+
+**Wall F1 budget:** since the P1.1 baseline wall F1 is 0.947 → 0.943 (−0.004 of the 0.005 allowed
+per change; each step stayed within it on its own). Further wall rules should not spend more
+without a clear gain.
+
+Found on the way: the coverage floor was never enforced to the decimal (rounded total), fixed with
+`precision = 2`.
 
 ## Working notes
 

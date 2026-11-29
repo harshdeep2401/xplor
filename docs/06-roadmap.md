@@ -320,7 +320,13 @@ VR/WebXR preview (keep the stub), template-based generation, AI copilot. Revisit
 
 0. (2026-11-29) The foundations plan (`docs/plans/foundations-plan.md`, F1–F9) is complete: one home
    document for 2D + 3D. Product work continues with **P1 accurate plan import**
-   (`docs/plans/product-plan.md`).
+   (`docs/plans/product-plan.md`; live notes `docs/plans/continue-p1.md`). P1.1–P1.3 (image import
+   accuracy) done 2026-11-29 on 400 CubiCasa test plans: the eval now scores what gets STORED against
+   the vector labels; rule-based wall clean-up took plans within ±15% of the true wall count from
+   48% to 63% and plans at 2× the walls from 9 to 4, one thickness per wall line (unevenness −54%),
+   exterior / interior classed right on 91% of wall length, no door or window overhanging its wall.
+   Accepted short of the 80% count target (a perfect mask reaches 80%: the rest is the model's
+   errors; model work is outside P1). Next: DXF import (P1.4).
 1. Run the root `docker-compose.yml` stack (server + AI) end to end; deploy the server and point it at the
    tunnel; get a domain for a permanent (named) tunnel.
 2. Later: real-world test images (3b.6); tune the vectorizer where the evaluation shows losses (rooms that

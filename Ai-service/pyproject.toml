@@ -112,3 +112,6 @@ show_missing = true
 skip_covered = true
 # Raised to 94 in P1.2a (94.31% reached); raise it as tests are added, never lower it.
 fail_under = 94
+# Compare at two decimals: with the default (whole numbers) 93.61% rounded up
+# to 94 and passed, although pytest-cov printed "not reached".
+precision = 2
