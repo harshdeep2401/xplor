@@ -1,0 +1,41 @@
+import { editingArea, type HomeV1, type Point } from '@xplor/home'
+import { LEGACY_PIXELS_PER_METRE, SNAP_DISTANCE_PX } from '../../editor/plan2d/plan2d'
+import type { Editor2DProject } from './types'
+
+// How the plan (metres) lies on the 2D board (pixels): the document's `trace`
+// says how many board pixels make a metre and where the board's corner is.
+// The stage draws in board pixels (and the uploaded floor plan 1:1 on them),
+// so the tools turn the pointer into metres here, and shapes the other way.
+export interface PlanView {
+  ppm: number
+  origin: Point // the board's top-left corner, in plan metres
+  board: { width: number; height: number } // board pixels
+  toPx: (p: Point) => Point
+  toMetres: (p: Point) => Point
+  // The snapping distance in metres.
+  snapMetres: number
+}
+
+export function planViewOf(
+  doc: HomeV1,
+  project: Pick<Editor2DProject, 'canvasWidth' | 'canvasHeight' | 'type' | 'scalePixelsPerMeter'>,
+): PlanView {
+  const ppm = doc.trace?.pixelsPerMetre ?? project.scalePixelsPerMeter ?? LEGACY_PIXELS_PER_METRE
+  let origin = doc.trace?.offset ?? { x: 0, y: 0 }
+  let board = { width: project.canvasWidth, height: project.canvasHeight }
+  if (project.type === '3d') {
+    // A 3D project has no drawing board: its editing area (centred on the
+    // origin) is the board.
+    const area = editingArea(doc.levels[0])
+    origin = { x: area.centre.x - area.width / 2, y: area.centre.y - area.length / 2 }
+    board = { width: area.width * ppm, height: area.length * ppm }
+  }
+  return {
+    ppm,
+    origin,
+    board,
+    toPx: (p) => ({ x: (p.x - origin.x) * ppm, y: (p.y - origin.y) * ppm }),
+    toMetres: (p) => ({ x: origin.x + p.x / ppm, y: origin.y + p.y / ppm }),
+    snapMetres: SNAP_DISTANCE_PX / ppm,
+  }
+}

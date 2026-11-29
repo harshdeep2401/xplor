@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { homeSchema } from '@xplor/home'
 import type { Vec3 } from '../types/contracts'
 
 // Shapes of the API responses the editors depend on, checked when they arrive.
@@ -76,6 +77,21 @@ export const activeSceneResponse = z.object({
   }),
 })
 export type SavedScene = z.infer<typeof activeSceneResponse>['scene']
+
+// GET /api/projects/:id/document: the project's home-v1 (F9), the version to
+// save against, the view it opens in, and whether it was built from the old
+// 2D/3D data (with what couldn't be carried over).
+export const documentResponse = z.object({
+  document: homeSchema,
+  version: z.number().int().min(0),
+  lastView: z.enum(['2d', '3d']),
+  derived: z.boolean(),
+  notes: z.array(z.string()),
+})
+export type DocumentResponse = z.infer<typeof documentResponse>
+
+// PUT /api/projects/:id/document
+export const documentSavedResponse = z.object({ version: z.number().int().min(1) })
 
 // Thrown when a response doesn't have the expected shape.
 export class UnexpectedResponseError extends Error {

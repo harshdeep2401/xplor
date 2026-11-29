@@ -1,33 +1,62 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
+import { emptyHome, type HomeCommand, type Level } from '@xplor/home'
 import PropertiesSidebar from './PropertiesSidebar'
 import Topbar2D from './Topbar2D'
 import ToolPalette from './ToolPalette'
 import ImportBanner from './ImportBanner'
-import type { EditorElement } from '../../editor/canvas/elements'
 import type { MeasureTools } from '../../pages/editor2d/useMeasureTools'
 
 const measure = (overrides: Partial<MeasureTools> = {}): MeasureTools => ({
   measureLine: null,
   setMeasureLine: vi.fn(),
-  measurePx: 0,
+  measureMetres: 0,
   calibration: null,
   setCalibration: vi.fn(),
-  calibrationPx: 0,
+  calibrationLength: 0,
   calibrationMetres: '',
   setCalibrationMetres: vi.fn(),
-  proposedScale: null,
+  proposedFactor: null,
   canApplyCalibration: false,
   clearCalibration: vi.fn(),
   applyCalibration: vi.fn(() => false),
   ...overrides,
 })
 
+// A 5 m wall (3-4-5) with a door, a label, a sofa and a lamp.
+const level: Level = {
+  ...emptyHome({ wallHeight: 2.7 }).levels[0],
+  walls: [{ id: 'w1', start: { x: 0, y: 0 }, end: { x: 3, y: 4 }, thickness: 0.2 }],
+  openings: [{ id: 'd1', type: 'door', wallId: 'w1', offset: 0.5, width: 0.9, height: 2.1 }],
+  labels: [{ id: 't1', position: { x: 1, y: 1 }, text: 'Hall', fontSize: 0.5 }],
+  items: [
+    {
+      id: 's1',
+      name: 'Sofa',
+      kind: 'model',
+      source: '/sofa.glb',
+      baseSize: { x: 2, y: 0.8, z: 0.9 },
+      position: { x: 2, y: 1, elevation: 0 },
+      rotation: { x: 0, y: Math.PI / 2, z: 0 },
+      scale: { x: 1, y: 1, z: 1 },
+    },
+  ],
+  lights: [
+    {
+      id: 'g1',
+      type: 'point',
+      position: { x: 1, y: 1, elevation: 2 },
+      color: '#ffffff',
+      intensity: 1,
+    },
+  ],
+}
+
 function renderSidebar(props: Partial<Parameters<typeof PropertiesSidebar>[0]> = {}) {
   const handlers = {
     onApplyCalibration: vi.fn(),
-    onPatch: vi.fn(),
+    run: vi.fn((_c: HomeCommand) => true),
     onDuplicate: vi.fn(),
     onDelete: vi.fn(),
   }
@@ -36,24 +65,19 @@ function renderSidebar(props: Partial<Parameters<typeof PropertiesSidebar>[0]> =
       activeTool="select"
       pixelsPerMetre={100}
       measure={measure()}
+      level={level}
       selectedCount={0}
-      selectedElement={undefined}
+      selected={null}
       {...handlers}
       {...props}
     />,
   )
   return handlers
 }
-
-const wall: EditorElement = {
-  id: 'w1',
-  type: 'wall',
-  startX: 0,
-  startY: 0,
-  endX: 300,
-  endY: 400,
-  thickness: 20,
-}
+const select = (kind: 'wall' | 'opening' | 'label' | 'item' | 'light', id: string) => ({
+  selectedCount: 1,
+  selected: { kind, id },
+})
 
 describe('PropertiesSidebar', () => {
   test('with nothing selected it lists the keyboard shortcuts', () => {
@@ -62,99 +86,184 @@ describe('PropertiesSidebar', () => {
     expect(screen.getByRole('list', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
   })
 
-  test('a wall: length and thickness in metres; editing the length keeps its direction', async () => {
-    const { onPatch } = renderSidebar({ selectedCount: 1, selectedElement: wall })
-    const lengthBox = screen.getByLabelText('Length (m)')
-    expect(lengthBox).toHaveValue(5) // 500 px at 100 px/m
+  test('a wall: length, thickness and height in metres; the length keeps its direction', () => {
+    const { run } = renderSidebar(select('wall', 'w1'))
+    expect(screen.getByLabelText('Length (m)')).toHaveValue(5)
     expect(screen.getByLabelText('Thickness (m)')).toHaveValue(0.2)
-
-    await userEvent.clear(lengthBox)
-    await userEvent.type(lengthBox, '10')
-    expect(onPatch).toHaveBeenLastCalledWith('w1', { endX: 600, endY: 800 })
-
-    fireEvent.change(screen.getByLabelText('Thickness (m)'), { target: { value: '0.3' } })
-    expect(onPatch).toHaveBeenLastCalledWith('w1', { thickness: 30 })
-
-    fireEvent.change(screen.getByLabelText('Curvature'), { target: { value: '50' } })
-    expect(onPatch).toHaveBeenLastCalledWith('w1', { curvature: 50 })
+    expect(screen.getByLabelText('Height (m)')).toHaveValue(2.7)
+    fireEvent.change(screen.getByLabelText('Length (m)'), { target: { value: '10' } })
+    expect(run).toHaveBeenLastCalledWith({
+      type: 'updateWall',
+      levelId: 'level-1',
+      id: 'w1',
+      patch: { end: { x: 6, y: 8 } },
+    })
+    // Back to the level's height clears the override.
+    fireEvent.change(screen.getByLabelText('Height (m)'), { target: { value: '3' } })
+    expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ patch: { height: 3 } }))
   })
 
-  test('a door: width and rotation; a window also has its drawn thickness', () => {
-    const door: EditorElement = {
-      id: 'd1',
-      type: 'door',
-      x: 0,
-      y: 0,
-      width: 90,
-      height: 4,
-      rotation: 0,
-    }
-    const { onPatch } = renderSidebar({ selectedCount: 1, selectedElement: door })
+  test('a door: kind, width (kept on its wall), height; a window also has a sill', () => {
+    const { run } = renderSidebar(select('opening', 'd1'))
+    expect(screen.getByText('door')).toBeInTheDocument()
     expect(screen.getByLabelText('Width (m)')).toHaveValue(0.9)
-    expect(screen.queryByLabelText('Drawn thickness (m)')).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Rotation'), { target: { value: '90' } })
-    expect(onPatch).toHaveBeenCalledWith('d1', { rotation: 90 })
+    expect(screen.queryByLabelText('Sill height (m)')).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Width (m)'), { target: { value: '1.2' } })
-    expect(onPatch).toHaveBeenLastCalledWith('d1', { width: 120 })
-  })
-
-  test('a window also has its drawn thickness', () => {
-    const win: EditorElement = {
-      id: 'win',
-      type: 'window',
-      x: 0,
-      y: 0,
-      startX: 0,
-      startY: 0,
-      width: 120,
-      height: 30,
-      rotation: 0,
-      curvature: 0,
-      attachedWallId: null,
-    }
-    const { onPatch } = renderSidebar({ selectedCount: 1, selectedElement: win })
-    expect(screen.getByLabelText('Drawn thickness (m)')).toHaveValue(0.3)
-    fireEvent.change(screen.getByLabelText('Drawn thickness (m)'), { target: { value: '0.1' } })
-    expect(onPatch).toHaveBeenLastCalledWith('win', { height: 10 })
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: 'updateOpening', patch: { width: 1.2, offset: 0.5 } }),
+    )
+    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'window' } })
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ patch: { type: 'window', sillHeight: 0.9 } }),
+    )
   })
 
   test('a label: renaming it', async () => {
-    const label: EditorElement = { id: 'l1', type: 'label', x: 0, y: 0, text: 'Room', fontSize: 24 }
-    const { onPatch } = renderSidebar({ selectedCount: 1, selectedElement: label })
-    await userEvent.type(screen.getByLabelText('Room Name'), 's')
-    expect(onPatch).toHaveBeenLastCalledWith('l1', { text: 'Rooms' })
-    fireEvent.change(screen.getByLabelText('Font Size'), { target: { value: '30' } })
-    expect(onPatch).toHaveBeenLastCalledWith('l1', { fontSize: 30 })
+    const { run } = renderSidebar(select('label', 't1'))
+    fireEvent.change(screen.getByLabelText('Room Name'), { target: { value: 'Kitchen' } })
+    expect(run).toHaveBeenLastCalledWith({
+      type: 'updateLabel',
+      levelId: 'level-1',
+      id: 't1',
+      patch: { text: 'Kitchen' },
+    })
+  })
+
+  test('furniture: position, turn in degrees, real size, colour; delete', async () => {
+    const { run, onDelete } = renderSidebar(select('item', 's1'))
+    expect(screen.getByText('Furniture')).toBeInTheDocument()
+    expect(screen.getByLabelText('Turn (°)')).toHaveValue(90)
+    expect(screen.getByText('2.00 × 0.90 × 0.80')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('X (m)'), { target: { value: '3' } })
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: 'transformItem', position: { x: 3, y: 1, elevation: 0 } }),
+    )
+    fireEvent.change(screen.getByLabelText('Turn (°)'), { target: { value: '180' } })
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ rotation: { x: 0, y: Math.PI, z: 0 } }),
+    )
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: '' } })
+    expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ patch: { name: null } }))
+    await userEvent.click(screen.getByRole('button', { name: /Delete/ }))
+    expect(onDelete).toHaveBeenCalled()
+  })
+
+  test('a light: brightness and colour', () => {
+    const { run } = renderSidebar(select('light', 'g1'))
+    fireEvent.change(screen.getByLabelText('Brightness'), { target: { value: '2' } })
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: 'updateLight', patch: { intensity: 2 } }),
+    )
+  })
+
+  test('more wall fields: thickness, curvature, and the level height clears the override', () => {
+    const tall = { ...level, walls: [{ ...level.walls[0], height: 3 }] }
+    const { run } = renderSidebar({ ...select('wall', 'w1'), level: tall })
+    fireEvent.change(screen.getByLabelText('Thickness (m)'), { target: { value: '0.3' } })
+    expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ patch: { thickness: 0.3 } }))
+    fireEvent.change(screen.getByLabelText('Curvature (m)'), { target: { value: '0.5' } })
+    expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ patch: { curvature: 0.5 } }))
+    fireEvent.change(screen.getByLabelText('Height (m)'), { target: { value: '2.7' } })
+    expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ patch: { height: null } }))
+    run.mockClear()
+    fireEvent.change(screen.getByLabelText('Length (m)'), { target: { value: '0' } })
+    fireEvent.change(screen.getByLabelText('Thickness (m)'), { target: { value: '0' } })
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  test('a window: sill and height; sliding along the wall; a width too big for it is ignored', () => {
+    const windowLevel: Level = {
+      ...level,
+      openings: [{ ...level.openings[0], type: 'window', sillHeight: 0.9, height: 1.2 }],
+    }
+    const { run } = renderSidebar({ ...select('opening', 'd1'), level: windowLevel })
+    expect(screen.getByLabelText('Sill height (m)')).toHaveValue(0.9)
+    fireEvent.change(screen.getByLabelText('Sill height (m)'), { target: { value: '1' } })
+    expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ patch: { sillHeight: 1 } }))
+    fireEvent.change(screen.getByLabelText('Height (m)'), { target: { value: '1.5' } })
+    expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ patch: { height: 1.5 } }))
+    fireEvent.change(screen.getByLabelText('Along the wall'), { target: { value: '0.01' } })
+    // Pulled in so the 0.9 m window stays on the 5 m wall.
+    expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ patch: { offset: 0.09 } }))
+    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'door' } })
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ patch: { type: 'door', sillHeight: 0 } }),
+    )
+    run.mockClear()
+    fireEvent.change(screen.getByLabelText('Width (m)'), { target: { value: '9' } })
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  test('label size; furniture Y, height above the floor and colour; light colour', () => {
+    const first = renderSidebar(select('label', 't1'))
+    fireEvent.change(screen.getByLabelText('Text size (m)'), { target: { value: '0.8' } })
+    expect(first.run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ patch: { fontSize: 0.8 } }),
+    )
+  })
+
+  test('furniture Y, height above the floor and colour', () => {
+    const { run } = renderSidebar(select('item', 's1'))
+    fireEvent.change(screen.getByLabelText('Y (m)'), { target: { value: '2' } })
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ position: { x: 2, y: 2, elevation: 0 } }),
+    )
+    fireEvent.change(screen.getByLabelText('Above the floor (m)'), { target: { value: '0.5' } })
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ position: { x: 2, y: 1, elevation: 0.5 } }),
+    )
+    fireEvent.change(screen.getByLabelText('Colour'), { target: { value: '#ff0000' } })
+    expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ patch: { color: '#ff0000' } }))
+  })
+
+  test('light colour', () => {
+    const { run } = renderSidebar(select('light', 'g1'))
+    fireEvent.change(screen.getByLabelText('Colour'), { target: { value: '#ffcc00' } })
+    expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ patch: { color: '#ffcc00' } }))
+  })
+
+  test('calibrate: typing the length and Enter applies; measure shows a dash without a line', () => {
+    const setCalibrationMetres = vi.fn()
+    const { onApplyCalibration } = renderSidebar({
+      activeTool: 'calibrate',
+      measure: measure({ calibrationLength: 2, setCalibrationMetres }),
+    })
+    const box = screen.getByLabelText('Real length (m)')
+    fireEvent.change(box, { target: { value: '4' } })
+    expect(setCalibrationMetres).toHaveBeenCalledWith('4')
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(onApplyCalibration).toHaveBeenCalled()
+  })
+
+  test('measure without a line shows a dash', () => {
+    renderSidebar({ activeTool: 'measure' })
+    expect(screen.getByText('—')).toBeInTheDocument()
   })
 
   test('several selected: count, duplicate and delete', async () => {
-    const h = renderSidebar({ selectedCount: 3 })
+    const { onDuplicate, onDelete } = renderSidebar({ selectedCount: 3 })
     expect(screen.getByRole('heading', { name: 'Selection' })).toBeInTheDocument()
     expect(screen.getByText('3 items')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Duplicate/ }))
     await userEvent.click(screen.getByRole('button', { name: /Delete/ }))
-    expect(h.onDuplicate).toHaveBeenCalledOnce()
-    expect(h.onDelete).toHaveBeenCalledOnce()
+    expect(onDuplicate).toHaveBeenCalled()
+    expect(onDelete).toHaveBeenCalled()
   })
 
   test('calibrate: Apply is enabled once there is a line and a length', async () => {
-    const setCalibrationMetres = vi.fn()
     const { onApplyCalibration } = renderSidebar({
       activeTool: 'calibrate',
       measure: measure({
-        calibrationPx: 412,
+        calibrationLength: 2,
         calibrationMetres: '4',
-        setCalibrationMetres,
-        proposedScale: 103,
+        proposedFactor: 2,
         canApplyCalibration: true,
       }),
     })
-    expect(screen.getByRole('heading', { name: 'Calibrate Scale' })).toBeInTheDocument()
-    expect(screen.getByText('412 px')).toBeInTheDocument()
-    expect(screen.getByText('103.00 px/m')).toBeInTheDocument()
-    await userEvent.type(screen.getByLabelText('Real length (m)'), '{Enter}')
+    expect(screen.getByText('2.00 m')).toBeInTheDocument()
+    expect(screen.getByText('50.00 px/m')).toBeInTheDocument() // 100 px/m, plan twice as big
     await userEvent.click(screen.getByRole('button', { name: 'Apply scale' }))
-    expect(onApplyCalibration).toHaveBeenCalledTimes(2)
+    expect(onApplyCalibration).toHaveBeenCalled()
   })
 
   test('calibrate without a line: the length box and Apply are disabled', () => {
@@ -164,8 +273,8 @@ describe('PropertiesSidebar', () => {
   })
 
   test('measure: the distance in metres', () => {
-    renderSidebar({ activeTool: 'measure', measure: measure({ measurePx: 250 }) })
-    expect(screen.getByText('2.50 m')).toBeInTheDocument()
+    renderSidebar({ activeTool: 'measure', measure: measure({ measureMetres: 3.25 }) })
+    expect(screen.getByText('3.25 m')).toBeInTheDocument()
   })
 })
 

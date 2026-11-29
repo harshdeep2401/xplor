@@ -1,110 +1,143 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { duplicateElements } from '../../editor/canvas/editing'
-import type { EditorElement } from '../../editor/canvas/elements'
-import type { PlanEditor } from './usePlanDocument'
+import { boundsOf, itemSolid, type HomeCommand, type Level } from '@xplor/home'
+import { toast } from '../../components/toast/toast'
+import { duplicateCommand, kindOf, movableIds } from '../../editor/plan2d/plan2d'
+import type { HomeEditor } from '../home/useHomeDocument'
 
-// How far a pasted copy is offset from the original, in canvas pixels.
-const PASTE_OFFSET_PX = 20
+// How far a pasted copy lands from the original, in metres (each paste
+// further): at least this, and far enough that copied furniture clears the
+// original (it may not overlap it).
+const PASTE_OFFSET_M = 0.5
 
-// What's selected, and the edits that act on the selection (delete, copy,
-// paste, duplicate, rotate, nudge), each one command (editor/commands/plan).
+export function pasteStep(level: Level, ids: string[]): number {
+  let step = PASTE_OFFSET_M
+  for (const item of level.items) {
+    if (!ids.includes(item.id)) continue
+    const b = boundsOf(itemSolid(item).footprint)
+    // Shifted both ways, the copy clears the original once it has cleared it
+    // along either axis: the smaller side is enough.
+    if (b) step = Math.max(step, Math.min(b.maxX - b.minX, b.maxY - b.minY) + 0.05)
+  }
+  return step
+}
+
+// What's selected on the plan, and the edits that act on the selection
+// (delete, copy, paste, duplicate, rotate, nudge), each one command on the
+// home document. A rejected edit (e.g. a paste that would overlap furniture)
+// changes nothing and says why.
 //
-// The selection is one clicked element (`selectedElementId`) or several from a
-// box or Shift+click (`marqueeSelectionIds`); `selectedIds` is either as a list.
+// The selection is one clicked object (`selectedId`) or several from a box or
+// Shift+click (`multiIds`); `selectedIds` is either as a list.
 export function useSelection({
-  elements,
+  level,
   dispatch,
 }: {
-  // The drawing as committed (not the gesture in progress).
-  elements: EditorElement[]
-  dispatch: PlanEditor['dispatch']
+  // The level as committed (not the gesture in progress).
+  level: Level
+  dispatch: HomeEditor['dispatch']
 }) {
-  const [selectedElementId, setSelectedElementId] = useState<string | null>(null)
-  const [marqueeSelectionIds, setMarqueeSelectionIds] = useState<string[]>([])
-  // Copy/paste: the copied elements, and how many times they've been pasted
-  // (each paste lands a little further away).
-  const clipboardRef = useRef<{ elements: typeof elements; pastes: number } | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [multiIds, setMultiIds] = useState<string[]>([])
+  // Copy/paste: what was copied (from the level at the time), and how many
+  // times it has been pasted.
+  const clipboardRef = useRef<{ level: Level; ids: string[]; pastes: number } | null>(null)
 
-  const selectedIds = useMemo(
-    () => (selectedElementId ? [selectedElementId] : marqueeSelectionIds),
-    [selectedElementId, marqueeSelectionIds],
-  )
+  const selectedIds = useMemo(() => (selectedId ? [selectedId] : multiIds), [selectedId, multiIds])
 
   const setSelection = useCallback((ids: string[]) => {
     if (ids.length === 1) {
-      setSelectedElementId(ids[0])
-      setMarqueeSelectionIds([])
+      setSelectedId(ids[0])
+      setMultiIds([])
     } else {
-      setSelectedElementId(null)
-      setMarqueeSelectionIds(ids)
+      setSelectedId(null)
+      setMultiIds(ids)
     }
   }, [])
 
   const clearSelection = useCallback(() => {
-    setSelectedElementId(null)
-    setMarqueeSelectionIds([])
+    setSelectedId(null)
+    setMultiIds([])
   }, [])
+
+  // Dispatch and, when the rules say no, tell the user why.
+  const run = useCallback(
+    (command: HomeCommand) => {
+      const result = dispatch(command)
+      if (!result.ok) toast.error(result.reason, { id: 'edit-rejected' })
+      return result.ok
+    },
+    [dispatch],
+  )
 
   const deleteSelection = useCallback(() => {
     if (selectedIds.length === 0) return
-    dispatch({ type: 'removeElements', ids: selectedIds })
-    setSelection([])
-  }, [selectedIds, dispatch, setSelection])
+    if (run({ type: 'removeObjects', levelId: level.id, ids: selectedIds })) setSelection([])
+  }, [selectedIds, level.id, run, setSelection])
 
   // Returns false when there's nothing to copy.
   const copySelection = useCallback(() => {
     if (selectedIds.length === 0) return false
-    const ids = new Set(selectedIds)
-    clipboardRef.current = { elements: elements.filter((el) => ids.has(el.id)), pastes: 0 }
+    clipboardRef.current = { level, ids: selectedIds, pastes: 0 }
     return true
-  }, [elements, selectedIds])
+  }, [level, selectedIds])
 
   const pasteClipboard = useCallback(() => {
     const clip = clipboardRef.current
-    if (!clip || clip.elements.length === 0) return
-    clip.pastes += 1
-    const copies = duplicateElements(clip.elements, PASTE_OFFSET_PX * clip.pastes)
-    if (dispatch({ type: 'addElements', elements: copies }).ok) {
-      setSelection(copies.map((c) => c.id))
+    if (!clip) return
+    const step = pasteStep(clip.level, clip.ids)
+    const copy = duplicateCommand(clip.level, clip.ids, step * (clip.pastes + 1))
+    if (!copy) return
+    if (run(copy.command)) {
+      clip.pastes += 1
+      setSelection(copy.ids)
     }
-  }, [dispatch, setSelection])
+  }, [run, setSelection])
 
   const duplicateSelection = useCallback(() => {
     if (copySelection()) pasteClipboard()
   }, [copySelection, pasteClipboard])
 
-  // Turn the selected door or window a quarter turn.
+  // Turn the selected furniture a quarter turn about the vertical.
   const rotateSelected = useCallback(() => {
-    const el = elements.find((e) => e.id === selectedElementId)
-    if (!el || (el.type !== 'door' && el.type !== 'window')) return
-    dispatch({ type: 'patchElement', id: el.id, patch: { rotation: (el.rotation || 0) + 90 } })
-  }, [elements, selectedElementId, dispatch])
+    const item = level.items.find((i) => i.id === selectedId)
+    if (!item) return
+    run({
+      type: 'transformItem',
+      levelId: level.id,
+      id: item.id,
+      rotation: { ...item.rotation, y: item.rotation.y + Math.PI / 2 },
+    })
+  }, [level, selectedId, run])
 
-  // Move the selection by (dx, dy) canvas pixels, as one undo step.
+  // Move the selection by (dx, dy) metres, as one undo step. A lone opening
+  // slides along its wall instead.
   const nudgeSelection = useCallback(
     (dx: number, dy: number) => {
       if (selectedIds.length === 0) return
-      dispatch({ type: 'moveElements', ids: selectedIds, dx, dy })
+      const ids = movableIds(level, selectedIds)
+      if (ids.length) run({ type: 'moveObjects', levelId: level.id, ids, dx, dy })
     },
-    [selectedIds, dispatch],
+    [selectedIds, level, run],
   )
 
   const isSelected = useCallback(
-    (id: string) => selectedElementId === id || marqueeSelectionIds.includes(id),
-    [selectedElementId, marqueeSelectionIds],
+    (id: string) => selectedId === id || multiIds.includes(id),
+    [selectedId, multiIds],
   )
 
-  // Part of a multi-selection (moved as a group, not dragged alone).
+  // Part of a multi-selection (moved as a group).
   const inMultiSelection = useCallback(
-    (id: string) => marqueeSelectionIds.length > 1 && marqueeSelectionIds.includes(id),
-    [marqueeSelectionIds],
+    (id: string) => multiIds.length > 1 && multiIds.includes(id),
+    [multiIds],
   )
+
+  const selectedKind = selectedId ? kindOf(level, selectedId) : null
 
   return {
-    selectedElementId,
-    setSelectedElementId,
+    selectedId,
+    setSelectedId,
     selectedIds,
-    selectedElement: elements.find((el) => el.id === selectedElementId),
+    selectedKind,
     setSelection,
     clearSelection,
     deleteSelection,
@@ -115,6 +148,7 @@ export function useSelection({
     nudgeSelection,
     isSelected,
     inMultiSelection,
+    run,
   }
 }
 

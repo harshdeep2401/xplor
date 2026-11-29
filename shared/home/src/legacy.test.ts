@@ -111,7 +111,7 @@ const scene: SceneV1 = {
 }
 
 describe('legacyToHome', () => {
-  const { home, notes } = legacyToHome({ canvas, scene, hasFloorPlan: true })
+  const { home, notes } = legacyToHome({ canvas, scene })
   const level = home.levels[0]
 
   test('the drawing becomes metres; openings keep their wall and offset', () => {
@@ -206,7 +206,7 @@ describe('legacyToHome', () => {
     expect(facts.rooms[0]).toMatchObject({ name: 'Kitchen', type: 'kitchen' })
   })
 
-  test('a 3D-only project keeps its grid as the editing area; no plan means no trace', () => {
+  test('a 3D-only project keeps its grid as the editing area', () => {
     const empty: CanvasV2 = { ...canvas, walls: [], openings: [], labels: [] }
     const { home: only3d } = legacyToHome({
       canvas: empty,
@@ -215,7 +215,6 @@ describe('legacyToHome', () => {
     })
     expect(only3d.levels[0].area).toEqual({ width: 6, length: 8 })
     expect(only3d.levels[0].wallHeight).toBe(3.1)
-    expect(only3d).not.toHaveProperty('trace')
   })
 
   test('an old-format scene (e.g. glTF JSON) is reported, not carried over; no scene is fine', () => {

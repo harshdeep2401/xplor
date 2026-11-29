@@ -1,35 +1,50 @@
 import { CopyPlus, Trash2 } from 'lucide-react'
-import type {
-  DoorElement,
-  EditorElement,
-  LabelElement,
-  WallElement,
-  WindowElement,
-} from '../../editor/canvas/elements'
-import { formatMetres } from '../../editor/canvas/editing'
+import {
+  wallLength,
+  type HomeCommand,
+  type Item,
+  type Label,
+  type Level,
+  type Light,
+  type ObjectKind,
+  type Opening,
+  type Wall,
+} from '@xplor/home'
+import { fitOnWall, formatMetres } from '../../editor/plan2d/plan2d'
 import type { Tool } from '../../pages/editor2d/types'
 import type { MeasureTools } from '../../pages/editor2d/useMeasureTools'
 import NumberInput from '../ui/NumberInput'
 
-type Patch = (id: string, patch: Partial<EditorElement>) => void
+// Send one command; the editor reports a rejection. Returns whether it applied.
+type Run = (command: HomeCommand) => boolean
 
 interface PropertiesSidebarProps {
   activeTool: Tool
+  // Board pixels per metre (the plan's scale, shown while calibrating).
   pixelsPerMetre: number
   measure: MeasureTools
   onApplyCalibration: () => void
+  level: Level
   selectedCount: number
-  selectedElement: EditorElement | undefined
-  onPatch: Patch
+  selected: { kind: ObjectKind; id: string } | null
+  run: Run
   onDuplicate: () => void
   onDelete: () => void
 }
 
+const KIND_NAMES: Record<ObjectKind, string> = {
+  wall: 'Wall',
+  opening: 'Opening',
+  label: 'Label',
+  item: 'Furniture',
+  light: 'Light',
+}
+
 // The right sidebar: help for the Measure and Calibrate tools, actions for a
-// multi-selection, the selected element's properties, or (with nothing
+// multi-selection, the selected object's properties, or (with nothing
 // selected) the keyboard shortcuts.
 export default function PropertiesSidebar(props: PropertiesSidebarProps) {
-  const { activeTool, selectedCount, selectedElement } = props
+  const { activeTool, selectedCount, selected, level, run } = props
   const title =
     activeTool === 'calibrate'
       ? 'Calibrate Scale'
@@ -38,12 +53,13 @@ export default function PropertiesSidebar(props: PropertiesSidebarProps) {
         : selectedCount > 1
           ? 'Selection'
           : 'Properties'
+  const find = <T extends { id: string }>(list: T[]) => list.find((o) => o.id === selected?.id)
 
   return (
     <div className="editor-sidebar right-sidebar">
       <h3>{title}</h3>
       {activeTool === 'measure' ? (
-        <MeasurePanel measure={props.measure} pixelsPerMetre={props.pixelsPerMetre} />
+        <MeasurePanel measure={props.measure} />
       ) : activeTool === 'calibrate' ? (
         <CalibratePanel
           measure={props.measure}
@@ -56,29 +72,32 @@ export default function PropertiesSidebar(props: PropertiesSidebarProps) {
           onDuplicate={props.onDuplicate}
           onDelete={props.onDelete}
         />
-      ) : selectedElement ? (
+      ) : selected ? (
         <div className="properties-panel">
           <div className="prop-row">
             <span>Type:</span>
-            <span className="capitalize">{selectedElement.type}</span>
+            <span className="capitalize">
+              {selected.kind === 'opening' ? find(level.openings)?.type : KIND_NAMES[selected.kind]}
+            </span>
           </div>
-          {selectedElement.type === 'wall' && (
-            <WallProperties
-              wall={selectedElement}
-              pxPerM={props.pixelsPerMetre}
-              onPatch={props.onPatch}
-            />
+          {selected.kind === 'wall' && find(level.walls) && (
+            <WallProperties wall={find(level.walls)!} level={level} run={run} />
           )}
-          {(selectedElement.type === 'door' || selectedElement.type === 'window') && (
-            <OpeningProperties
-              opening={selectedElement}
-              pxPerM={props.pixelsPerMetre}
-              onPatch={props.onPatch}
-            />
+          {selected.kind === 'opening' && find(level.openings) && (
+            <OpeningProperties opening={find(level.openings)!} level={level} run={run} />
           )}
-          {selectedElement.type === 'label' && (
-            <LabelProperties label={selectedElement} onPatch={props.onPatch} />
+          {selected.kind === 'label' && find(level.labels) && (
+            <LabelProperties label={find(level.labels)!} levelId={level.id} run={run} />
           )}
+          {selected.kind === 'item' && find(level.items) && (
+            <ItemProperties item={find(level.items)!} levelId={level.id} run={run} />
+          )}
+          {selected.kind === 'light' && find(level.lights) && (
+            <LightProperties light={find(level.lights)!} levelId={level.id} run={run} />
+          )}
+          <button className="topbar-btn sidebar-action" onClick={props.onDelete}>
+            <Trash2 size={14} aria-hidden="true" /> Delete (Del)
+          </button>
         </div>
       ) : (
         <Shortcuts />
@@ -87,13 +106,7 @@ export default function PropertiesSidebar(props: PropertiesSidebarProps) {
   )
 }
 
-function MeasurePanel({
-  measure,
-  pixelsPerMetre,
-}: {
-  measure: MeasureTools
-  pixelsPerMetre: number
-}) {
+function MeasurePanel({ measure }: { measure: MeasureTools }) {
   return (
     <div className="properties-panel">
       <p className="calibrate-help">
@@ -102,13 +115,10 @@ function MeasurePanel({
       </p>
       <div className="prop-row">
         <span>Distance</span>
-        <span>
-          {measure.measurePx >= 1 ? formatMetres(measure.measurePx, pixelsPerMetre) : '—'}
-        </span>
+        <span>{measure.measureMetres >= 0.01 ? formatMetres(measure.measureMetres) : '—'}</span>
       </div>
       <p className="calibrate-help">
-        Based on the scale {pixelsPerMetre} px/m. If it looks wrong, set the scale with Calibrate
-        first.
+        If the plan's sizes look wrong, set the scale with Calibrate first.
       </p>
     </div>
   )
@@ -127,11 +137,13 @@ function CalibratePanel({
     <div className="properties-panel">
       <p className="calibrate-help">
         Drag along something whose real length you know (e.g. a wall with a dimension on the plan),
-        then enter that length.
+        then enter that length. The whole plan is resized to match; furniture keeps its size.
       </p>
       <div className="prop-row">
         <span>Measured</span>
-        <span>{measure.calibrationPx >= 1 ? `${Math.round(measure.calibrationPx)} px` : '—'}</span>
+        <span>
+          {measure.calibrationLength >= 0.01 ? formatMetres(measure.calibrationLength) : '—'}
+        </span>
       </div>
       <div className="prop-row">
         <label htmlFor="calibration-metres">Real length (m)</label>
@@ -141,17 +153,17 @@ function CalibratePanel({
           min={0}
           step={0.01}
           value={measure.calibrationMetres}
-          disabled={measure.calibrationPx < 1}
+          disabled={measure.calibrationLength < 0.01}
           onChange={(e) => measure.setCalibrationMetres(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') onApply()
           }}
         />
       </div>
-      {measure.proposedScale !== null && (
+      {measure.proposedFactor !== null && (
         <div className="prop-row">
           <span>New scale</span>
-          <span>{measure.proposedScale.toFixed(2)} px/m</span>
+          <span>{(pixelsPerMetre / measure.proposedFactor).toFixed(2)} px/m</span>
         </div>
       )}
       <button
@@ -163,7 +175,7 @@ function CalibratePanel({
       </button>
       <div className="prop-row">
         <span>Current scale</span>
-        <span>{pixelsPerMetre} px/m</span>
+        <span>{Number(pixelsPerMetre.toFixed(2))} px/m</span>
       </div>
     </div>
   )
@@ -208,17 +220,12 @@ function Row({ id, label, children }: { id: string; label: string; children: Rea
   )
 }
 
-function WallProperties({
-  wall,
-  pxPerM,
-  onPatch,
-}: {
-  wall: WallElement
-  pxPerM: number
-  onPatch: Patch
-}) {
-  const dx = wall.endX - wall.startX
-  const dy = wall.endY - wall.startY
+function WallProperties({ wall, level, run }: { wall: Wall; level: Level; run: Run }) {
+  const update = (patch: Extract<HomeCommand, { type: 'updateWall' }>['patch']) =>
+    run({ type: 'updateWall', levelId: level.id, id: wall.id, patch })
+  const dx = wall.end.x - wall.start.x
+  const dy = wall.end.y - wall.start.y
+  const chord = Math.hypot(dx, dy)
   return (
     <>
       <Row id="wall-length" label="Length (m)">
@@ -226,11 +233,12 @@ function WallProperties({
           id="wall-length"
           min={0.01}
           step={0.05}
-          value={Math.hypot(dx, dy) / pxPerM}
+          value={wallLength(wall)}
           onChange={(metres) => {
             // Keep the start and the direction; move the end.
-            const ratio = Math.max(1, metres * pxPerM) / Math.max(1, Math.hypot(dx, dy))
-            onPatch(wall.id, { endX: wall.startX + dx * ratio, endY: wall.startY + dy * ratio })
+            if (!(metres > 0) || chord === 0) return
+            const k = metres / wallLength(wall)
+            update({ end: { x: wall.start.x + dx * k, y: wall.start.y + dy * k } })
           }}
         />
       </Row>
@@ -239,88 +247,237 @@ function WallProperties({
           id="wall-thickness"
           min={0.01}
           step={0.01}
-          value={wall.thickness / pxPerM}
-          onChange={(metres) => onPatch(wall.id, { thickness: metres * pxPerM })}
+          value={wall.thickness}
+          onChange={(metres) => metres > 0 && update({ thickness: metres })}
         />
       </Row>
-      <Row id="wall-curvature" label="Curvature">
+      <Row id="wall-height" label="Height (m)">
+        <NumberInput
+          id="wall-height"
+          min={0.1}
+          step={0.05}
+          value={wall.height ?? level.wallHeight}
+          onChange={(metres) =>
+            metres > 0 && update({ height: metres === level.wallHeight ? null : metres })
+          }
+        />
+      </Row>
+      <Row id="wall-curvature" label="Curvature (m)">
         <input
           id="wall-curvature"
           type="range"
-          min="-200"
-          max="200"
-          value={wall.curvature || 0}
-          onChange={(e) => onPatch(wall.id, { curvature: Number(e.target.value) })}
+          min={-chord / 2}
+          max={chord / 2}
+          step={0.01}
+          value={wall.curvature ?? 0}
+          onChange={(e) => update({ curvature: Number(e.target.value) })}
         />
       </Row>
     </>
   )
 }
 
-function OpeningProperties({
-  opening,
-  pxPerM,
-  onPatch,
-}: {
-  opening: DoorElement | WindowElement
-  pxPerM: number
-  onPatch: Patch
-}) {
+function OpeningProperties({ opening, level, run }: { opening: Opening; level: Level; run: Run }) {
+  const update = (patch: Extract<HomeCommand, { type: 'updateOpening' }>['patch']) =>
+    run({ type: 'updateOpening', levelId: level.id, id: opening.id, patch })
+  const wall = level.walls.find((w) => w.id === opening.wallId)
   return (
     <>
+      <Row id="opening-kind" label="Kind">
+        <select
+          id="opening-kind"
+          value={opening.type}
+          onChange={(e) => {
+            const type = e.target.value as Opening['type']
+            update(type === 'door' ? { type, sillHeight: 0 } : { type, sillHeight: 0.9 })
+          }}
+        >
+          <option value="door">Door</option>
+          <option value="window">Window</option>
+        </select>
+      </Row>
       <Row id="opening-width" label="Width (m)">
         <NumberInput
           id="opening-width"
-          min={0.01}
+          min={0.1}
           step={0.05}
-          value={opening.width / pxPerM}
-          onChange={(metres) => onPatch(opening.id, { width: metres * pxPerM })}
+          value={opening.width}
+          onChange={(width) => {
+            if (!wall || !(width > 0)) return
+            // Keep it on the wall: move it in if it would stick out.
+            const offset = fitOnWall(wall, opening.offset, width)
+            if (offset !== null) update({ width, offset })
+          }}
+        />
+      </Row>
+      <Row id="opening-height" label="Height (m)">
+        <NumberInput
+          id="opening-height"
+          min={0.1}
+          step={0.05}
+          value={opening.height}
+          onChange={(height) => height > 0 && update({ height })}
         />
       </Row>
       {opening.type === 'window' && (
-        <Row id="window-depth" label="Drawn thickness (m)">
+        <Row id="opening-sill" label="Sill height (m)">
           <NumberInput
-            id="window-depth"
-            min={0.01}
-            step={0.01}
-            value={opening.height / pxPerM}
-            onChange={(metres) => onPatch(opening.id, { height: metres * pxPerM })}
+            id="opening-sill"
+            min={0}
+            step={0.05}
+            value={opening.sillHeight ?? 0}
+            onChange={(sillHeight) => sillHeight >= 0 && update({ sillHeight })}
           />
         </Row>
       )}
-      <div className="prop-row">
-        <label htmlFor="opening-rotation">Rotation</label>
+      <Row id="opening-offset" label="Along the wall">
         <input
-          id="opening-rotation"
-          type="number"
-          value={opening.rotation || 0}
-          onChange={(e) => onPatch(opening.id, { rotation: Number(e.target.value) })}
+          id="opening-offset"
+          type="range"
+          min={0}
+          max={1}
+          step={0.01}
+          value={opening.offset}
+          onChange={(e) => {
+            const offset = wall && fitOnWall(wall, Number(e.target.value), opening.width)
+            if (offset !== null && offset !== undefined) update({ offset })
+          }}
         />
-        <span style={{ fontSize: '11px', color: '#a1a1aa', marginTop: '4px' }}>
-          Hint: Press 'R' to rotate 90°
-        </span>
-      </div>
+      </Row>
     </>
   )
 }
 
-function LabelProperties({ label, onPatch }: { label: LabelElement; onPatch: Patch }) {
+function LabelProperties({ label, levelId, run }: { label: Label; levelId: string; run: Run }) {
+  const update = (patch: Extract<HomeCommand, { type: 'updateLabel' }>['patch']) =>
+    run({ type: 'updateLabel', levelId, id: label.id, patch })
   return (
     <>
       <Row id="label-text" label="Room Name">
         <input
           id="label-text"
           type="text"
-          value={label.text || ''}
-          onChange={(e) => onPatch(label.id, { text: e.target.value })}
+          value={label.text}
+          onChange={(e) => update({ text: e.target.value })}
         />
       </Row>
-      <Row id="label-font-size" label="Font Size">
-        <input
+      <Row id="label-font-size" label="Text size (m)">
+        <NumberInput
           id="label-font-size"
-          type="number"
-          value={label.fontSize || 24}
-          onChange={(e) => onPatch(label.id, { fontSize: Number(e.target.value) })}
+          min={0.05}
+          step={0.05}
+          value={label.fontSize ?? 0.5}
+          onChange={(fontSize) => fontSize > 0 && update({ fontSize })}
+        />
+      </Row>
+    </>
+  )
+}
+
+const DEG = 180 / Math.PI
+
+function ItemProperties({ item, levelId, run }: { item: Item; levelId: string; run: Run }) {
+  const place = (patch: Partial<Item['position']>) =>
+    run({ type: 'transformItem', levelId, id: item.id, position: { ...item.position, ...patch } })
+  return (
+    <>
+      <Row id="item-name" label="Name">
+        <input
+          id="item-name"
+          type="text"
+          value={item.name ?? ''}
+          onChange={(e) =>
+            run({
+              type: 'updateItem',
+              levelId,
+              id: item.id,
+              patch: { name: e.target.value || null },
+            })
+          }
+        />
+      </Row>
+      <Row id="item-x" label="X (m)">
+        <NumberInput
+          id="item-x"
+          step={0.05}
+          value={item.position.x}
+          onChange={(x) => place({ x })}
+        />
+      </Row>
+      <Row id="item-y" label="Y (m)">
+        <NumberInput
+          id="item-y"
+          step={0.05}
+          value={item.position.y}
+          onChange={(y) => place({ y })}
+        />
+      </Row>
+      <Row id="item-elevation" label="Above the floor (m)">
+        <NumberInput
+          id="item-elevation"
+          min={0}
+          step={0.05}
+          value={item.position.elevation}
+          onChange={(elevation) => place({ elevation })}
+        />
+      </Row>
+      <Row id="item-turn" label="Turn (°)">
+        <NumberInput
+          id="item-turn"
+          step={15}
+          decimals={0}
+          value={item.rotation.y * DEG}
+          onChange={(deg) =>
+            run({
+              type: 'transformItem',
+              levelId,
+              id: item.id,
+              rotation: { ...item.rotation, y: deg / DEG },
+            })
+          }
+        />
+      </Row>
+      <Row id="item-size" label="Size (m)">
+        <span>
+          {(item.baseSize.x * item.scale.x).toFixed(2)} ×{' '}
+          {(item.baseSize.z * item.scale.z).toFixed(2)} ×{' '}
+          {(item.baseSize.y * item.scale.y).toFixed(2)}
+        </span>
+      </Row>
+      <Row id="item-colour" label="Colour">
+        <input
+          id="item-colour"
+          type="color"
+          value={item.color ?? '#cbd5e1'}
+          onChange={(e) =>
+            run({ type: 'updateItem', levelId, id: item.id, patch: { color: e.target.value } })
+          }
+        />
+      </Row>
+    </>
+  )
+}
+
+function LightProperties({ light, levelId, run }: { light: Light; levelId: string; run: Run }) {
+  const update = (patch: Extract<HomeCommand, { type: 'updateLight' }>['patch']) =>
+    run({ type: 'updateLight', levelId, id: light.id, patch })
+  return (
+    <>
+      <Row id="light-intensity" label="Brightness">
+        <NumberInput
+          id="light-intensity"
+          min={0}
+          step={0.1}
+          value={light.intensity}
+          onChange={(intensity) => intensity >= 0 && update({ intensity })}
+        />
+      </Row>
+      <Row id="light-colour" label="Colour">
+        <input
+          id="light-colour"
+          type="color"
+          value={light.color}
+          onChange={(e) => update({ color: e.target.value })}
         />
       </Row>
     </>
@@ -349,7 +506,7 @@ function Shortcuts() {
           <kbd>Ctrl</kbd>+<kbd>A</kbd> select all
         </li>
         <li>
-          <kbd>R</kbd> rotate a door or window
+          <kbd>R</kbd> turn furniture 90°
         </li>
         <li>
           <kbd>Del</kbd> delete, <kbd>Esc</kbd> deselect

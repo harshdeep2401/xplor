@@ -3,7 +3,13 @@
 // isn't stored yet), save it with an optimistic version, and the rule that keeps
 // both in step while the old editors still write the legacy data.
 import { Prisma, type Project } from '@prisma/client'
-import { homeIntegrityProblem, legacyToHome, type HomeV1 } from '@xplor/home'
+import {
+  homeIntegrityProblem,
+  homeToCanvasV2,
+  homeToSceneV1,
+  legacyToHome,
+  type HomeV1,
+} from '@xplor/home'
 import { prisma } from '../config/db'
 import { ConflictError, UnprocessableError } from '../errors'
 import { formatErrors, normalizeCanvas, validateHomeV1 } from './converter'
@@ -64,7 +70,6 @@ export async function deriveHome(
     canvas,
     scene: scene?.sceneData,
     grid: grid(scene?.metadata) ?? fallbackGrid,
-    hasFloorPlan: Boolean(project.floorPlanUrl),
   })
 }
 
@@ -82,7 +87,9 @@ export const signHome = (home: HomeV1, projectId: string): Promise<HomeV1> =>
   signUrlsDeep(home, (key) => key.startsWith(projectFilePrefix(projectId)))
 
 // Store a document the client sent. `version` is the one it loaded: if someone
-// saved since, nothing is written (409). Returns the new version.
+// saved since, nothing is written (409). Returns the new version. Until the
+// old editors are gone (H5), the legacy canvas and active scene are kept as a
+// mirror of the document, so they show the same plan and furniture.
 export async function saveHome(projectId: string, raw: HomeV1, version: number): Promise<number> {
   const home = unsignUrlsDeep(raw)
   if (!validateHomeV1(home)) {
@@ -94,14 +101,35 @@ export async function saveHome(projectId: string, raw: HomeV1, version: number):
   const problem = homeIntegrityProblem(home)
   if (problem) throw new UnprocessableError(problem, 'INVALID_DOCUMENT')
 
-  const { count } = await prisma.project.updateMany({
-    where: { id: projectId, documentVersion: version },
-    data: {
-      document: home as unknown as Prisma.InputJsonValue,
-      documentVersion: { increment: 1 },
-    },
+  const saved = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.project.updateMany({
+      where: { id: projectId, documentVersion: version },
+      data: {
+        document: home as unknown as Prisma.InputJsonValue,
+        documentVersion: { increment: 1 },
+        // Mirror for the old 3D editor (until H4): it converts the stored canvas.
+        canvas: homeToCanvasV2(home) as unknown as Prisma.InputJsonValue,
+      },
+    })
+    if (count === 0) return false
+    // ...and it loads the active scene: keep its furniture where the document has it.
+    const active = await tx.scene.findFirst({
+      where: { projectId, isActive: true },
+      orderBy: { version: 'desc' },
+      select: { id: true, version: true },
+    })
+    if (active) {
+      await tx.scene.update({
+        where: { id: active.id },
+        data: {
+          sceneData: homeToSceneV1(home) as unknown as Prisma.InputJsonValue,
+          version: active.version + 1,
+        },
+      })
+    }
+    return true
   })
-  if (count === 0) {
+  if (!saved) {
     const current = await prisma.project.findUnique({
       where: { id: projectId },
       select: { documentVersion: true },

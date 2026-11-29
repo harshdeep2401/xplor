@@ -218,14 +218,14 @@ export interface Environment {
   }
 }
 /**
- * How the project's uploaded floor-plan image (Project.floorPlanUrl) lies under the 2D plan. Only the 2D view uses it.
+ * How the 2D board's pixels map to plan metres: the board (Project.canvasWidth x canvasHeight px) and the uploaded floor-plan image (Project.floorPlanUrl, drawn 1:1 on it) lie under the plan at this scale and offset. Calibrating changes the plan's size and this scale together, so the drawing stays on its image. Only the 2D view uses it.
  *
  * This interface was referenced by `HomeV1`'s JSON-Schema
  * via the `definition` "trace".
  */
 export interface Trace {
   /**
-   * Image pixels per metre of plan.
+   * Board (and image) pixels per metre of plan.
    */
   pixelsPerMetre: number
   offset: Point

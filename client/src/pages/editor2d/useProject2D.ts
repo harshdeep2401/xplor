@@ -1,59 +1,49 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import type { HomeV1 } from '@xplor/home'
 import apiClient from '../../services/apiClient'
-import { getApiErrorMessage } from '../../services/errors'
+import { documentResponse, documentSavedResponse, parseResponse } from '../../services/apiSchemas'
+import { getApiErrorCode, getApiErrorMessage } from '../../services/errors'
 import { toast } from '../../components/toast/toast'
-import type { EditorElement } from '../../editor/canvas/elements'
-import {
-  toCanvasV2,
-  fromCanvasV2,
-  isCanvasV2,
-  DEFAULT_PIXELS_PER_METRE,
-  DEFAULT_WALL_HEIGHT_M,
-} from '../../editor/canvas/canvasV2'
-import type { PlanDoc } from '../../editor/commands/plan/commands'
-import type { PlanEditor } from './usePlanDocument'
+import type { HomeEditor } from '../home/useHomeDocument'
 import type { Editor2DProject } from './types'
 
 // Autosave waits this long after the last edit.
 const AUTOSAVE_DELAY_MS = 1500
 
-// The project behind the 2D editor: loading its drawing (elements, scale, wall
-// height) into the editor, autosave (as the canvas-v2 contract), and converting
-// to 3D. The drawing itself lives in the editor (usePlanDocument).
+// The project behind the 2D editor: loading its home document into the editor
+// (useHomeDocument), autosave (PUT /document with the version it was loaded
+// at), and converting to 3D. A save that finds the project changed elsewhere
+// (409) never overwrites it: the user is asked to reload.
 export function useProject2D(
   projectId: string | undefined,
-  { doc, reset, loaded }: Pick<PlanEditor, 'doc' | 'reset' | 'loaded'>,
+  { doc, reset, loaded }: Pick<HomeEditor, 'doc' | 'reset' | 'loaded'>,
 ) {
   const navigate = useNavigate()
   const [project, setProject] = useState<Editor2DProject | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState('Saved')
+  // The version the next save is made against.
+  const versionRef = useRef(0)
+  // The document as last saved (or loaded): nothing to save while it's this one.
+  const savedRef = useRef<HomeV1 | null>(null)
   // True after an autosave failed, so the next successful save can say so.
   const saveFailedRef = useRef(false)
+  // Set after a 409: saving stops until the page is reloaded.
+  const staleRef = useRef(false)
 
   useEffect(() => {
     const load = async () => {
       try {
-        const { data } = await apiClient.get<{ project: Editor2DProject }>(`/projects/${projectId}`)
-        setProject(data.project)
-
-        // The stored canvas is either the canvas-v2 contract or the legacy
-        // { elements: [] } shape (older projects). Resolve both.
-        const raw = data.project.canvas
-        // The scale (px per metre) and wall height ride along in canvas-v2, so
-        // the 2D→3D converter uses real values instead of guessed defaults.
-        if (isCanvasV2(raw)) {
-          reset(fromCanvasV2(raw))
-        } else {
-          // A legacy canvas carries no scale/height: fall back to the project's
-          // canonical columns (or the built-in defaults).
-          reset({
-            elements: (raw as { elements?: EditorElement[] } | null)?.elements || [],
-            pixelsPerMetre: data.project.scalePixelsPerMeter ?? DEFAULT_PIXELS_PER_METRE,
-            wallHeight: data.project.defaultWallHeightM ?? DEFAULT_WALL_HEIGHT_M,
-          })
-        }
+        const [{ data: p }, { data: d }] = await Promise.all([
+          apiClient.get<{ project: Editor2DProject }>(`/projects/${projectId}`),
+          apiClient.get<unknown>(`/projects/${projectId}/document`),
+        ])
+        const loadedDoc = parseResponse(documentResponse, d, 'project document')
+        versionRef.current = loadedDoc.version
+        savedRef.current = loadedDoc.document
+        setProject(p.project)
+        reset(loadedDoc.document)
       } catch (error) {
         const message = getApiErrorMessage(error, 'Could not open this project.')
         setLoadError(message)
@@ -63,16 +53,20 @@ export function useProject2D(
     void load()
   }, [projectId, reset])
 
-  // Save the drawing as canvas-v2 (walls, parametric openings, real scale and
-  // wall height). Returns whether it worked. A failure shows one toast that
-  // stays until a later save succeeds (autosave retries on the next edit).
-  const saveProject = useCallback(
-    async (toSave: PlanDoc): Promise<boolean> => {
+  // Returns whether the document is saved. A failure shows one toast that stays
+  // until a later save succeeds (autosave retries on the next edit).
+  const saveDocument = useCallback(
+    async (toSave: HomeV1): Promise<boolean> => {
+      if (staleRef.current) return false
+      if (toSave === savedRef.current) return true
       setSaveStatus('Saving...')
       try {
-        await apiClient.put(`/projects/${projectId}`, {
-          canvas: toCanvasV2(toSave.elements, toSave.pixelsPerMetre, toSave.wallHeight),
+        const { data } = await apiClient.put<unknown>(`/projects/${projectId}/document`, {
+          document: toSave,
+          version: versionRef.current,
         })
+        versionRef.current = parseResponse(documentSavedResponse, data, 'save result').version
+        savedRef.current = toSave
         setSaveStatus('Saved')
         if (saveFailedRef.current) {
           saveFailedRef.current = false
@@ -80,6 +74,15 @@ export function useProject2D(
         }
         return true
       } catch (error) {
+        if (getApiErrorCode(error) === 'DOCUMENT_CONFLICT') {
+          staleRef.current = true
+          setSaveStatus('Not saved')
+          toast.error(
+            'This project was changed in another tab or window. Reload the page to see the latest version; edits made here since then are not saved.',
+            { id: 'autosave', duration: 0 },
+          )
+          return false
+        }
         setSaveStatus('Error saving')
         saveFailedRef.current = true
         toast.error(
@@ -92,19 +95,19 @@ export function useProject2D(
     [projectId],
   )
 
-  // Autosave after edits (scale and wall height are part of the drawing too).
+  // Autosave after edits.
   useEffect(() => {
     if (!project || !loaded) return // nothing to save before the first load
+    if (doc === savedRef.current) return
     const timer = setTimeout(() => {
-      void saveProject(doc)
+      void saveDocument(doc)
     }, AUTOSAVE_DELAY_MS)
     return () => clearTimeout(timer)
-  }, [doc, saveProject, project, loaded])
+  }, [doc, saveDocument, project, loaded])
 
-  // Convert the current 2D plan → canonical 3D scene, then open the 3D editor.
-  // Save first, so the backend converts the latest drawing, not a stale one.
+  // Save, then open the 3D editor (the old one converts the saved plan).
   const convertTo3D = useCallback(async () => {
-    if (!(await saveProject(doc))) return
+    if (!(await saveDocument(doc))) return
     setSaveStatus('Converting…')
     try {
       await apiClient.post(`/projects/${projectId}/convert`)
@@ -113,12 +116,7 @@ export function useProject2D(
       setSaveStatus('Convert failed')
       toast.error(getApiErrorMessage(error, 'Could not convert the plan to 3D. Please try again.'))
     }
-  }, [projectId, doc, saveProject, navigate])
+  }, [projectId, doc, saveDocument, navigate])
 
-  return {
-    project,
-    loadError,
-    saveStatus,
-    convertTo3D,
-  }
+  return { project, loadError, saveStatus, convertTo3D }
 }

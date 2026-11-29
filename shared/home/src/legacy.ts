@@ -14,8 +14,6 @@ export interface LegacyInput {
   scene?: unknown
   // The 3D grid saved with the scene (a 3D-only project's editing area).
   grid?: { width: number; length: number; height?: number } | null
-  // Whether the project has an uploaded floor-plan image to trace.
-  hasFloorPlan?: boolean
 }
 
 export interface LegacyResult {
@@ -27,7 +25,7 @@ export interface LegacyResult {
 const isSceneV1 = (s: unknown): s is SceneV1 =>
   typeof s === 'object' && s !== null && (s as { version?: unknown }).version === 'scene-v1'
 
-export function legacyToHome({ canvas, scene, grid, hasFloorPlan }: LegacyInput): LegacyResult {
+export function legacyToHome({ canvas, scene, grid }: LegacyInput): LegacyResult {
   const notes: string[] = []
   const ppm = canvas.scale.pixelsPerMetre
   const m = (px: number) => px / ppm
@@ -146,7 +144,8 @@ export function legacyToHome({ canvas, scene, grid, hasFloorPlan }: LegacyInput)
     version: 'home-v1',
     levels: [level],
     ...(ambient ? { environment: { ambient } } : {}),
-    ...(hasFloorPlan ? { trace: { pixelsPerMetre: ppm, offset: { x: 0, y: 0 } } } : {}),
+    // The 2D board keeps its pixels: they map to metres at the drawing's scale.
+    trace: { pixelsPerMetre: ppm, offset: { x: 0, y: 0 } },
   }
   return { home, notes }
 }

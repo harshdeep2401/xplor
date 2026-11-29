@@ -44,20 +44,17 @@ export const TOOLS: { tool: Tool; label: string; Icon: LucideIcon; title?: strin
 
 export interface Editor2DProject {
   name: string
+  type?: '2d' | '3d'
+  // The 2D board in board pixels (its scale is the document's trace).
   canvasWidth: number
   canvasHeight: number
-  // Stored canvas is either the canvas-v2 contract or a legacy { elements: [] }
-  // payload; resolved when the project loads. Kept loose here on purpose.
-  canvas: unknown
-  // Canonical per-project metrics (DB columns). Used as fallback scale/height for
-  // legacy canvases that don't carry their own.
+  // The project's legacy scale, used when a document has no trace.
   scalePixelsPerMeter?: number
-  defaultWallHeightM?: number
-  // Uploaded floor-plan image (Path B), shown as a trace layer under the drawing.
+  // Uploaded floor-plan image (Path B), drawn 1:1 on the board under the plan.
   floorPlanUrl?: string | null
 }
 
-// A two-point line in canvas pixels: the Calibrate and Measure tools' lines,
+// A two-point line in plan metres: the Calibrate and Measure tools' lines,
 // and the selection box's corners.
 export interface Line2D {
   startX: number

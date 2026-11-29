@@ -439,3 +439,17 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* Why a gesture stopped (e.g. furniture would go into a wall). */
+.plan-hint {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(127, 29, 29, 0.92);
+  color: #fee2e2;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  pointer-events: none;
+}

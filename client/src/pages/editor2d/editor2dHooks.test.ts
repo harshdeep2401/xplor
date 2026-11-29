@@ -1,166 +1,262 @@
 import { act, renderHook } from '@testing-library/react'
-import { describe, expect, test } from 'vitest'
-import type { EditorElement } from '../../editor/canvas/elements'
-import { usePlanDocument } from './usePlanDocument'
+import { describe, expect, test, vi } from 'vitest'
+import { emptyHome, type HomeCommand, type HomeV1, type Wall } from '@xplor/home'
+import { useHomeDocument } from '../home/useHomeDocument'
 import { useSelection } from './useSelection'
 import { useMeasureTools } from './useMeasureTools'
 
-const wall = (id: string, x = 0): EditorElement => ({
+vi.mock('../../components/toast/toast', () => ({
+  toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
+}))
+
+const L = 'level-1'
+const wall = (id: string, x = 0): Wall => ({
   id,
-  type: 'wall',
-  startX: x,
-  startY: 0,
-  endX: x + 100,
-  endY: 0,
-  thickness: 30,
+  start: { x, y: 0 },
+  end: { x: x + 4, y: 0 },
+  thickness: 0.2,
 })
-const door: EditorElement = { id: 'd', type: 'door', x: 0, y: 0, width: 90, height: 4, rotation: 0 }
+const sofa = (id: string, x: number, y = 2) => ({
+  id,
+  kind: 'model' as const,
+  source: '/sofa.glb',
+  baseSize: { x: 2, y: 0.8, z: 0.9 },
+  position: { x, y, elevation: 0 },
+  rotation: { x: 0, y: 0, z: 0 },
+  scale: { x: 1, y: 1, z: 1 },
+})
+const home = (): HomeV1 => emptyHome({ wallHeight: 2.7 })
 
-const plan = (elements: EditorElement[]) => ({ elements, pixelsPerMetre: 100, wallHeight: 2.7 })
-
-describe('usePlanDocument', () => {
+describe('useHomeDocument', () => {
   test('commands are undo steps; previews and rejected commands are not', () => {
-    const { result } = renderHook(() => usePlanDocument())
-    expect(result.current.loaded).toBe(false)
-    act(() => result.current.reset(plan([wall('a')])))
-    expect(result.current).toMatchObject({ loaded: true, canUndo: false, canRedo: false })
+    const { result } = renderHook(() => useHomeDocument())
+    act(() => result.current.reset(home()))
+    expect(result.current.loaded).toBe(true)
 
-    // Dragging: shown, not committed.
-    act(() => result.current.preview({ type: 'moveElements', ids: ['a'], dx: 5, dy: 0 }))
-    expect(result.current.shown.elements).toEqual([wall('a', 5)])
-    expect(result.current.doc.elements).toEqual([wall('a')])
+    act(() => {
+      result.current.preview({ type: 'addWalls', levelId: L, walls: [wall('a')] })
+    })
+    expect(result.current.shown.levels[0].walls).toHaveLength(1)
+    expect(result.current.doc.levels[0].walls).toHaveLength(0)
     expect(result.current.canUndo).toBe(false)
 
-    // Released: one step, and the preview ends.
     act(() => {
-      result.current.dispatch({ type: 'moveElements', ids: ['a'], dx: 10, dy: 0 })
+      result.current.dispatch({ type: 'addWalls', levelId: L, walls: [wall('a')] })
     })
-    expect(result.current.shown).toBe(result.current.doc)
-    expect(result.current.doc.elements).toEqual([wall('a', 10)])
+    expect(result.current.doc.levels[0].walls).toHaveLength(1)
+    expect(result.current.previewCommand).toBeNull()
 
-    let refused: { ok: boolean } = { ok: true }
+    let rejected: ReturnType<typeof result.current.dispatch> | undefined
     act(() => {
-      refused = result.current.dispatch({ type: 'removeElements', ids: ['ghost'] })
+      rejected = result.current.dispatch({ type: 'addWalls', levelId: L, walls: [wall('a')] })
     })
-    expect(refused.ok).toBe(false)
+    expect(rejected).toMatchObject({ ok: false, reason: expect.stringMatching(/taken/) })
 
-    let undone = false
     act(() => {
-      undone = result.current.undo()
+      result.current.undo()
     })
-    expect(undone).toBe(true)
-    expect(result.current.doc.elements).toEqual([wall('a')])
+    expect(result.current.doc.levels[0].walls).toHaveLength(0)
+    expect(result.current.canRedo).toBe(true)
     act(() => {
       result.current.redo()
     })
-    expect(result.current.doc.elements).toEqual([wall('a', 10)])
-    expect(result.current).toMatchObject({ canUndo: true, canRedo: false })
+    expect(result.current.doc.levels[0].walls).toHaveLength(1)
+    let nothing = true
+    act(() => {
+      result.current.redo()
+      nothing = result.current.undo() && result.current.undo()
+    })
+    expect(nothing).toBe(false) // only one step to undo
   })
 
-  test('scale and wall height are undoable; a new edit after undo drops the redo', () => {
-    const { result } = renderHook(() => usePlanDocument())
-    act(() => result.current.reset(plan([wall('a')])))
-    act(() => {
-      result.current.dispatch({ type: 'setScale', pixelsPerMetre: 40 })
+  test('a rejected preview keeps the last allowed one and says why', () => {
+    const { result } = renderHook(() => useHomeDocument())
+    act(() =>
+      result.current.reset({
+        ...home(),
+        levels: [{ ...home().levels[0], items: [sofa('a', 0), sofa('b', 4)] }],
+      }),
+    )
+    const move = (dx: number): HomeCommand => ({
+      type: 'moveObjects',
+      levelId: L,
+      ids: ['a'],
+      dx,
+      dy: 0,
     })
     act(() => {
-      result.current.dispatch({ type: 'setWallHeight', metres: 3 })
+      result.current.preview(move(1))
     })
+    expect(result.current.shown.levels[0].items[0].position.x).toBe(1)
     act(() => {
-      result.current.undo()
+      result.current.preview(move(3)) // onto the other sofa
     })
-    expect(result.current.doc).toMatchObject({ pixelsPerMetre: 40, wallHeight: 2.7 })
+    expect(result.current.shown.levels[0].items[0].position.x).toBe(1)
+    expect(result.current.previewCommand).toEqual(move(1))
+    expect(result.current.previewRejection).toMatch(/overlap/)
     act(() => {
-      result.current.dispatch({ type: 'patchElement', id: 'a', patch: { thickness: 50 } })
+      result.current.preview(null)
     })
-    expect(result.current.canRedo).toBe(false)
-    act(() => {
-      result.current.undo()
-      result.current.undo()
-    })
-    expect(result.current.doc).toEqual(plan([wall('a')]))
+    expect(result.current.shown).toBe(result.current.doc)
+    expect(result.current.previewRejection).toBeNull()
   })
 
   test('two dispatches in one event build on each other', () => {
-    const { result } = renderHook(() => usePlanDocument())
-    act(() => result.current.reset(plan([])))
+    const { result } = renderHook(() => useHomeDocument())
+    act(() => result.current.reset(home()))
     act(() => {
-      result.current.dispatch({ type: 'addElements', elements: [wall('a')] })
-      result.current.dispatch({ type: 'moveElements', ids: ['a'], dx: 1, dy: 0 })
+      result.current.dispatch({ type: 'addWalls', levelId: L, walls: [wall('a')] })
+      result.current.dispatch({ type: 'addWalls', levelId: L, walls: [wall('b', 10)] })
     })
-    expect(result.current.doc.elements).toEqual([wall('a', 1)])
+    expect(result.current.doc.levels[0].walls.map((w) => w.id)).toEqual(['a', 'b'])
   })
 })
 
 describe('useSelection', () => {
-  function setup() {
-    return renderHook(
-      () => {
-        const history = usePlanDocument()
-        const selection = useSelection({
-          elements: history.doc.elements,
-          dispatch: history.dispatch,
-        })
-        return { history, selection }
-      },
-      { initialProps: undefined },
-    ).result
+  const setup = () => {
+    const doc = renderHook(() => useHomeDocument())
+    act(() =>
+      doc.result.current.reset({
+        ...home(),
+        levels: [
+          {
+            ...home().levels[0],
+            walls: [wall('w1'), wall('w2', 10)],
+            openings: [
+              { id: 'd', type: 'door', wallId: 'w1', offset: 0.5, width: 0.9, height: 2.1 },
+            ],
+            // Between the two walls, inside the editing area (y -2..2).
+            items: [sofa('s', 7, -1)],
+          },
+        ],
+      }),
+    )
+    const sel = renderHook(() =>
+      useSelection({
+        level: doc.result.current.doc.levels[0],
+        dispatch: doc.result.current.dispatch,
+      }),
+    )
+    const rerender = () => sel.rerender()
+    return { doc, sel, rerender }
   }
 
-  test('one selected vs several; delete, copy/paste with offset, rotate, nudge', () => {
-    const result = setup()
-    act(() => result.current.history.reset(plan([wall('a'), wall('b', 200), door])))
+  test('one selected vs several; kinds; copy/paste; nudge leaves openings on their walls', () => {
+    const { doc, sel, rerender } = setup()
+    act(() => sel.result.current.setSelection(['w1']))
+    expect(sel.result.current.selectedId).toBe('w1')
+    expect(sel.result.current.selectedKind).toBe('wall')
+    act(() => sel.result.current.setSelection(['w1', 'd']))
+    expect(sel.result.current.selectedId).toBeNull()
+    expect(sel.result.current.inMultiSelection('d')).toBe(true)
 
-    act(() => result.current.selection.setSelection(['a']))
-    expect(result.current.selection.selectedElement?.id).toBe('a')
-    act(() => result.current.selection.setSelection(['a', 'b']))
-    expect(result.current.selection.selectedElementId).toBeNull()
-    expect(result.current.selection.inMultiSelection('a')).toBe(true)
+    // Nudge: the wall moves, its door rides along (not moved on its own).
+    act(() => sel.result.current.nudgeSelection(0.05, 0))
+    rerender()
+    expect(doc.result.current.doc.levels[0].walls[0].start.x).toBeCloseTo(0.05)
 
-    // Copy + paste: copies 20 px away, and they become the selection.
+    // Copy the wall and its door, paste twice: each copy a bit further.
     act(() => {
-      result.current.selection.copySelection()
+      sel.result.current.copySelection()
     })
-    act(() => result.current.selection.pasteClipboard())
-    const els = result.current.history.doc.elements
-    expect(els).toHaveLength(5)
-    expect(els[3]).toMatchObject({ type: 'wall', startX: 20, startY: 20 })
-    expect(result.current.selection.selectedIds).toEqual([els[3].id, els[4].id])
+    act(() => sel.result.current.pasteClipboard())
+    rerender()
+    act(() => sel.result.current.pasteClipboard())
+    rerender()
+    const level = doc.result.current.doc.levels[0]
+    expect(level.walls).toHaveLength(4)
+    expect(level.openings).toHaveLength(3)
+    expect(level.walls[3].start.x).toBeCloseTo(1.05)
+  })
 
-    act(() => result.current.selection.nudgeSelection(5, 0))
-    expect(result.current.history.doc.elements[3]).toMatchObject({ startX: 25 })
+  test('delete takes a wall with its door; R turns furniture a quarter turn', () => {
+    const { doc, sel, rerender } = setup()
+    act(() => sel.result.current.setSelection(['s']))
+    act(() => sel.result.current.rotateSelected())
+    rerender()
+    expect(doc.result.current.doc.levels[0].items[0].rotation.y).toBeCloseTo(Math.PI / 2)
 
-    act(() => result.current.selection.deleteSelection())
-    expect(result.current.history.doc.elements.map((e) => e.id)).toEqual(['a', 'b', 'd'])
+    act(() => sel.result.current.setSelection(['w1']))
+    rerender()
+    act(() => sel.result.current.deleteSelection())
+    rerender()
+    expect(doc.result.current.doc.levels[0].openings).toEqual([])
+    expect(sel.result.current.selectedIds).toEqual([])
+  })
 
-    act(() => result.current.selection.setSelection(['d']))
-    act(() => result.current.selection.rotateSelected())
-    expect(result.current.history.doc.elements.find((e) => e.id === 'd')).toMatchObject({
-      rotation: 90,
+  test('with nothing (or nothing movable) selected, the edits do nothing', () => {
+    const { doc, sel, rerender } = setup()
+    act(() => {
+      sel.result.current.deleteSelection()
+      sel.result.current.nudgeSelection(1, 0)
+      sel.result.current.pasteClipboard() // nothing copied yet
+      sel.result.current.rotateSelected()
     })
-    // Walls don't rotate.
-    act(() => result.current.selection.setSelection(['a']))
-    act(() => result.current.selection.rotateSelected())
-    expect(result.current.history.doc.elements[0]).toEqual(wall('a'))
+    expect(sel.result.current.copySelection()).toBe(false)
+    // A lone door: not nudged on its own, not copied without its wall.
+    act(() => sel.result.current.setSelection(['d']))
+    rerender()
+    act(() => sel.result.current.nudgeSelection(1, 0))
+    act(() => sel.result.current.rotateSelected()) // not furniture
+    act(() => sel.result.current.duplicateSelection())
+    expect(doc.result.current.canUndo).toBe(false)
+    expect(sel.result.current.isSelected('d')).toBe(true)
+    act(() => sel.result.current.clearSelection())
+    expect(sel.result.current.isSelected('d')).toBe(false)
+  })
+
+  test('duplicate copies and selects the copy', () => {
+    const { doc, sel, rerender } = setup()
+    act(() => sel.result.current.setSelection(['s']))
+    rerender()
+    act(() => sel.result.current.duplicateSelection())
+    rerender()
+    expect(doc.result.current.doc.levels[0].items).toHaveLength(2)
+    expect(sel.result.current.selectedId).toMatch(/^item_/)
+  })
+
+  test('a rejected edit is reported and changes nothing', async () => {
+    const { toast } = await import('../../components/toast/toast')
+    const { doc, sel } = setup()
+    let ok = true
+    act(() => {
+      ok = sel.result.current.run({ type: 'removeObjects', levelId: L, ids: ['ghost'] })
+    })
+    expect(ok).toBe(false)
+    expect(toast.error).toHaveBeenCalledWith('No object with the id ghost.', expect.anything())
+    expect(doc.result.current.canUndo).toBe(false)
   })
 })
 
 describe('useMeasureTools', () => {
-  test('calibration proposes px per metre and applies it rounded to 0.01', () => {
-    let applied = 0
-    const { result } = renderHook(() => useMeasureTools((v) => (applied = v)))
-    act(() => result.current.setCalibration({ startX: 0, startY: 0, endX: 300, endY: 400 }))
-    expect(result.current.calibrationPx).toBe(500)
+  test('calibration rescales the plan by real length / measured length', () => {
+    const rescale = vi.fn(() => true)
+    const { result } = renderHook(() => useMeasureTools(rescale))
+    act(() => result.current.setCalibration({ startX: 0, startY: 0, endX: 2, endY: 0 }))
     expect(result.current.canApplyCalibration).toBe(false)
     act(() => result.current.setCalibrationMetres('3'))
-    expect(result.current.proposedScale).toBeCloseTo(166.667)
-    let ok = false
+    expect(result.current.calibrationLength).toBe(2)
+    expect(result.current.proposedFactor).toBe(1.5)
+    let applied = false
     act(() => {
-      ok = result.current.applyCalibration()
+      applied = result.current.applyCalibration()
     })
-    expect(ok).toBe(true)
-    expect(applied).toBe(166.67)
+    expect(applied).toBe(true)
+    expect(rescale).toHaveBeenCalledWith(1.5)
     expect(result.current.calibration).toBeNull()
-    expect(result.current.calibrationMetres).toBe('')
+  })
+
+  test('a rejected rescale keeps the line; measuring is in metres', () => {
+    const { result } = renderHook(() => useMeasureTools(() => false))
+    act(() => {
+      result.current.setCalibration({ startX: 0, startY: 0, endX: 1, endY: 0 })
+      result.current.setCalibrationMetres('2')
+    })
+    act(() => {
+      result.current.applyCalibration()
+    })
+    expect(result.current.calibration).not.toBeNull()
+    act(() => result.current.setMeasureLine({ startX: 0, startY: 0, endX: 3, endY: 4 }))
+    expect(result.current.measureMetres).toBe(5)
   })
 })

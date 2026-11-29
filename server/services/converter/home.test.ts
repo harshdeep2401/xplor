@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest'
 import {
   applyHomeCommands,
   emptyHome,
+  homeSchema,
   homeToSceneV1,
   itemSchema,
   legacyToHome,
@@ -72,6 +73,7 @@ describe('@xplor/home output matches the contracts', () => {
     const built = applyHomeCommands(emptyHome({ wallHeight: 2.7 }), commands)
     if (!built.ok) throw new Error(built.reason)
     expect(validateHomeV1(built.doc), formatErrors(validateHomeV1.errors)).toBe(true)
+    expect(homeSchema.safeParse(built.doc).success).toBe(true)
     const scene = homeToSceneV1(built.doc)
     expect(validateSceneV1(scene), formatErrors(validateSceneV1.errors)).toBe(true)
   })
@@ -87,8 +89,9 @@ describe('@xplor/home output matches the contracts', () => {
       },
       { pixelsPerMetre: 40, wallHeight: 2.7 },
     )
-    const { home } = legacyToHome({ canvas, scene: null, hasFloorPlan: true })
+    const { home } = legacyToHome({ canvas, scene: null })
     expect(validateHomeV1(home), formatErrors(validateHomeV1.errors)).toBe(true)
+    expect(homeSchema.safeParse(home).success).toBe(true)
     expect(home.levels[0].openings).toHaveLength(1)
   })
 
@@ -98,6 +101,7 @@ describe('@xplor/home output matches the contracts', () => {
     bad.levels = [{ ...bad.levels[0], items: [item as never] }]
     expect(itemSchema.safeParse(item).success).toBe(false)
     expect(validateHomeV1(bad)).toBe(false)
+    expect(homeSchema.safeParse(bad).success).toBe(false)
     expect(validateHomeV1({ version: 'home-v1', levels: [] })).toBe(false)
   })
 })

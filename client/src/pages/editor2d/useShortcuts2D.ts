@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { toast } from '../../components/toast/toast'
 import type { Selection } from './useSelection'
 
@@ -9,7 +9,6 @@ const NUDGE_COARSE_M = 0.5
 interface ShortcutActions {
   selection: Selection
   allIds: string[]
-  pixelsPerMetre: number
   undo: () => void
   redo: () => void
   zoomBy: (factor: number) => void
@@ -18,31 +17,20 @@ interface ShortcutActions {
 }
 
 // The 2D editor's keyboard shortcuts (listed in the properties sidebar).
-// Ignored while typing in a field.
-export function useShortcuts2D({
-  selection,
-  allIds,
-  pixelsPerMetre,
-  undo,
-  redo,
-  zoomBy,
-  escape,
-}: ShortcutActions) {
-  const {
-    selectedIds,
-    setSelection,
-    copySelection,
-    pasteClipboard,
-    duplicateSelection,
-    deleteSelection,
-    rotateSelected,
-    nudgeSelection,
-  } = selection
+// Ignored while typing in a field. The listener is registered once and reads
+// the latest actions from a ref, updated before paint: a key pressed right
+// after a click always acts on what that click selected.
+export function useShortcuts2D(actions: ShortcutActions) {
+  const latest = useRef(actions)
+  useLayoutEffect(() => {
+    latest.current = actions
+  })
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return // typing in a field
+      const { selection, allIds, undo, redo, zoomBy, escape } = latest.current
       const ctrl = e.ctrlKey || e.metaKey
       const key = e.key.toLowerCase()
 
@@ -60,57 +48,40 @@ export function useShortcuts2D({
         e.preventDefault()
         redo()
       } else if (ctrl && key === 'c') {
-        if (copySelection()) {
+        if (selection.copySelection()) {
           e.preventDefault()
-          toast.info(`Copied ${selectedIds.length} item${selectedIds.length === 1 ? '' : 's'}.`, {
-            id: 'clipboard',
-            duration: 1500,
-          })
+          const n = selection.selectedIds.length
+          toast.info(`Copied ${n} item${n === 1 ? '' : 's'}.`, { id: 'clipboard', duration: 1500 })
         }
       } else if (ctrl && key === 'v') {
         e.preventDefault()
-        pasteClipboard()
+        selection.pasteClipboard()
       } else if (ctrl && key === 'd') {
         e.preventDefault()
-        duplicateSelection()
+        selection.duplicateSelection()
       } else if (ctrl && key === 'a') {
         e.preventDefault()
-        setSelection(allIds)
+        selection.setSelection(allIds)
       } else if (!ctrl && key === 'r') {
         e.preventDefault()
-        rotateSelected()
+        selection.rotateSelected()
       } else if (e.key === '=' || e.key === '+') {
         zoomBy(1.1)
       } else if (e.key === '-' || e.key === '_') {
         zoomBy(1 / 1.1)
       } else if (e.key === 'Backspace' || e.key === 'Delete') {
-        deleteSelection()
-      } else if (e.key.startsWith('Arrow') && selectedIds.length > 0) {
+        selection.deleteSelection()
+      } else if (e.key.startsWith('Arrow') && selection.selectedIds.length > 0) {
         // Nudge the selection (Shift = bigger steps)
         e.preventDefault()
-        const step = (e.shiftKey ? NUDGE_COARSE_M : NUDGE_M) * pixelsPerMetre
+        const step = e.shiftKey ? NUDGE_COARSE_M : NUDGE_M
         const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
         const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
-        nudgeSelection(dx, dy)
+        selection.nudgeSelection(dx, dy)
       }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [
-    selectedIds,
-    setSelection,
-    copySelection,
-    pasteClipboard,
-    duplicateSelection,
-    deleteSelection,
-    rotateSelected,
-    nudgeSelection,
-    allIds,
-    pixelsPerMetre,
-    undo,
-    redo,
-    zoomBy,
-    escape,
-  ])
+  }, [])
 }

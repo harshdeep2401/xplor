@@ -1,87 +1,72 @@
 import { Group, Label, Line, Tag, Text } from 'react-konva'
-import type { WallElement } from '../../../editor/canvas/elements'
-import { formatMetres } from '../../../editor/canvas/editing'
-import { clickHandlers, SELECTED_COLOUR, type ElementInteraction } from './interaction'
+import { wallLength, wallPath, type Wall } from '@xplor/home'
+import { formatMetres, wallAngleAt } from '../../../editor/plan2d/plan2d'
+import { clickHandlers, SELECTED_COLOUR, type ObjectInteraction } from './interaction'
 
-const DEFAULT_THICKNESS_PX = 30
-
-// A wall's centre line: straight, or bowed through a control point when it has
-// a curvature (px, perpendicular to the wall).
-function wallGeometry(wall: WallElement) {
-  const dx = wall.endX - wall.startX
-  const dy = wall.endY - wall.startY
-  const length = Math.hypot(dx, dy)
-  const curvature = wall.curvature || 0
-  let midX = (wall.startX + wall.endX) / 2
-  let midY = (wall.startY + wall.endY) / 2
-  if (curvature !== 0) {
-    midX += (-dy / Math.max(1, length)) * curvature
-    midY += (dx / Math.max(1, length)) * curvature
-  }
-  const points =
-    curvature !== 0
-      ? [wall.startX, wall.startY, midX, midY, wall.endX, wall.endY]
-      : [wall.startX, wall.startY, wall.endX, wall.endY]
-  return {
-    length,
-    angle: Math.atan2(dy, dx) * (180 / Math.PI),
-    midX,
-    midY,
-    points,
-    curved: curvature !== 0,
-    thickness: wall.thickness || DEFAULT_THICKNESS_PX,
-  }
-}
+// Thin walls stay easy to click.
+const MIN_HIT_PX = 14
 
 interface WallsProps {
-  walls: WallElement[]
-  ctx: ElementInteraction
+  walls: Wall[]
+  ctx: ObjectInteraction
   // The wall being drawn right now (shows its length while drawing).
   drawingId: string | null
-  pixelsPerMetre: number
 }
 
 // Walls are drawn in two passes, so joined walls read as one solid outline:
 // first every wall's dark outline, then every wall's light core on top. The
 // core carries the clicks and, when selected or being drawn, the length.
-export default function Walls({ walls, ctx, drawingId, pixelsPerMetre }: WallsProps) {
-  const drawn = walls.map((wall) => ({
-    wall,
-    g: wallGeometry(wall),
-    selected: ctx.isSelected(wall.id),
-  }))
+// Curved walls follow the same curve as in 3D (shared wallPath).
+export default function Walls({ walls, ctx, drawingId }: WallsProps) {
+  const { view } = ctx
+  const drawn = walls.map((wall) => {
+    const points = wallPath(wall).flatMap((p) => {
+      const px = view.toPx(p)
+      return [px.x, px.y]
+    })
+    const middle = view.toPx(wallPath(wall)[Math.floor(wallPath(wall).length / 2)])
+    const angle = wallAngleAt(wall, 0.5)
+    return {
+      wall,
+      points,
+      middle,
+      angle,
+      thickness: wall.thickness * view.ppm,
+      selected: ctx.isSelected(wall.id),
+    }
+  })
   return (
     <>
-      {drawn.map(({ wall, g, selected }) => (
+      {drawn.map(({ wall, points, thickness, selected }) => (
         <Line
           key={`outline_${wall.id}`}
-          points={g.points}
-          tension={g.curved ? 0.5 : 0}
+          points={points}
           stroke={selected ? SELECTED_COLOUR : '#1e293b'}
-          strokeWidth={g.thickness + 2}
+          strokeWidth={thickness + 2}
           lineCap="round"
           lineJoin="round"
           listening={false}
         />
       ))}
-      {drawn.map(({ wall, g, selected }) => (
+      {drawn.map(({ wall, points, thickness, selected, middle, angle }) => (
         <Group key={`fill_${wall.id}`} id={wall.id}>
           <Line
-            points={g.points}
-            tension={g.curved ? 0.5 : 0}
+            points={points}
             stroke={selected ? '#ccfbf1' : '#f8fafc'}
-            strokeWidth={g.thickness - 2}
+            strokeWidth={Math.max(1, thickness - 2)}
+            hitStrokeWidth={Math.max(thickness, MIN_HIT_PX)}
             lineCap="round"
             lineJoin="round"
-            {...clickHandlers(wall.id, ctx.onElementClick)}
+            {...clickHandlers(wall.id, ctx.onObjectClick)}
           />
-          {(selected || wall.id === drawingId) && g.length > 0 && (
+          {(selected || wall.id === drawingId) && (
             <Label
-              x={g.midX}
-              y={g.midY}
+              x={middle.x}
+              y={middle.y}
               // Keep the text upright.
-              rotation={g.angle > 90 ? g.angle - 180 : g.angle < -90 ? g.angle + 180 : g.angle}
-              offsetY={g.thickness / 2 + 15}
+              rotation={angle > 90 ? angle - 180 : angle < -90 ? angle + 180 : angle}
+              offsetY={thickness / 2 + 15}
+              listening={false}
             >
               <Tag
                 fill={SELECTED_COLOUR}
@@ -91,7 +76,7 @@ export default function Walls({ walls, ctx, drawingId, pixelsPerMetre }: WallsPr
                 pointerHeight={10}
               />
               <Text
-                text={formatMetres(g.length, pixelsPerMetre)}
+                text={formatMetres(wallLength(wall))}
                 fill="white"
                 padding={6}
                 fontSize={16}

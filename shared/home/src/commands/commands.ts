@@ -3,7 +3,19 @@
 // same commands. They are plain JSON and carry every value they need (ids,
 // final positions), so the same commands always build the same home.
 import { z } from 'zod'
-import type { Item, Label, Light, Opening, Placement, Point, Trace, Vec3, Wall } from '../types'
+import type {
+  HomeV1,
+  Item,
+  Label,
+  Level,
+  Light,
+  Opening,
+  Placement,
+  Point,
+  Trace,
+  Vec3,
+  Wall,
+} from '../types'
 
 export type WallPatch = Partial<Pick<Wall, 'start' | 'end' | 'thickness' | 'curvature'>> & {
   height?: number | null // null = use the level's wall height again
@@ -119,6 +131,32 @@ export const lightSchema: z.ZodType<Light> = z.strictObject({
 export const traceSchema: z.ZodType<Trace> = z.strictObject({
   pixelsPerMetre: size,
   offset: pointSchema,
+})
+
+export const levelSchema: z.ZodType<Level> = z.strictObject({
+  id,
+  name: z.string().optional(),
+  elevation: coord,
+  wallHeight: size,
+  area: z.strictObject({ width: size, length: size }).optional(),
+  walls: z.array(wallSchema),
+  openings: z.array(openingSchema),
+  labels: z.array(labelSchema),
+  items: z.array(itemSchema),
+  lights: z.array(lightSchema),
+})
+
+// A whole home-v1 document (the JSON Schema contract is the source of truth;
+// this mirrors it for clients, and server tests check the two agree).
+export const homeSchema: z.ZodType<HomeV1> = z.strictObject({
+  version: z.literal('home-v1'),
+  levels: z.array(levelSchema).min(1),
+  environment: z
+    .strictObject({
+      ambient: z.strictObject({ color, intensity: z.number().min(0) }).optional(),
+    })
+    .optional(),
+  trace: traceSchema.optional(),
 })
 
 const nonEmpty = <T extends z.ZodType>(schema: T) => z.array(schema).min(1).max(5000)

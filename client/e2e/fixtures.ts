@@ -5,6 +5,7 @@ import { test as base, expect, type APIRequestContext, type Page } from '@playwr
 type Cookie = Parameters<ReturnType<Page['context']>['addCookies']>[0][number]
 import fs from 'fs'
 import path from 'path'
+import type { HomeV1, Level } from '@xplor/home'
 import { API_URL, serverEnv } from '../playwright.config'
 
 export { expect }
@@ -89,6 +90,24 @@ export class Api {
   async canvas(projectId: string): Promise<SavedCanvas> {
     const res = await this.request.get(`${API_URL}/projects/${projectId}`)
     return ((await res.json()) as { project: { canvas: SavedCanvas } }).project.canvas
+  }
+
+  // The first level of the project's home document (F9; metres), as saved or
+  // as derived from the older 2D/3D data.
+  async level(projectId: string): Promise<Level> {
+    const res = await this.request.get(`${API_URL}/projects/${projectId}/document`)
+    expect(res.status()).toBe(200)
+    return ((await res.json()) as { document: HomeV1 }).document.levels[0]
+  }
+
+  // Save a change to the home document, against the version it has now.
+  async editDocument(projectId: string, change: (doc: HomeV1) => HomeV1) {
+    const res = await this.request.get(`${API_URL}/projects/${projectId}/document`)
+    const { document, version } = (await res.json()) as { document: HomeV1; version: number }
+    const saved = await this.request.put(`${API_URL}/projects/${projectId}/document`, {
+      data: { document: change(document), version },
+    })
+    expect(saved.status(), await saved.text()).toBe(200)
   }
 
   // The 3D scene as saved (scene-v1), or null before the first conversion.

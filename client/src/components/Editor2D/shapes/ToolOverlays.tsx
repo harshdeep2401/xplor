@@ -1,5 +1,7 @@
 import { Circle, Group, Label, Line, Rect, Tag, Text } from 'react-konva'
-import { formatMetres } from '../../../editor/canvas/editing'
+import type { Box } from '../../../editor/plan2d/plan2d'
+import { formatMetres } from '../../../editor/plan2d/plan2d'
+import type { PlanView } from '../../../pages/editor2d/planView'
 import { lineLength, type Line2D } from '../../../pages/editor2d/types'
 
 const CALIBRATE_COLOUR = '#f59e0b'
@@ -8,94 +10,74 @@ const MEASURE_COLOUR = '#14b8a6'
 interface ToolOverlaysProps {
   calibration: Line2D | null
   measureLine: Line2D | null
-  selectionBox: Line2D | null
-  pixelsPerMetre: number
-  // The measure line stays the same size on screen at any zoom.
+  selectionBox: Box | null
+  view: PlanView
+  // The lines stay the same size on screen at any zoom.
   stageScale: number
 }
 
-// What the tools draw over the plan while in use: the calibration line (px),
-// the measuring line (metres) and the selection box. None of it is saved.
+// A measured line (metres) with its length, the same size on screen at any zoom.
+function MeasuredLine({
+  line,
+  colour,
+  view,
+  s,
+}: {
+  line: Line2D
+  colour: string
+  view: PlanView
+  s: number
+}) {
+  const a = view.toPx({ x: line.startX, y: line.startY })
+  const b = view.toPx({ x: line.endX, y: line.endY })
+  return (
+    <Group listening={false}>
+      <Line
+        points={[a.x, a.y, b.x, b.y]}
+        stroke={colour}
+        strokeWidth={3 / s}
+        dash={[10 / s, 6 / s]}
+      />
+      <Circle x={a.x} y={a.y} radius={5 / s} fill={colour} />
+      <Circle x={b.x} y={b.y} radius={5 / s} fill={colour} />
+      <Label x={(a.x + b.x) / 2} y={(a.y + b.y) / 2} scaleX={1 / s} scaleY={1 / s} offsetY={28}>
+        <Tag fill={colour} cornerRadius={4} />
+        <Text
+          text={formatMetres(lineLength(line))}
+          fontSize={14}
+          padding={5}
+          fill="#ffffff"
+          fontStyle="bold"
+        />
+      </Label>
+    </Group>
+  )
+}
+
+// What the tools draw over the plan while in use: the calibration and
+// measuring lines and the selection box. None of it is saved.
 export default function ToolOverlays({
   calibration,
   measureLine,
   selectionBox,
-  pixelsPerMetre,
+  view,
   stageScale,
 }: ToolOverlaysProps) {
-  const s = stageScale
+  const box = selectionBox && { a: view.toPx(selectionBox.start), b: view.toPx(selectionBox.end) }
   return (
     <>
       {calibration && (
-        <Group listening={false}>
-          <Line
-            points={[calibration.startX, calibration.startY, calibration.endX, calibration.endY]}
-            stroke={CALIBRATE_COLOUR}
-            strokeWidth={3}
-            dash={[10, 6]}
-          />
-          <Circle
-            x={calibration.startX}
-            y={calibration.startY}
-            radius={6}
-            fill={CALIBRATE_COLOUR}
-          />
-          <Circle x={calibration.endX} y={calibration.endY} radius={6} fill={CALIBRATE_COLOUR} />
-          <Label
-            x={(calibration.startX + calibration.endX) / 2}
-            y={(calibration.startY + calibration.endY) / 2 - 30}
-          >
-            <Tag fill={CALIBRATE_COLOUR} cornerRadius={4} />
-            <Text
-              text={`${Math.round(lineLength(calibration))} px`}
-              fontSize={14}
-              padding={4}
-              fill="#ffffff"
-            />
-          </Label>
-        </Group>
+        <MeasuredLine line={calibration} colour={CALIBRATE_COLOUR} view={view} s={stageScale} />
       )}
-
       {measureLine && (
-        <Group listening={false}>
-          <Line
-            points={[measureLine.startX, measureLine.startY, measureLine.endX, measureLine.endY]}
-            stroke={MEASURE_COLOUR}
-            strokeWidth={3 / s}
-            dash={[10 / s, 6 / s]}
-          />
-          <Circle
-            x={measureLine.startX}
-            y={measureLine.startY}
-            radius={5 / s}
-            fill={MEASURE_COLOUR}
-          />
-          <Circle x={measureLine.endX} y={measureLine.endY} radius={5 / s} fill={MEASURE_COLOUR} />
-          <Label
-            x={(measureLine.startX + measureLine.endX) / 2}
-            y={(measureLine.startY + measureLine.endY) / 2}
-            scaleX={1 / s}
-            scaleY={1 / s}
-            offsetY={28}
-          >
-            <Tag fill={MEASURE_COLOUR} cornerRadius={4} />
-            <Text
-              text={formatMetres(lineLength(measureLine), pixelsPerMetre)}
-              fontSize={14}
-              padding={5}
-              fill="#ffffff"
-              fontStyle="bold"
-            />
-          </Label>
-        </Group>
+        <MeasuredLine line={measureLine} colour={MEASURE_COLOUR} view={view} s={stageScale} />
       )}
-
-      {selectionBox && (
+      {box && (
         <Rect
-          x={Math.min(selectionBox.startX, selectionBox.endX)}
-          y={Math.min(selectionBox.startY, selectionBox.endY)}
-          width={Math.abs(selectionBox.endX - selectionBox.startX)}
-          height={Math.abs(selectionBox.endY - selectionBox.startY)}
+          x={Math.min(box.a.x, box.b.x)}
+          y={Math.min(box.a.y, box.b.y)}
+          width={Math.abs(box.b.x - box.a.x)}
+          height={Math.abs(box.b.y - box.a.y)}
           fill="rgba(20, 184, 166, 0.2)"
           stroke={MEASURE_COLOUR}
           strokeWidth={1}

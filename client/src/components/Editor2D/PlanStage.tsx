@@ -1,12 +1,14 @@
 import type Konva from 'konva'
 import { Layer, Stage } from 'react-konva'
-import type { EditorElement, WallElement } from '../../editor/canvas/elements'
+import type { Level } from '@xplor/home'
+import type { Box } from '../../editor/plan2d/plan2d'
 import type { Line2D } from '../../pages/editor2d/types'
 import PlanBoard from './shapes/PlanBoard'
 import Walls from './shapes/Walls'
-import { DoorShape, LabelShape, WindowShape } from './shapes/Openings'
+import { DoorShape, WindowShape } from './shapes/Openings'
+import { ItemShape, LabelShape, LightShape } from './shapes/Things'
 import ToolOverlays from './shapes/ToolOverlays'
-import type { ElementInteraction } from './shapes/interaction'
+import type { ObjectInteraction } from './shapes/interaction'
 
 type MouseHandler = (e: Konva.KonvaEventObject<MouseEvent>) => void
 
@@ -15,14 +17,13 @@ interface PlanStageProps {
   size: { width: number; height: number }
   scale: number
   position: { x: number; y: number }
-  plan: { canvasWidth: number; canvasHeight: number }
-  elements: EditorElement[]
-  pixelsPerMetre: number
+  // The level as shown (with the gesture in progress).
+  level: Level
   trace: { image: HTMLImageElement | null; show: boolean; opacity: number }
-  ctx: ElementInteraction
+  ctx: ObjectInteraction
   drawingId: string | null
-  onElementChange: (id: string, patch: Partial<EditorElement>) => void
-  overlays: { calibration: Line2D | null; measureLine: Line2D | null; selectionBox: Line2D | null }
+  onOpeningDrop: (id: string, boardPoint: { x: number; y: number }) => boolean
+  overlays: { calibration: Line2D | null; measureLine: Line2D | null; selectionBox: Box | null }
   onMouseDown: MouseHandler
   onMouseMove: MouseHandler
   onMouseUp: MouseHandler
@@ -31,15 +32,17 @@ interface PlanStageProps {
   onBackgroundDoubleClick: () => void
 }
 
-// The Konva stage: the board, then walls, then doors/windows/labels on top,
-// then whatever the active tool is drawing.
+// The Konva stage, bottom to top: the board (with the traced floor plan),
+// furniture, walls, doors and windows, labels and lights, then whatever the
+// active tool is drawing.
 export default function PlanStage(props: PlanStageProps) {
-  const { plan, elements, ctx, onElementChange } = props
+  const { level, ctx } = props
   const onBackground = (e: Konva.KonvaEventObject<Event>) => {
     if (e.target === e.target.getStage() || e.target.name() === 'canvas-board') {
       props.onBackgroundDoubleClick()
     }
   }
+  const opening = { level, ctx, onDrop: props.onOpeningDrop }
 
   return (
     <Stage
@@ -60,36 +63,31 @@ export default function PlanStage(props: PlanStageProps) {
     >
       <Layer>
         <PlanBoard
-          width={plan.canvasWidth}
-          height={plan.canvasHeight}
-          pixelsPerMetre={props.pixelsPerMetre}
+          width={ctx.view.board.width}
+          height={ctx.view.board.height}
+          pixelsPerMetre={ctx.view.ppm}
           traceImage={props.trace.image}
           showTrace={props.trace.show}
           traceOpacity={props.trace.opacity}
         />
-        <Walls
-          walls={elements.filter((el): el is WallElement => el.type === 'wall')}
-          ctx={ctx}
-          drawingId={props.drawingId}
-          pixelsPerMetre={props.pixelsPerMetre}
-        />
-        {elements.map((el) => {
-          switch (el.type) {
-            case 'label':
-              return <LabelShape key={el.id} el={el} ctx={ctx} onChange={onElementChange} />
-            case 'door':
-              return <DoorShape key={el.id} el={el} ctx={ctx} onChange={onElementChange} />
-            case 'window':
-              return <WindowShape key={el.id} el={el} ctx={ctx} onChange={onElementChange} />
-            default:
-              return null
-          }
-        })}
-        <ToolOverlays
-          {...props.overlays}
-          pixelsPerMetre={props.pixelsPerMetre}
-          stageScale={props.scale}
-        />
+        {level.items.map((item) => (
+          <ItemShape key={item.id} item={item} ctx={ctx} />
+        ))}
+        <Walls walls={level.walls} ctx={ctx} drawingId={props.drawingId} />
+        {level.openings.map((o) =>
+          o.type === 'door' ? (
+            <DoorShape key={o.id} opening={o} {...opening} />
+          ) : (
+            <WindowShape key={o.id} opening={o} {...opening} />
+          ),
+        )}
+        {level.labels.map((label) => (
+          <LabelShape key={label.id} label={label} ctx={ctx} />
+        ))}
+        {level.lights.map((light) => (
+          <LightShape key={light.id} light={light} ctx={ctx} />
+        ))}
+        <ToolOverlays {...props.overlays} view={ctx.view} stageScale={props.scale} />
       </Layer>
     </Stage>
   )

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Image as KonvaImage, Line, Rect, Text } from 'react-konva'
-import { formatMetres } from '../../../editor/canvas/editing'
+import { formatMetres } from '../../../editor/plan2d/plan2d'
 
 const GRID_PX = 50
 // Every fourth grid line is a little darker.
@@ -16,7 +16,7 @@ interface PlanBoardProps {
 }
 
 // The paper the plan is drawn on: white board, grid, the uploaded floor plan
-// (trace image, 1:1 with canvas pixels, reference only), border and the
+// (trace image, 1:1 with board pixels, reference only), border and the
 // board's size in metres.
 export default function PlanBoard({
   width,
@@ -83,7 +83,7 @@ export default function PlanBoard({
       <Text
         x={width / 2 - 40}
         y={-22}
-        text={formatMetres(width, pixelsPerMetre, 1)}
+        text={formatMetres(width / pixelsPerMetre, 1)}
         fontSize={12}
         fill="#64748b"
         fontFamily="monospace"
@@ -91,7 +91,7 @@ export default function PlanBoard({
       <Text
         x={-45}
         y={height / 2 - 6}
-        text={formatMetres(height, pixelsPerMetre, 1)}
+        text={formatMetres(height / pixelsPerMetre, 1)}
         fontSize={12}
         fill="#64748b"
         fontFamily="monospace"

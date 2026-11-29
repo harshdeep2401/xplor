@@ -30,11 +30,11 @@ xplor(
 
     await expect
       .poll(async () => {
-        const c = await api.canvas(projectId)
+        const level = await api.level(projectId)
         return {
-          walls: c.walls?.length,
-          doors: c.openings?.filter((o) => o.type === 'door').length,
-          labels: c.labels?.map((l) => l.text),
+          walls: level.walls.length,
+          doors: level.openings.filter((o) => o.type === 'door').length,
+          labels: level.labels.map((l) => l.text),
         }
       })
       .toEqual({ walls: 4, doors: 1, labels: ['Kitchen'] })
@@ -51,7 +51,7 @@ xplor(
 
 xplor('undo, redo and delete are saved too', async ({ page, api, user: _user }) => {
   const { projectId, x0, x1, y0, cx } = await openEditor(page, api)
-  const wallCount = async () => (await api.canvas(projectId)).walls?.length ?? 0
+  const wallCount = async () => (await api.level(projectId)).walls.length
 
   await tool(page, 'Wall')
   await drag(page, [x0, y0], [x1, y0])

@@ -32,9 +32,12 @@ export default mergeConfig(
           'src/pages/Login.tsx',
           'src/pages/Signup.tsx',
           'src/services/**/*.ts',
-          // The edit command layer (F9): every change to a drawing goes through it.
-          'src/editor/commands/**/*.ts',
-          'src/pages/editor2d/usePlanDocument.ts',
+          // The home document (F9): every change to a plan or scene goes through it.
+          'src/pages/home/useHomeDocument.ts',
+          // The 2D editor's pure tools, and its hooks that hold no Konva.
+          'src/editor/plan2d/**/*.ts',
+          'src/pages/editor2d/useSelection.ts',
+          'src/pages/editor2d/useMeasureTools.ts',
         ],
         // Canvas components jsdom cannot draw: WebGL (react-three-fiber) and Konva.
         // Their logic is tested in editor/; the canvases themselves in e2e/.
@@ -47,8 +50,8 @@ export default mergeConfig(
           'src/components/Editor2D/shapes/**',
         ],
         reporter: ['text-summary', 'text', 'html'],
-        // Floors where F9a left them; raise them as tests are added, never lower them.
-        thresholds: { statements: 97, branches: 90, functions: 96, lines: 98 },
+        // Floors where H3 left them; raise them as tests are added, never lower them.
+        thresholds: { statements: 98, branches: 91, functions: 98, lines: 99 },
       },
     },
   }),

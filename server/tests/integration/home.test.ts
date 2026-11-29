@@ -202,6 +202,55 @@ describe('PUT /api/projects/:id/document', () => {
   })
 })
 
+describe('the legacy mirror (until the old 3D editor is gone)', () => {
+  test('a document save shows in the old canvas and scene; an old 3D save comes back', async () => {
+    const user = await signUp()
+    const { projectId } = await convertedProject(user)
+    const loaded = (await getDocument(user, projectId)).body
+    const home = withItems(loaded.document as HomeV1, [
+      { ...chair('c1'), position: { x: 1, y: 1, elevation: 0 } },
+    ])
+    const saved = await api()
+      .put(`/api/projects/${projectId}/document`)
+      .set(user.auth)
+      .send({ document: home, version: loaded.version })
+      .expect(200)
+
+    // The old 3D editor reads the active scene: the chair is there, where the document has it.
+    const scene = (await api().get(`/api/projects/${projectId}/scene`).set(user.auth).expect(200))
+      .body.scene
+    expect(scene.sceneData.assets).toEqual([
+      expect.objectContaining({
+        id: 'c1',
+        transform: expect.objectContaining({ position: { x: 1, y: 0, z: 1 } }),
+      }),
+    ])
+    expect(scene.sceneData.walls).toHaveLength(7)
+    const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId } })
+    expect((project.canvas as { walls: unknown[] }).walls).toHaveLength(7)
+
+    // The old 3D editor moves the chair and saves its scene: the document follows.
+    const moved = {
+      ...scene.sceneData,
+      assets: [
+        {
+          ...scene.sceneData.assets[0],
+          transform: { ...scene.sceneData.assets[0].transform, position: { x: 2, y: 0, z: 1 } },
+        },
+      ],
+    }
+    await api()
+      .put(`/api/projects/${projectId}/scene`)
+      .set(user.auth)
+      .send({ sceneData: moved, baseVersion: scene.version })
+      .expect(200)
+    const after = (await getDocument(user, projectId)).body
+    expect(after.version).toBeGreaterThan(saved.body.version)
+    expect(after.document.levels[0].items[0].position).toEqual({ x: 2, y: 1, elevation: 0 })
+    expect(after.document.levels[0].walls).toEqual(home.levels[0].walls)
+  })
+})
+
 describe('PUT /api/projects/:id/view, and the project responses', () => {
   test('remembers the view; project responses carry lastView but not the document', async () => {
     const user = await signUp()

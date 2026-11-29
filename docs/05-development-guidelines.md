@@ -322,7 +322,7 @@ chore(deps): bump prisma to 6.4.1
     before/after numbers; when it is accepted, `--save-baseline`. Same `plansSha256` = comparable runs;
     same `outputSha256` = identical detections.
 - **Client** (Vitest + jsdom, `client/vitest.config.js`):
-  - *Logic* — keep editor logic in pure modules (e.g. `editor/canvas/editing.ts`,
+  - *Logic* — keep editor logic in pure modules (e.g. `editor/plan2d/plan2d.ts`,
     `editor/scene/wallPieces.ts`) next to a `*.test.ts`.
   - *Components* — `*.test.tsx` next to the component, with React Testing Library: find things the way a
     user does (`getByRole`, `getByLabelText`, visible text) and act with `userEvent`, not by reaching into
@@ -447,8 +447,8 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
 - When behavior or architecture *changes*, update the relevant foundational doc **in the same PR**.
   When you want to record *progress*, add or update a status report instead.
 - **Editor code is layered; keep page files thin.** A page wires pieces together and holds little logic:
-  - *pure logic* (no React): `client/src/editor/` — e.g. `editor/canvas/snapping.ts`, `drawing.ts`,
-    `canvasV2.ts`, `editing.ts`, each with a `*.test.ts`;
+  - *pure logic* (no React): `client/src/editor/` — e.g. `editor/plan2d/plan2d.ts` (2D tools in
+    metres), `editor/scene/*`, each with a `*.test.ts`; document rules and commands in `@xplor/home`;
   - *state and behaviour* (hooks, one concern each): `client/src/pages/editor2d/` — project loading
     and autosave, undo history, selection, viewport, pointer tools, shortcuts, export — and
     `client/src/pages/editor3d/` — scene load/save, suggestions, placing objects, keyboard, exports;
@@ -495,14 +495,17 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     version, so the document never goes stale while the old editors still write the legacy data.
     `npm run home:migrate -- --db=test|main [--apply]` (dry run by default) fills in documents;
     on main only with the owner's yes.
-  - **Every change to a 2D drawing is a command** (`client/src/editor/commands/plan/`, design in
-    `docs/plans/f9-command-layer-design.md`). `usePlanDocument` holds the drawing (elements, px/m,
-    wall height) and its history: `dispatch(cmd)` = one undo step (or a rejection with a reason and
-    no step), `preview(cmd)` = show a gesture in progress, never a step. `applyPlanCommand` is pure
-    and is where rules live (unique ids, valid values, windows go with their wall); tools only turn
-    input into commands (snapping, angle lock). Commands carry every value they need (ids, final
-    coordinates), so replaying them rebuilds the drawing. Never add another way to change the
-    drawing: add a command (with a test in `apply.test.ts`).
+  - **The 2D editor is a view of the home document** (H3). `pages/home/useHomeDocument` holds the
+    document and its history: `dispatch(cmd)` = one undo step (or a rejection with a reason and no
+    step), `preview(cmd)` = a gesture in progress (returns its result; a rejected preview keeps
+    showing the last allowed one, so a dragged sofa stops at the wall; tools dispatch that last
+    allowed command when the gesture ends). Pure tool logic in metres lives in `editor/plan2d/`
+    (snapping, drawing, box select, duplicate). The stage draws in board pixels: `planView.ts` maps
+    metres ↔ board px through the document's `trace` (px per metre + offset), so the uploaded plan
+    lies 1:1 under the drawing and calibrating (`rescalePlan`) never moves it on screen. Points that
+    become part of the document must be plain `{ x, y }`: the schemas are strict and refuse extra
+    keys. Furniture shows as its footprint (`itemSolid`), red when in a conflict. Never change the
+    document any other way: add a command in `@xplor/home` (with a test in its `apply.test.ts`).
   - Cross-cutting server services: `services/errorTracking/` (Sentry, `reportError`),
     `services/rateLimitStore.ts` (memory or Redis counts for the limiters in `middleware/security.ts`),
     `services/audit.ts` (security events into `AuditLog`). `server/instrument.ts` is imported first by

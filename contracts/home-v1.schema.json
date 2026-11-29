@@ -250,16 +250,16 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["pixelsPerMetre", "offset"],
-      "description": "How the project's uploaded floor-plan image (Project.floorPlanUrl) lies under the 2D plan. Only the 2D view uses it.",
+      "description": "How the 2D board's pixels map to plan metres: the board (Project.canvasWidth x canvasHeight px) and the uploaded floor-plan image (Project.floorPlanUrl, drawn 1:1 on it) lie under the plan at this scale and offset. Calibrating changes the plan's size and this scale together, so the drawing stays on its image. Only the 2D view uses it.",
       "properties": {
         "pixelsPerMetre": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "Image pixels per metre of plan."
+          "description": "Board (and image) pixels per metre of plan."
         },
         "offset": {
           "$ref": "#/$defs/point",
-          "description": "Where the image's top-left corner lies on the plan, in metres."
+          "description": "Where the board's top-left corner lies on the plan, in metres."
         }
       }
     }

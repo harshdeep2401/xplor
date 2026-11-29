@@ -1,174 +1,135 @@
 import type Konva from 'konva'
-import { Arc, Group, Line, Rect, Shape, Text } from 'react-konva'
-import type {
-  DoorElement,
-  EditorElement,
-  LabelElement,
-  WindowElement,
-} from '../../../editor/canvas/elements'
-import { windowCurvatureOn } from '../../../editor/canvas/snapping'
-import { clickHandlers, followWall, SELECTED_COLOUR, type ElementInteraction } from './interaction'
+import { Arc, Group, Line, Rect } from 'react-konva'
+import type { Level, Opening } from '@xplor/home'
+import { openingPlacement, snapToWall } from '../../../editor/plan2d/plan2d'
+import { clickHandlers, SELECTED_COLOUR, type ObjectInteraction } from './interaction'
 
-interface ShapeProps<E extends EditorElement> {
-  el: E
-  ctx: ElementInteraction
-  // A finished drag: the element's new fields, as one undo step.
-  onChange: (id: string, patch: Partial<EditorElement>) => void
+interface OpeningProps {
+  opening: Opening
+  level: Level
+  ctx: ObjectInteraction
+  // A finished drag, at this board point: true when it found a wall to sit in.
+  onDrop: (id: string, boardPoint: { x: number; y: number }) => boolean
 }
 
-// A room name. Dragging moves it freely.
-export function LabelShape({ el, ctx, onChange }: ShapeProps<LabelElement>) {
-  const selected = ctx.isSelected(el.id)
-  return (
-    <Group
-      id={el.id}
-      x={el.x}
-      y={el.y}
-      draggable={ctx.draggable(el.id)}
-      onDragEnd={(e) => onChange(el.id, { x: e.target.x(), y: e.target.y() })}
-      {...clickHandlers(el.id, ctx.onElementClick)}
-    >
-      <Rect
-        x={-100}
-        y={-20}
-        width={200}
-        height={40}
-        fill={selected ? '#e0f2fe' : 'transparent'}
-        cornerRadius={4}
-      />
-      <Text
-        x={-100}
-        y={-12}
-        width={200}
-        text={el.text || 'Room'}
-        fontSize={el.fontSize || 24}
-        fill={selected ? SELECTED_COLOUR : '#475569'}
-        align="center"
-        fontStyle={selected ? 'bold' : 'normal'}
-      />
-    </Group>
-  )
+// While dragging a door or window: ride along the nearest wall, turned with it.
+function followWall(e: Konva.KonvaEventObject<DragEvent>, level: Level, ctx: ObjectInteraction) {
+  const at = ctx.view.toMetres({ x: e.target.x(), y: e.target.y() })
+  const snap = snapToWall(at, level.walls, ctx.view.snapMetres * 2)
+  if (!snap) return
+  const px = ctx.view.toPx(snap.point)
+  e.target.position(px)
+  e.target.rotation(snap.angle)
 }
 
-// A door: the open leaf and a quarter-circle showing its swing, over a white
-// gap in the wall. Dragging slides it along the nearest wall.
-export function DoorShape({ el, ctx, onChange }: ShapeProps<DoorElement>) {
-  const w = el.width || 120
-  const colour = ctx.isSelected(el.id) ? SELECTED_COLOUR : '#94a3b8'
+// Shared by both: where it's drawn, and its drag behaviour.
+function openingDrawing({ opening, level, ctx, onDrop }: OpeningProps) {
+  const at = openingPlacement(level, opening)
+  if (!at) return null
+  const px = ctx.view.toPx(at.point)
+  return {
+    width: opening.width * ctx.view.ppm,
+    depth: at.wall.thickness * ctx.view.ppm,
+    selected: ctx.isSelected(opening.id),
+    group: {
+      id: opening.id,
+      x: px.x,
+      y: px.y,
+      rotation: at.angle,
+      draggable: ctx.draggable(opening.id),
+      onDragMove: (e: Konva.KonvaEventObject<DragEvent>) => followWall(e, level, ctx),
+      onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => {
+        if (!onDrop(opening.id, { x: e.target.x(), y: e.target.y() })) {
+          // Nowhere to go: back where it was.
+          e.target.position(px)
+          e.target.rotation(at.angle)
+        }
+      },
+      ...clickHandlers(opening.id, ctx.onObjectClick),
+    },
+  }
+}
+
+// A door: the open leaf and a quarter circle showing its swing, over a white
+// gap in the wall.
+export function DoorShape(props: OpeningProps) {
+  const d = openingDrawing(props)
+  if (!d) return null
+  const { width: w, depth } = d
+  const colour = d.selected ? SELECTED_COLOUR : '#94a3b8'
   return (
-    <Group
-      id={el.id}
-      x={el.x}
-      y={el.y}
-      rotation={el.rotation || 0}
-      draggable={ctx.draggable(el.id)}
-      onDragMove={(e) => followWall(e, ctx)}
-      onDragEnd={(e) => {
-        const snap = ctx.snapToWall(e.target.x(), e.target.y())
-        onChange(el.id, {
-          x: snap.x,
-          y: snap.y,
-          rotation: snap.angle ?? e.target.rotation(),
-        })
-      }}
-      {...clickHandlers(el.id, ctx.onElementClick)}
-    >
-      {/* Invisible hit area — makes the door easy to click */}
-      <Rect x={-4} y={-w - 4} width={w + 8} height={w + 8} fill="transparent" />
+    <Group {...d.group}>
+      {/* Invisible hit area: makes the door easy to click */}
+      <Rect x={-w / 2 - 4} y={-w - 4} width={w + 8} height={w + depth / 2 + 8} fill="transparent" />
       {/* White mask over the wall behind the opening */}
-      <Rect x={0} y={-16} width={w} height={32} fill="#ffffff" listening={false} />
-      {/* Door leaf, open at 90° */}
-      <Rect x={-4} y={-w} width={8} height={w} fill={colour} cornerRadius={2} />
-      {/* Swing */}
+      <Rect
+        x={-w / 2}
+        y={-depth / 2 - 1}
+        width={w}
+        height={depth + 2}
+        fill="#ffffff"
+        listening={false}
+      />
+      {/* Door leaf, open at 90°, hinged at the left edge */}
+      <Rect x={-w / 2 - 2} y={-w} width={4} height={w} fill={colour} cornerRadius={2} />
       <Arc
-        x={0}
+        x={-w / 2}
         y={0}
-        innerRadius={w - 2}
+        innerRadius={w - 1}
         outerRadius={w}
         angle={90}
         rotation={-90}
         fill={colour}
         stroke={colour}
-        strokeWidth={1.5}
+        strokeWidth={1}
         dash={[6, 4]}
+        listening={false}
       />
-      {/* Hinge */}
-      <Rect x={-5} y={-5} width={10} height={10} fill={colour} cornerRadius={5} listening={false} />
       {/* Wall break lines at the opening's edges */}
-      <Line points={[0, -18, 0, 18]} stroke={colour} strokeWidth={2} listening={false} />
-      <Line points={[w, -18, w, 18]} stroke={colour} strokeWidth={2} listening={false} />
+      <Line
+        points={[-w / 2, -depth / 2, -w / 2, depth / 2]}
+        stroke={colour}
+        strokeWidth={2}
+        listening={false}
+      />
+      <Line
+        points={[w / 2, -depth / 2, w / 2, depth / 2]}
+        stroke={colour}
+        strokeWidth={2}
+        listening={false}
+      />
     </Group>
   )
 }
 
-// A window: a frame the wall's thickness deep with a pane down the middle,
-// bowed when it sits on a curved wall. Dragging slides it along the nearest
-// wall (and bends it to match).
-export function WindowShape({ el, ctx, onChange }: ShapeProps<WindowElement>) {
-  const w = el.width || 120
-  const h = el.height || 10
-  const colour = ctx.isSelected(el.id) ? SELECTED_COLOUR : '#1e293b'
-  const bow = el.curvature || 0
-
-  // A line across the window at height y, bowed like the window.
-  const across = (y: number) => (ctx2: Konva.Context, shape: Konva.Shape) => {
-    ctx2.beginPath()
-    ctx2.moveTo(0, y)
-    if (bow) ctx2.quadraticCurveTo(w / 2, y + bow * 2, w, y)
-    else ctx2.lineTo(w, y)
-    ctx2.strokeShape(shape)
-  }
-
+// A window: a frame the wall's thickness deep, with the glass down the middle.
+export function WindowShape(props: OpeningProps) {
+  const d = openingDrawing(props)
+  if (!d) return null
+  const { width: w, depth } = d
+  const colour = d.selected ? SELECTED_COLOUR : '#1e293b'
   return (
-    <Group
-      id={el.id}
-      x={el.x}
-      y={el.y}
-      offsetX={w / 2}
-      offsetY={h / 2}
-      rotation={el.rotation || 0}
-      draggable={ctx.draggable(el.id)}
-      onDragMove={(e) => followWall(e, ctx)}
-      onDragEnd={(e) => {
-        const snap = ctx.snapToWall(e.target.x(), e.target.y())
-        onChange(el.id, {
-          x: snap.x,
-          y: snap.y,
-          rotation: snap.angle ?? e.target.rotation(),
-          curvature: snap.wall ? windowCurvatureOn(snap.wall, w) : 0,
-          attachedWallId: snap.wall ? snap.wall.id : null,
-        })
-      }}
-      {...clickHandlers(el.id, ctx.onElementClick)}
-    >
-      {/* Frame */}
-      <Shape
-        sceneFunc={(ctx2, shape) => {
-          ctx2.beginPath()
-          ctx2.moveTo(0, 0)
-          if (bow) ctx2.quadraticCurveTo(w / 2, bow * 2, w, 0)
-          else ctx2.lineTo(w, 0)
-          ctx2.lineTo(w, h)
-          if (bow) ctx2.quadraticCurveTo(w / 2, h + bow * 2, 0, h)
-          else ctx2.lineTo(0, h)
-          ctx2.closePath()
-          ctx2.fillStrokeShape(shape)
-        }}
+    <Group {...d.group}>
+      <Rect
+        x={-w / 2}
+        y={-depth / 2}
+        width={w}
+        height={depth}
         fill="#ffffff"
         stroke={colour}
         strokeWidth={2}
+        hitStrokeWidth={10}
       />
-      {/* Glass pane */}
-      <Shape sceneFunc={across(h / 2)} stroke={colour} strokeWidth={1} listening={false} />
-      <Shape
-        sceneFunc={across(h * 0.2)}
+      <Line points={[-w / 2, 0, w / 2, 0]} stroke={colour} strokeWidth={1} listening={false} />
+      <Line
+        points={[-w / 2, -depth * 0.3, w / 2, -depth * 0.3]}
         stroke={colour}
         strokeWidth={0.5}
         opacity={0.5}
         listening={false}
       />
-      <Shape
-        sceneFunc={across(h * 0.8)}
+      <Line
+        points={[-w / 2, depth * 0.3, w / 2, depth * 0.3]}
         stroke={colour}
         strokeWidth={0.5}
         opacity={0.5}
