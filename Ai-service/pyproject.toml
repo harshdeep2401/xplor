@@ -110,5 +110,5 @@ branch = true
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
-# The floor where F8 left it; raise it as tests are added, never lower it.
-fail_under = 91
+# Raised to 93 in P1.1 (93.85% reached); raise it as tests are added, never lower it.
+fail_under = 93

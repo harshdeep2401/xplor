@@ -318,6 +318,9 @@ VR/WebXR preview (keep the stub), template-based generation, AI copilot. Revisit
 
 ## 6. Immediate Next Step
 
+0. (2026-11-29) The foundations plan (`docs/plans/foundations-plan.md`, F1–F9) is complete: one home
+   document for 2D + 3D. Product work continues with **P1 accurate plan import**
+   (`docs/plans/product-plan.md`).
 1. Run the root `docker-compose.yml` stack (server + AI) end to end; deploy the server and point it at the
    tunnel; get a domain for a permanent (named) tunnel.
 2. Later: real-world test images (3b.6); tune the vectorizer where the evaluation shows losses (rooms that

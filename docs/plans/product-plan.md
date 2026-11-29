@@ -75,6 +75,9 @@ and move P6/P8/P4 after launch. Launch must not slip behind the AI editor or pho
 
 ### P1 — Accurate plan import
 
+**Progress, decisions and findings:** [`continue-p1.md`](continue-p1.md) (started 2026-11-29; the
+user approved the step plan P1.1–P1.7 and every recommended decision).
+
 **Goal.** An uploaded plan becomes the right walls, at the right scale, first time: ~10 walls when the
 plan has ~10, standard thickness, doors and windows on walls, rooms named.
 
@@ -83,6 +86,14 @@ into detection-v1), bridged to canvas-v2 by `server/services/converter/detection
 already welds endpoints (`weldWalls.ts`). Over-detection comes mainly from (a) both faces of a thick
 wall detected as two walls, (b) one wall split into several collinear pieces, (c) short spurs and
 noise. Thickness varies per segment.
+
+**Since F9 (2026-11-29).** The stored plan is the `home-v1` document (metres), not canvas-v2. The import
+job runs detection → `detectionToCanvas` (canvas-v2, image pixels) → `legacyToHome` (`@xplor/home`) and
+writes `Project.document`. Rooms, their names and types are derived in `shared/home/src/rooms.ts` and
+`describe.ts` (the server's old converter is gone). So DXF import (below) should end the same way (a
+canvas-v2 through `legacyToHome`, or a home-v1 built directly), and anything room-related (OCR names)
+goes into `@xplor/home`, not the server. Where this section says "converter" or "canvas-v2 → editor",
+read "home-v1 document".
 
 **Minimum.**
 1. **Measure first.** With the foundations F8 evaluation harness, record baseline numbers on the
@@ -280,7 +291,7 @@ asking clarifying questions.
 
 ## 5. Keep the data model ready for later (no implementation now)
 
-- **Multi-floor:** scene-v1 and canvas-v2 have no levels yet. When touching the contracts (F2), add
+- **Multi-floor:** home-v1 has `levels` since F9 (editors show the first); scene-v1 and canvas-v2 don't. When touching the contracts (F2), add
   nothing yet, but don't make choices that assume a single floor (e.g. avoid global "the floor" in new
   code; keep room/wall ids unique per project, not per plan). Write a short design note in
   `contracts/README.md` for how levels would be added (a `levels[]` with elevation, walls/rooms per

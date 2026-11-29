@@ -24,11 +24,10 @@ Monorepo on Windows:
 2. `docs/plans/foundations-plan.md`: the current work plan. Read §0 (ground rules), §1 and the
    **Progress table** first. Work one workstream at a time, then STOP so the user can review and commit.
 3. `docs/plans/product-plan.md`: the product roadmap that follows the foundations plan.
-4. **F9 in progress:** `docs/plans/f9-home-document-design.md` (approved 2026-11-28: one home-v1
-   document for 2D + 3D, shared package `shared/home` = `@xplor/home`, steps H1–H5),
-   `docs/plans/continue-f9.md` (live progress and handoff) and the older
-   `docs/plans/f9-command-layer-design.md` (F9a, 2D commands). Read them before touching the editors.
-   `docs/plans/continue-from-f6.md` has older working notes that still apply.
+4. **Editors (F9, done):** `docs/plans/f9-home-document-design.md` (one home-v1 document for 2D +
+   3D, shared package `shared/home` = `@xplor/home`) and `docs/plans/continue-f9.md` (how it was built,
+   findings). Read the design and the "One home document" / "One editor page" parts of `docs/05`
+   before touching the editors or the plan data.
 5. `docs/06-roadmap.md` (history), `contracts/README.md`.
 
 ## Hard rules (from the user, learned the hard way)
@@ -102,11 +101,12 @@ Pure logic lives in `client/src/editor/`, hooks in `client/src/pages/<area>/`, r
 `client/src/components/`. Tests: Vitest unit + integration (server, Supertest), RTL + MSW (client),
 Playwright e2e. Details in `docs/05`.
 
-## State (as of 2026-11-23)
+## State (as of 2026-11-29)
 
-F1–F8 are done (F8 may still be uncommitted); F9 (edit command layer; its design needs the user's
-approval first) is next. The Progress table in `docs/plans/foundations-plan.md` is the source of
-truth. Decisions from F1–F8:
+**Foundations F1–F9 are done** (code committed through F9 H5). **P1 (accurate plan import,
+`docs/plans/product-plan.md` §P1) is in progress:** its plan, approved decisions, step table and
+findings live in **`docs/plans/continue-p1.md`** (read it before P1 work). The Progress table in
+`docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).
 - Storage (F5): private files, signed links on read, local driver for dev/tests and R2 for production.
@@ -119,15 +119,31 @@ truth. Decisions from F1–F8:
   `VITE_SENTRY_DSN` is set; reports are scrubbed (user id only). `/ready` never checks the AI service.
 - AI service (F8): `uv run python scripts/check.py` = ruff + mypy + pytest with coverage floor. Detection
   changes are measured with `eval/evaluate.py` against the committed `eval/baseline.json`; the labelled
-  test plans live in `D:/TrainXPLOR/data/processed/test` (test split only).
-- Migration `20261115120000_auth_roles_tokens` is applied to the **test branch only**. Main needs
-  `npm run db:deploy` after the user's explicit yes, and right before deploying the matching code.
-- Production now refuses to start without `MAIL_DRIVER=resend`, `RESEND_API_KEY`, a real `MAIL_FROM`
+  plans live in `D:/TrainXPLOR/data/processed/{val,test}` (tune on val, report on test). The eval runs
+  detections through the server's import via `server/scripts/evalImport.ts`.
+- **Home document (F9):** a project is ONE `home-v1` document (`Project.document`, metres) that the 2D
+  and 3D views of one editor page (`/editor/:id`, 2D/3D switch, shared undo, opens in `lastView`) edit
+  through `@xplor/home` commands (`shared/home`). Rules live in `applyHomeCommand`: openings sit on a
+  wall, furniture stays in the area, no NEW conflict (in a wall, overlapping), wall changes may not
+  strand furniture. Rooms, conflicts and the 3D scene (scene-v1) are derived, never stored. The floor-plan
+  import writes the document (detection → canvas-v2 bridge → `legacyToHome`). The old canvas save,
+  `/convert` and `/scene` endpoints are gone; `Project.canvas` and `Scene` are read-only legacy data.
+- **Main database:** all migrations are applied (F6 on 2026-11-27, F9 `20261128120000_home_document`
+  on 2026-11-29, both with the user's yes, through the direct host). `npm run home:migrate --
+  --db=main` dry run (2026-11-29): 70 projects, all would migrate, 1 note (one old-format 3D scene whose
+  furniture can't be carried over), 0 failures. `--apply` run 2026-11-29 with the user's yes: all 70
+  projects now have a stored document (a re-run reports 70 already migrated).
+- Open decision for the user: whether to drop the legacy
+  `Project.canvas` column and `Scene` table later (keep them read-only for now: dropping deletes data).
+- Production refuses to start without `MAIL_DRIVER=resend`, `RESEND_API_KEY`, a real `MAIL_FROM`
   and `APP_URL`.
 - Open items for the user: check git history for a committed real `.env` (rotate anything that leaked);
   the local `JWT_SECRET` is weak (production refuses it); a CI `TEST_DATABASE_URL` secret may not be set.
 - Known gap (in docs/05): an unconfirmed local account can be linked by a later Google sign-in for
   the same address.
+- Known editor limits after F9: furniture is added in 3D only (the 2D view edits it); windows on curved
+  walls are drawn straight in 2D and not cut into curved walls in 3D; the handles' mouse drag on the
+  WebGL canvas is not covered by e2e.
 
 ## Definition of done for a workstream
 

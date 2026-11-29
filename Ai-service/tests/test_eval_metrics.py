@@ -106,3 +106,76 @@ def test_the_oracle_scores_near_perfect_on_a_clean_plan():
     assert metrics.wall_scores(result.walls, structure).f1 > 0.95
     doors = metrics.true_openings(mask, DOOR)
     assert metrics.opening_matches(result.doors, doors) == len(doors)
+
+
+# --- against the vector truth (P1) ------------------------------------------
+
+
+def test_pieces_of_one_line_make_one_run():
+    pieces = [
+        (0, 0, 100, 0, 10),  # a wall cut at a T-junction...
+        (100, 0, 200, 0, 12),  # ...continues the same way
+        (208, 1, 300, 1, 10),  # after a gap shorter than its thickness, 1 px off the line
+        (100, 0, 100, 150, 10),  # the stem of the T: another direction
+        (0, 60, 200, 60, 10),  # parallel, but another line
+        (330, 0, 400, 0, 10),  # same line, but a gap of 30 px: another wall
+    ]
+    runs = metrics.wall_runs(pieces)
+    assert sorted(sorted(r) for r in runs) == [[0, 1, 2], [3], [4], [5]]
+    assert metrics.wall_runs([]) == []
+
+
+def test_runs_need_the_same_direction():
+    assert len(metrics.wall_runs([(0, 0, 100, 0, 10), (100, 0, 200, 20, 10)])) == 2  # ~11 degrees
+    assert len(metrics.wall_runs([(0, 0, 0, 0, 10), (0, 0, 0, 0, 10)])) == 2  # degenerate
+
+
+def test_thickness_spread():
+    even = [(0, 0, 100, 0, 10), (100, 0, 200, 0, 10)]
+    assert metrics.thickness_spread(even) == 0
+    uneven = [(0, 0, 100, 0, 10), (100, 0, 200, 0, 30)]  # mean 20, each 10 off
+    assert metrics.thickness_spread(uneven) == pytest.approx(0.5)
+    assert np.isnan(metrics.thickness_spread([(0, 0, 100, 0, 10)]))  # no line has two pieces
+
+
+def test_centre_lines_on_the_truth_score_perfectly():
+    truth = [(0, 0, 200, 0, 10), (0, 0, 0, 100, 10)]
+    scores = metrics.centre_line_scores(truth, truth)
+    assert scores.precision == 1 and scores.recall == 1 and scores.f1 == 1
+    assert scores.thickness_error == 0
+
+
+def test_centre_lines_count_length_direction_and_thickness():
+    truth = [(0, 0, 200, 0, 10)]
+    half = metrics.centre_line_scores([(0, 3, 100, 3, 15)], truth)  # within half the thickness
+    assert half.precision == 1 and half.recall == pytest.approx(0.5, abs=0.03)
+    assert half.thickness_error == pytest.approx(0.5)
+    across = metrics.centre_line_scores([(100, -50, 100, 50, 10)], truth)  # crosses it, wrong way
+    assert across.precision == 0 and np.isnan(across.thickness_error)
+    rough = metrics.centre_line_scores([(0, 0, 200, 0, 20)], truth, [True])
+    assert rough.precision == 1 and np.isnan(rough.thickness_error)  # unreliable truth left out
+
+
+def test_centre_lines_with_nothing_on_one_side():
+    nothing = metrics.centre_line_scores([], [])
+    assert nothing.precision == 1 and nothing.recall == 1 and np.isnan(nothing.thickness_error)
+    empty = metrics.centre_line_scores([], [(0, 0, 100, 0, 10)])
+    assert empty.precision == 0 and empty.recall == 0
+    nothing_true = metrics.centre_line_scores([(0, 0, 100, 0, 10)], [])
+    assert nothing_true.precision == 0 and nothing_true.recall == 1
+
+
+def test_opening_width_error():
+    truth = [(100.0, 100.0, 40.0), (300.0, 100.0, 80.0)]
+    detected = [(102.0, 100.0, 50.0), (300.0, 100.0, 80.0), (600.0, 0.0, 10.0)]
+    assert metrics.opening_width_error(detected, truth) == pytest.approx((0.25 + 0) / 2)
+    assert np.isnan(metrics.opening_width_error([], truth))
+
+
+def test_room_matches_by_overlap():
+    square = [(10.0, 10.0), (60.0, 10.0), (60.0, 60.0), (10.0, 60.0)]
+    shifted = [(15.0, 10.0), (65.0, 10.0), (65.0, 60.0), (15.0, 60.0)]
+    elsewhere = [(70.0, 70.0), (90.0, 70.0), (90.0, 90.0), (70.0, 90.0)]
+    matches = metrics.room_matches([elsewhere, shifted, [(0.0, 0.0)]], [square, elsewhere], (100, 100))
+    assert matches == {0: 1, 1: 0}
+    assert metrics.room_matches([], [square], (100, 100)) == {}

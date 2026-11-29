@@ -1,0 +1,97 @@
+# Continue P1: accurate plan import (live handoff)
+
+If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
+`docs/plans/product-plan.md` §P1 (and its "Since F9" note), then this file.
+
+**State:** P1.1 (measure) done 2026-11-29, awaiting the user's review and commit. Next: P1.2a.
+
+## Decisions (approved 2026-11-29, all as recommended)
+
+1. **Targets** (kept after P1.1's numbers, user 2026-11-29; re-check after P1.2a): wall RUNS within
+   ±15% of the true count on ≥80% of test plans, no plan at ≥2×; wall F1 drops ≤0.005, door/window
+   F1 ≤0.01, rooms closed not at all; exterior/interior class accuracy ≥90%.
+2. **"A wall" = a whole straight run** (what a homeowner counts and CubiCasa labels). The editor
+   keeps splitting walls at T-junctions (rooms and dragging rely on shared corners).
+3. **Thickness:** class values exterior 0.25 m, interior 0.12 m. Image imports: classes relative per
+   plan (no scale yet), no re-snapping when the user calibrates. DXF: metre values directly.
+4. **DXF is parsed on the server** (Node, `dxf-parser`, MIT): works with the GPU PC off, no AI.
+   Output a home-v1 document directly.
+5. **DXF units** when `$INSUNITS` is missing: guess from the extents (thousands → mm, tens → m),
+   shown in the layer dialog so the user can change it.
+6. **Test plans:** the user has NO DXF files (2026-11-29). P1.4 uses synthetic fixtures: small DXF
+   files written as plain text in the tests (DXF is a text format), covering what real exports do:
+   walls as two face lines on a wall layer, LWPOLYLINE walls, door/window blocks (INSERT), room
+   TEXT/MTEXT, `$INSUNITS` in mm / m / missing, odd layer names. Flag in the P1.4 report that no
+   real CAD export was tested. Image spot-checks: the stored uploads in `server/uploads/floor-plans/`
+   (CubiCasa originals uploaded at full size).
+7. **DWG: not in the beta.** The upload asks for DXF ("export to DXF from your CAD app"). LibreDWG
+   (GPL, separate process) is the fallback to try if users ask; ODA's licence looks unsuited.
+8. **OCR: decide after P1.5.** If yes: room names first, EasyOCR (uv + existing torch; no system
+   binary, no ONNX); dimension-based scale second.
+
+Method: tune thresholds on the **val** split (`D:/TrainXPLOR/data/processed/val`), report on **test**.
+
+## Steps
+
+| Step | Status | Notes |
+|---|---|---|
+| P1.1 Measure: fix the eval bridge, true vector ground truth, new metrics, baseline | ✅ done 2026-11-29 (AI check 79 tests, coverage 93.85% → floor raised 91 → 93; server check 221 + 5 skipped; full eval 400 test plans, detection hashes unchanged) | `server/scripts/evalImport.ts` + `evalImportFacts.ts` (+ test) replace `eval/bridge_rooms.ts`; `eval/truth.py` (vector labels on img_c, + tests); new metrics in `eval/metrics.py` (runs, centre lines, thickness error/spread, opening widths, room matching); `evaluate.py` second table "Import"; `baseline.json/.md` re-saved (strict JSON, NaN → null). Client untouched. |
+| P1.2a Clean-up: `CleanupConfig`, walls (duplicates, Manhattan, collinear runs across T/gaps, spurs, re-weld), ablation | | |
+| P1.2b Clean-up: thickness classes (one thickness per run), openings snapped onto cleaned walls | | |
+| P1.3 Targets: tune on val, report on test, save baseline, docs/05 | | |
+| P1.4 DXF import, server (parse, layers, face-pair merge, units, home-v1, endpoint, tests) | | |
+| P1.5 DXF import, client (upload `.dxf`, layer picker, units override, e2e); full DoD | | |
+| P1.6 (stretch) OCR | decide after P1.5 | |
+| P1.7 (stretch) DWG | not in beta | |
+
+## Findings
+
+- **The eval rooms step was broken by F9 H5**: `Ai-service/eval/bridge_rooms.ts` imported the
+  deleted `convertToScene`, and nothing type-checked it. P1.1 moves it into `server/scripts/` (typed,
+  linted, unit-tested).
+- **True vector geometry exists**: each test plan's `meta.json` has the CubiCasa polygons (walls with
+  `External`/interior, doors, windows, rooms with type names) in FULL-image coordinates. `img_c.png`
+  = `content_crop(mask.png, pad=0.04)` then resize to ≤1024 px (`D:/TrainXPLOR/xplor.py`
+  `export_one`), so the polygons map exactly.
+- **Over-count is the vectorizer's**, from the committed `per_plan.csv` (raw detection vs number of
+  true wall polygons): unet median 1.54×, 19/400 within ±15%, 56/400 ≥2×; oracle (true mask) 1.48×,
+  32/400, 14/400. The unet path skeletonises to centre lines, so "both faces as two walls" is not
+  its main cause; `_merge_collinear` joins only at degree-2 nodes, so walls stay cut at every T.
+- **User report (2026-11-29): walls not uniform; windows look much larger than the wall in 2D.**
+  The 2D editor draws a window exactly its wall's thickness deep (`Openings.tsx` `depth =
+  wall.thickness`) and walls at `thickness + 2` stroke, and `rescalePlan` scales both, so the
+  drawing itself is consistent. What is real (40 test plans, after the bridge): pieces of one
+  straight wall line get different thicknesses (e.g. 5 / 9 / 29 px on one line), since thickness is
+  measured per segment; ~6% of windows sit on a piece ≥1.4× thicker than the rest of its line; 13 of
+  244 windows are wider than the wall piece they sit on (the bridge splits walls at T-junctions).
+  On the stored upload checked (`cmwyladsa…/1795763833012-F1_original.png`) windows fit their walls.
+  Fix belongs to P1.2b (one thickness per run, openings fitted to the cleaned wall); P1.1 measures
+  it (thickness spread within a run, openings overflowing their wall). If the user sees something
+  else, ask for the project or a screenshot.
+
+### P1.1 baseline (400 test plans, 2026-11-29, `eval/baseline.md`)
+
+| | runs / true | run count err | runs within 15% | plans 2×+ | centre F1 | thick err | thick spread | openings not fitting | door / window width err | rooms matched |
+|---|---|---|---|---|---|---|---|---|---|---|
+| unet | 24.6 / 21.3 | 0.245 | **48.2%** | **9** | 0.917 | 0.182 | **0.146** | 4.0% | 0.071 / 0.115 | 67.1% |
+| oracle | 23.2 / 21.3 | 0.146 | 65.8% | 3 | 0.969 | 0.113 | 0.083 | 0.5% | 0.023 / 0.016 | 69.1% |
+
+Against agreed target 1 (≥80% within 15%, 0 plans at 2×): unet 48.2% and 9 plans. The earlier
+"1.5× the true count" was per labelled POLYGON; CubiCasa splits one line into several polygons, so
+runs are the fair count (true runs 21.3 per plan). Room-type accuracy (23%) is not meaningful yet:
+unlabelled rooms are typed by area at the default 40 px/m, not these plans' scale (OCR's job).
+Detection columns unchanged (outputSha256 identical to the F8 baseline).
+
+**Where the extra runs come from** (40 test plans after the import: 880 stored runs, 721 true):
+191 runs lie on no true wall (73% of them shorter than 4× the plan's median wall thickness: stubs
+and specks the pruning misses; the rest furniture, railings, outdoor lines); 90 true runs missed;
+31 extra pieces from one true line split into several runs; 14 short diagonal corner chamfers
+(skeleton cutting outer corners at 45°); 13 short stubs on true walls. So P1.2a priorities: drop
+short pieces not part of the structure (and check whether the bridge's weld/split CREATES some),
+remove corner chamfers (Manhattan corner rule), join split lines; long false walls are model errors.
+
+## Working notes
+
+- Baseline before P1 (eval/baseline.json, 2026-11-23, 400 test plans): unet wall F1 0.947, IoU
+  0.726, wall count err vs oracle 0.140, door F1 0.920, window F1 0.883, rooms closed 86.3%.
+- Scratch scripts for quick looks live in the session scratchpad (not the repo).

@@ -304,7 +304,7 @@ chore(deps): bump prisma to 6.4.1
   - `npm test` runs both; `npm run test:coverage` adds coverage with floors (statements 93%,
     branches 80%, functions 95%, lines 95%) — raise them as coverage grows, never lower them to pass.
 - **Python service** (`Ai-service/`, pytest): `uv run python scripts/check.py` runs what CI runs (ruff,
-  format, mypy, `pytest --cov` with the floor in `pyproject.toml`, 91% lines + branches; raise it, never
+  format, mypy, `pytest --cov` with the floor in `pyproject.toml`, 93% lines + branches; raise it, never
   lower it). Cover request validation (422), the shared secret (401/503), refusals (`{"detail": ...}`),
   and check detector output against `contracts/detection-v1.schema.json` (`tests/test_contract.py`).
   The segmenter's code runs in CI on **randomly initialised weights** on the CPU
@@ -314,9 +314,15 @@ chore(deps): bump prisma to 6.4.1
     `jobId`. Facts in `extra`, never images, results, secrets or headers. Health probes aren't logged.
     The server logs the same id as `aiRequestId` ("AI call finished/failed").
   - *Detection quality* is measured, not eyeballed: `uv run python eval/evaluate.py --data
-    D:/TrainXPLOR/data/processed/test` (TEST split only) scores walls (P/R/F1 with 3 px tolerance, IoU,
-    count error), doors and windows (centre-matching F1, count error) and closed rooms through the
-    server's own bridge, for `unet`, `opencv` and `oracle` (the vectorizer on the ground truth).
+    D:/TrainXPLOR/data/processed/test` scores walls (P/R/F1 with 3 px tolerance, IoU,
+    count error), doors and windows (centre-matching F1, count error), for `unet`, `opencv` and
+    `oracle` (the vectorizer on the ground truth). It also runs every detection through the server's
+    real import (`server/scripts/evalImport.ts`: bridge → home document → derived rooms, unit-tested
+    so a server change can't silently break it) and scores what gets STORED against the plans'
+    vector labels (`eval/truth.py`, from each plan's `meta.json`): wall runs (one straight line
+    however many pieces) against the true count, centre-line P/R/F1, thickness error and spread
+    along a line, openings kept / not fitting / width error, rooms matched and typed. Tune
+    thresholds on the **val** split, report on **test**, so the yardstick isn't tuned to.
     Results go to `eval/results/` (not committed); `eval/baseline.json`/`.md` is the committed
     reference every run is compared with. A change to detection or vectorization reports its
     before/after numbers; when it is accepted, `--save-baseline`. Same `plansSha256` = comparable runs;
