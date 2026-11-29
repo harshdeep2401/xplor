@@ -6,7 +6,7 @@ import type { Api } from './fixtures'
 
 export async function openEditor(page: Page, api: Api) {
   const projectId = await api.createProject({ name: 'Drawn by e2e' })
-  await page.goto(`/editor/2d/${projectId}`)
+  await page.goto(`/editor/${projectId}`)
   await expect(page.locator('.save-status')).toHaveText('Saved')
   const box = (await page.locator('.editor-canvas-wrapper canvas').first().boundingBox())!
   // Corners of a room a little smaller than the visible canvas.

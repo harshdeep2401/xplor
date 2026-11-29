@@ -1,22 +1,27 @@
-import type { SceneObject } from '../../types/scene'
+import type { Level } from '@xplor/home'
 
 type SceneListProps = {
-  objects: SceneObject[]
+  level: Level
   selectedId: string | null
   onSelect: (id: string) => void
 }
 
-export default function SceneList({ objects, selectedId, onSelect }: SceneListProps) {
+// The furniture and lights on the level, as buttons that select them.
+export default function SceneList({ level, selectedId, onSelect }: SceneListProps) {
+  const entries = [
+    ...level.items.map((i) => ({ id: i.id, name: i.name ?? 'Object' })),
+    ...level.lights.map((g) => ({ id: g.id, name: g.type === 'spot' ? 'Spotlight' : 'Light' })),
+  ]
   return (
     <div>
       <h3 className="mb-2 text-lg font-semibold text-ink">Objects</h3>
-      {objects.length === 0 ? (
+      {entries.length === 0 ? (
         <p className="rounded-xl bg-surface-2 p-4 text-sm text-muted">
           Nothing in the scene yet. Add a shape or drag in furniture.
         </p>
       ) : (
         <div className="max-h-64 space-y-1.5 overflow-y-auto">
-          {objects.map((o) => {
+          {entries.map((o) => {
             const selected = o.id === selectedId
             return (
               <button

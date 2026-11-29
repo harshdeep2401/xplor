@@ -134,7 +134,7 @@ describe('session', () => {
 })
 
 describe('suggestions service', () => {
-  test('fetches and checks the suggestions for the current scene', async () => {
+  test('fetches and checks the suggestions for the home as it is now', async () => {
     let body: unknown
     server.use(
       http.post(`${API}/projects/p1/suggestions`, async ({ request }) => {
@@ -145,9 +145,9 @@ describe('suggestions service', () => {
         })
       }),
     )
-    const scene = { version: 'scene-v1' } as never
-    const rooms = await fetchSuggestions('p1', scene)
-    expect(body).toEqual({ scene })
+    const home = { version: 'home-v1' } as never
+    const rooms = await fetchSuggestions('p1', home)
+    expect(body).toEqual({ home })
     expect(roomLabel(rooms[0], 0)).toBe('Kitchen (room 1) · 10 m²')
     expect(roomLabel({ ...rooms[0], name: 'Galley', type: 'mystery' }, 0)).toBe('Galley · 10 m²')
     expect(roomLabel({ ...rooms[0], type: 'mystery' }, 2)).toBe('Room (room 3) · 10 m²')

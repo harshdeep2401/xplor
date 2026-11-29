@@ -127,9 +127,7 @@ function Dashboard() {
             projects={projects}
             isLoading={isLoading}
             loadError={loadError}
-            onOpen={(project) =>
-              navigate(`/editor/${project.type === '3d' ? '3d' : '2d'}/${project.id}`)
-            }
+            onOpen={(project) => navigate(`/editor/${project.id}`)}
           />
         </div>
       </main>

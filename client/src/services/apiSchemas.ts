@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { homeSchema } from '@xplor/home'
-import type { Vec3 } from '../types/contracts'
+import type { Vec3 } from '@xplor/home'
 
 // Shapes of the API responses the editors depend on, checked when they arrive.
 // A server that sends something else (an old build, a proxy error page) then
@@ -54,29 +54,6 @@ export const suggestionsResponse = z.object({
   recommender: z.string(),
   rooms: z.array(roomSuggestionsSchema),
 })
-
-// GET /api/projects/:id/scene. sceneData is checked separately (isSceneV1),
-// because an old-format scene is a case the editor handles, not an error.
-export const activeSceneResponse = z.object({
-  scene: z.object({
-    version: z.number().int(),
-    sceneData: z.unknown(),
-    metadata: z
-      .object({
-        // The grid of a plan-less 3D project, in metres.
-        grid: z
-          .object({
-            width: z.number().positive(),
-            length: z.number().positive(),
-            height: z.number().positive(),
-          })
-          .partial()
-          .optional(),
-      })
-      .nullish(),
-  }),
-})
-export type SavedScene = z.infer<typeof activeSceneResponse>['scene']
 
 // GET /api/projects/:id/document: the project's home-v1 (F9), the version to
 // save against, the view it opens in, and whether it was built from the old

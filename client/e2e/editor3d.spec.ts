@@ -1,55 +1,30 @@
-import { expect, type Page } from '@playwright/test'
-import { test, twoRoomCanvas, type Api } from './fixtures'
+import { expect } from '@playwright/test'
+import { test } from './fixtures'
+import { openPlanIn3D, savedItems } from './scene3d'
 
-// The 3D editor renders with WebGL, so the tests act through the panels around
-// it (scene list, suggestions, library) and check what was saved.
-
-async function openConvertedPlan(page: Page, api: Api) {
-  const projectId = await api.createProject({ name: 'Two rooms' })
-  await api.saveCanvas(projectId, twoRoomCanvas)
-  await api.convert(projectId)
-  await page.goto(`/editor/3d/${projectId}`)
-  // Walls and floors from the plan are listed once the scene has loaded.
-  const objects = page.getByRole('heading', { name: 'Objects' }).locator('..')
-  await expect(objects.getByRole('button', { name: 'Floor: Living room' })).toBeVisible()
-  await expect(page.locator('canvas')).toBeVisible()
-  return { projectId, objects }
-}
-
-async function save(page: Page) {
-  await page.getByRole('navigation').getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('navigation').getByText('Saved')).toBeVisible({ timeout: 20_000 })
-}
-
-test('add a suggested piece, save, and find it again after a reload', async ({
+test('add a suggested piece; it is saved, and still there after a reload', async ({
   page,
   api,
   user: _user,
   consoleErrors,
 }) => {
-  const { projectId, objects } = await openConvertedPlan(page, api)
+  const { projectId, objects, suggestions, room } = await openPlanIn3D(page, api)
 
   // The living room's first suggestion is a sofa.
-  const suggestions = page.getByRole('region', { name: 'Suggestions' })
-  const room = suggestions.getByRole('combobox', { name: 'Room' })
   const living = room.locator('option', { hasText: 'Living room' })
   await room.selectOption((await living.getAttribute('value'))!)
   const add = suggestions.getByRole('button', { name: /^Add .*sofa/i }).first()
   const sofaName = ((await add.getAttribute('aria-label')) ?? '').replace(/^Add /, '')
   await add.click()
-
   await expect(objects.getByRole('button', { name: sofaName })).toBeVisible()
-  await save(page)
 
-  const scene = await api.scene(projectId)
-  const livingRoom = scene?.rooms?.find((r) => r.type === 'living')
-  expect(scene?.assets).toEqual([
-    expect.objectContaining({
-      name: sofaName,
-      catalogId: expect.stringMatching(/^kenney-/),
-      roomId: livingRoom?.id,
-    }),
-  ])
+  // Autosaved into the document, in the living room.
+  await expect
+    .poll(async () => (await savedItems(api, projectId)).map((i) => i.name), { timeout: 15_000 })
+    .toEqual([sofaName])
+  const [sofa] = await savedItems(api, projectId)
+  expect(sofa.catalogId).toMatch(/^kenney-/)
+  expect(sofa.position.x).toBeLessThan(5) // the living room is x 0..5 m
 
   await page.reload()
   await expect(objects.getByRole('button', { name: sofaName })).toBeVisible()
@@ -60,7 +35,7 @@ test('add a suggested piece, save, and find it again after a reload', async ({
 })
 
 test('drag furniture from the library into the scene', async ({ page, api, user: _user }) => {
-  const { projectId, objects } = await openConvertedPlan(page, api)
+  const { projectId, objects } = await openPlanIn3D(page, api)
 
   await page.getByRole('searchbox', { name: 'Search furniture' }).fill('bookcase')
   const item = page.locator('[draggable="true"]', { hasText: /^Bookcase/ }).first()
@@ -68,7 +43,45 @@ test('drag furniture from the library into the scene', async ({ page, api, user:
   await item.dragTo(page.locator('canvas'))
 
   await expect(objects.getByRole('button', { name: 'Bookcase' })).toBeVisible()
-  await save(page)
-  const scene = await api.scene(projectId)
-  expect(scene?.assets?.map((a) => a.name)).toEqual(['Bookcase'])
+  await expect
+    .poll(async () => (await savedItems(api, projectId)).map((i) => i.name), { timeout: 15_000 })
+    .toEqual(['Bookcase'])
+})
+
+test('furniture added in 3D is on the 2D plan; one undo history for both views', async ({
+  page,
+  api,
+  user: _user,
+  consoleErrors,
+}) => {
+  const { projectId, objects } = await openPlanIn3D(page, api)
+  await page.getByRole('button', { name: 'Add Cube' }).click()
+  await expect(objects.getByRole('button', { name: 'Cube' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect
+    .poll(async () => (await savedItems(api, projectId)).length, { timeout: 15_000 })
+    .toBe(1)
+
+  // In 2D the plan holds the cube too: 7 walls, a door, 2 labels and the cube.
+  const selected = page.locator('.prop-row', { hasText: 'Selected' })
+  await page.getByRole('button', { name: '2D', exact: true }).click()
+  await expect(page.locator('.save-status')).toHaveText('Saved')
+  await page.keyboard.press('Control+a')
+  await expect(selected).toContainText('11 items')
+
+  // Undo in 3D takes the cube away, in both views.
+  await page.getByRole('button', { name: '3D', exact: true }).click()
+  await expect(objects.getByRole('button', { name: 'Cube' })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(objects.getByRole('button', { name: 'Cube' })).toHaveCount(0)
+  await page.getByRole('button', { name: '2D', exact: true }).click()
+  await page.keyboard.press('Control+a')
+  await expect(selected).toContainText('10 items')
+  await expect
+    .poll(async () => (await savedItems(api, projectId)).length, { timeout: 15_000 })
+    .toBe(0)
+
+  expect(consoleErrors).toEqual([])
 })

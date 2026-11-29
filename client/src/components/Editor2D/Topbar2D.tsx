@@ -1,8 +1,12 @@
 // The 2D editor's top bar: project, save status, scale and wall height, the
-// trace-image controls, undo/redo, zoom, export and Convert to 3D.
+// trace-image controls, undo/redo, zoom, export, and the 2D / 3D switch.
+
+import type { ReactNode } from 'react'
 
 interface Topbar2DProps {
   projectName: string
+  // The 2D / 3D switch (components/Editor/ViewToggle).
+  viewToggle?: ReactNode
   saveStatus: string
   onBack: () => void
   pixelsPerMetre: number
@@ -24,7 +28,6 @@ interface Topbar2DProps {
   onZoomOut: () => void
   onFit: () => void
   onExport: () => void
-  onConvert: () => void
 }
 
 export default function Topbar2D(props: Topbar2DProps) {
@@ -35,6 +38,7 @@ export default function Topbar2D(props: Topbar2DProps) {
           &larr;
         </button>
         <div className="project-title">{props.projectName}</div>
+        {props.viewToggle}
       </div>
       <div className="topbar-center">
         <div className="save-status" role="status">
@@ -103,9 +107,6 @@ export default function Topbar2D(props: Topbar2DProps) {
         <span className="zoom-label">{props.zoomPercent}%</span>
         <button className="topbar-btn export-btn" onClick={props.onExport}>
           Export
-        </button>
-        <button className="topbar-btn export-btn" onClick={props.onConvert}>
-          Convert to 3D
         </button>
       </div>
     </div>

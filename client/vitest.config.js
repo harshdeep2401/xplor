@@ -32,8 +32,11 @@ export default mergeConfig(
           'src/pages/Login.tsx',
           'src/pages/Signup.tsx',
           'src/services/**/*.ts',
-          // The home document (F9): every change to a plan or scene goes through it.
-          'src/pages/home/useHomeDocument.ts',
+          // The home document (F9): every change to a plan or scene goes through
+          // it; loading, autosave and the view the project opens in.
+          'src/pages/home/**/*.ts',
+          // The 3D view's reconciler and placement (three.js objects, no WebGL).
+          'src/editor/home3d/**/*.ts',
           // The 2D editor's pure tools, and its hooks that hold no Konva.
           'src/editor/plan2d/**/*.ts',
           'src/pages/editor2d/useSelection.ts',
@@ -44,14 +47,13 @@ export default mergeConfig(
         exclude: [
           '**/*.test.*',
           'src/components/Editor/EditorCanvas.tsx',
-          'src/components/Editor/LightsFromObjects.tsx',
           // Konva (2D canvas): covered by the Playwright journeys in e2e/.
           'src/components/Editor2D/PlanStage.tsx',
           'src/components/Editor2D/shapes/**',
         ],
         reporter: ['text-summary', 'text', 'html'],
-        // Floors where H3 left them; raise them as tests are added, never lower them.
-        thresholds: { statements: 98, branches: 91, functions: 98, lines: 99 },
+        // Floors where H4 left them; raise them as tests are added, never lower them.
+        thresholds: { statements: 99, branches: 93, functions: 99, lines: 99 },
       },
     },
   }),

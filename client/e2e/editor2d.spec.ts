@@ -3,7 +3,7 @@ import { test as xplor } from './fixtures'
 import { drag, openEditor, tool, waitForSave } from './plan2d'
 
 xplor(
-  'draw a room with a door and a label; it saves and converts to a typed room',
+  'draw a room with a door and a label; it saves, and 3D shows the same typed room',
   async ({ page, api, user: _user, consoleErrors }) => {
     const { projectId, x0, x1, y0, y1, cx, cy } = await openEditor(page, api)
 
@@ -39,11 +39,25 @@ xplor(
       })
       .toEqual({ walls: 4, doors: 1, labels: ['Kitchen'] })
 
-    // The four walls close: the converter finds one room, typed by its label.
-    await page.getByRole('button', { name: 'Convert to 3D' }).click()
-    await expect(page).toHaveURL(new RegExp(`/editor/3d/${projectId}$`))
-    const scene = await api.scene(projectId)
-    expect(scene?.rooms?.map((r) => [r.name, r.type])).toEqual([['Kitchen', 'kitchen']])
+    // The four walls close: one room, typed by its label. The 3D view is the
+    // same document: its suggestions offer furniture for that kitchen.
+    await page.getByRole('button', { name: '3D', exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/editor/${projectId}$`))
+    const room = page
+      .getByRole('region', { name: 'Suggestions' })
+      .getByRole('combobox', { name: 'Room' })
+    await expect(room.locator('option', { hasText: 'Kitchen' })).toHaveCount(1)
+
+    // One undo history for both views: Ctrl+Z in 3D undoes the rename made in 2D.
+    const labels = async () => (await api.level(projectId)).labels.map((l) => l.text)
+    await page.keyboard.press('Control+z')
+    await expect.poll(labels, { timeout: 15_000 }).toEqual(['Room Name'])
+    await page.keyboard.press('Control+y')
+    await expect.poll(labels, { timeout: 15_000 }).toEqual(['Kitchen'])
+
+    // Left in 3D, it opens in 3D next time.
+    await page.reload()
+    await expect(page.getByRole('button', { name: '3D', pressed: true })).toBeVisible()
 
     expect(consoleErrors).toEqual([])
   },
@@ -77,7 +91,7 @@ xplor('undo, redo and delete are saved too', async ({ page, api, user: _user }) 
 xplor(
   'a project that does not exist (or isn’t yours) shows an error with a way back',
   async ({ page, user: _user }) => {
-    await page.goto('/editor/2d/doesnotexist123')
+    await page.goto('/editor/doesnotexist123')
     await expect(page.locator('.editor-loading')).toContainText('Project not found.')
     await page.getByRole('button', { name: 'Back to Dashboard' }).click()
     await expect(page).toHaveURL(/\/dashboard$/)

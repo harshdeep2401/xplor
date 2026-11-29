@@ -1,0 +1,245 @@
+// The 3D view of the editor page (pages/EditorPage): the project's home
+// document (F9) in three.js. It only wires the pieces together:
+//   document & history  from the page (pages/home/useHomeDocument), shared
+//                       with the 2D view; every edit is a command
+//   behaviour           pages/editor3d/* (the reconciled scene, placing
+//                       things, keyboard, suggestions, exports)
+//   rendering           components/Editor/* (navbar, toolbar, canvas, panels)
+//   pure logic          editor/home3d (scene reconciler, placement) and @xplor/home
+import { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react'
+import { Canvas } from '@react-three/fiber'
+import { DEFAULT_AMBIENT, SUN, editingArea, type HomeCommand } from '@xplor/home'
+// Type only (erased at build), so the canvas itself stays lazily loaded.
+import type { FloorPicker } from '../components/Editor/EditorCanvas'
+import Navbar from '../components/Editor/Navbar'
+import Toolbar from '../components/Editor/Toolbar'
+import SceneList from '../components/Editor/SceneList'
+import PropertiesPanel from '../components/Editor/PropertiesPanel'
+import SuggestionsPanel from '../components/Editor/SuggestionsPanel'
+import TransformModeBar from '../components/Editor/TransformModeBar'
+import ExportGlbModal from '../components/Editor/ExportGlbModal'
+import { toast } from '../components/toast/toast'
+import apiClient from '../services/apiClient'
+import { transformCommand } from '../editor/home3d/placement'
+import { useHomeScene } from './editor3d/useHomeScene'
+import { useSuggestions } from './editor3d/useSuggestions'
+import { usePlacement } from './editor3d/usePlacement'
+import { useSceneShortcuts } from './editor3d/useSceneShortcuts'
+import { useSceneExports } from './editor3d/useSceneExports'
+import type { EditorViewProps } from './EditorPage'
+
+const EditorCanvas = lazy(() => import('../components/Editor/EditorCanvas'))
+
+// A light fills the room evenly on top of the document's ambient light.
+const FILL_LIGHT = 0.7
+
+export default function Editor3D({
+  projectId,
+  project,
+  editor,
+  saveStatus,
+  saveNow,
+  onBack,
+  viewToggle,
+  onEditIn2D,
+}: EditorViewProps & { onEditIn2D: () => void }) {
+  const { dispatch } = editor
+  // The level shown (the first; more levels come later), as committed and as
+  // drawn (a handle drag in progress included).
+  const level = editor.doc.levels[0]
+  const area = useMemo(() => editingArea(level), [level])
+  const scene = useHomeScene()
+
+  const [selected, setSelected] = useState<string | null>(null)
+  // Something selected that's gone (undone, deleted) is no longer selected.
+  const exists = (id: string | null) =>
+    id !== null &&
+    (level.items.some((i) => i.id === id) ||
+      level.lights.some((g) => g.id === id) ||
+      scene.kindOf(id) === 'structure')
+  const selectedId = exists(selected) ? selected : null
+
+  // Dispatch and, when the rules say no, tell the user why.
+  const run = useCallback(
+    (command: HomeCommand) => {
+      const result = dispatch(command)
+      if (!result.ok) toast.error(result.reason, { id: 'edit-rejected' })
+      return result.ok
+    },
+    [dispatch],
+  )
+
+  const suggestions = useSuggestions({ projectId, home: editor.doc })
+  // Screen point → floor spot, provided by the canvas (drops land where released).
+  const floorPickRef = useRef<FloorPicker | null>(null)
+  const place = usePlacement({
+    projectId,
+    doc: editor.doc,
+    level,
+    area,
+    run,
+    select: setSelected,
+    floorPickRef,
+  })
+  const undo = () => editor.undo()
+  const redo = () => editor.redo()
+  const keys = useSceneShortcuts({
+    level,
+    selectedId,
+    setSelectedId: setSelected,
+    run,
+    undo,
+    redo,
+  })
+  const exports = useSceneExports(() => scene.pickables())
+
+  // The handles move the live object; each move previews the matching command
+  // (the rules may clamp it into the room or refuse it: a refused move puts
+  // the object back where the last allowed one left it), and letting go
+  // commits the last allowed one as one undo step.
+  // What's selected, by the document (a just-added item has no object yet).
+  const handlesKind = !selectedId
+    ? null
+    : level.items.some((i) => i.id === selectedId)
+      ? 'item'
+      : level.lights.some((g) => g.id === selectedId)
+        ? 'light'
+        : null
+  const allowed = useRef<HomeCommand | null>(null)
+  const onHandlesChange = () => {
+    const obj = selectedId ? scene.objectOf(selectedId) : null
+    if (!obj || !selectedId || !handlesKind) return
+    const command = transformCommand(level.id, level.elevation, handlesKind, selectedId, obj)
+    const result = editor.preview(command)
+    if (result?.ok) allowed.current = command
+    else scene.sync(selectedId)
+  }
+  const onHandlesEnd = () => {
+    const command = allowed.current
+    allowed.current = null
+    if (command) run(command)
+    else editor.preview(null)
+  }
+
+  // Save now, then store a GLB copy of the scene for download (best effort;
+  // the server keeps only the newest few).
+  const save = async () => {
+    if (!(await saveNow())) return
+    try {
+      const { buildGlbBlob } = await import('../editor/export/exportGLB')
+      const form = new FormData()
+      form.append('glb', await buildGlbBlob(scene.pickables()), 'scene.glb')
+      await apiClient.post(`/projects/${projectId}/glb`, form)
+    } catch {
+      toast.info('Saved. The downloadable GLB copy could not be updated this time.')
+    }
+  }
+
+  const ambient = editor.doc.environment?.ambient ?? DEFAULT_AMBIENT
+  const sun = SUN.position ?? { x: 5, y: 10, z: 5 }
+  const transformMode = handlesKind === 'light' ? 'translate' : keys.transformMode
+  const hasContent = level.items.length > 0 || level.lights.length > 0
+
+  return (
+    <div className="flex flex-col h-screen bg-app text-ink">
+      <Navbar
+        projectName={project.name}
+        subtitle={`${area.width} × ${area.length} × ${area.height} m`}
+        saveStatus={saveStatus}
+        onBack={onBack}
+        onSave={() => void save()}
+        onUndo={undo}
+        onRedo={redo}
+        canUndo={editor.canUndo}
+        canRedo={editor.canRedo}
+        viewToggle={viewToggle}
+        onVrPreview={() => toast.info('VR preview is coming in a later version.')}
+      />
+
+      <div className="flex flex-1 min-h-0">
+        <Toolbar
+          addCube={() => place.addPrimitive('cube')}
+          addSphere={() => place.addPrimitive('sphere')}
+          addLight={place.addLight}
+          handleFile={place.importFile}
+          deleteSelected={keys.deleteSelected}
+          exportGLTF={exports.exportGltf}
+          exportGLB={exports.glb.show}
+          saveToBackend={() => void save()}
+          selectedId={handlesKind ? selectedId : null}
+        />
+
+        <div
+          className="flex-1 relative"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={place.dropAsset}
+        >
+          <TransformModeBar mode={keys.transformMode} onChange={keys.setTransformMode} />
+          {editor.previewRejection ? (
+            <p
+              role="status"
+              className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-danger/90 px-3 py-1.5 text-xs text-white"
+            >
+              {editor.previewRejection}
+            </p>
+          ) : (
+            !selectedId &&
+            hasContent && (
+              <p className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-surface/80 px-3 py-1.5 text-xs text-muted">
+                Click an object to select it, then drag its handles.
+              </p>
+            )
+          )}
+          <Canvas shadows camera={{ position: [10, 10, 10], fov: 50 }}>
+            <ambientLight intensity={FILL_LIGHT} />
+            <ambientLight color={ambient.color} intensity={ambient.intensity} />
+            <directionalLight position={[sun.x, sun.y, sun.z]} intensity={1.5} />
+            <Suspense fallback={null}>
+              <EditorCanvas
+                scene={scene}
+                home={editor.shown}
+                area={area}
+                hasWalls={level.walls.length > 0}
+                onSelect={setSelected}
+                handlesId={handlesKind ? selectedId : null}
+                transformMode={transformMode}
+                onHandlesChange={onHandlesChange}
+                onHandlesEnd={onHandlesEnd}
+                floorPickRef={floorPickRef}
+              />
+            </Suspense>
+          </Canvas>
+        </div>
+
+        <div className="w-80 bg-surface border-0 border-l border-solid border-line p-4 overflow-y-auto">
+          <SuggestionsPanel
+            rooms={suggestions.rooms}
+            loading={suggestions.loading}
+            error={suggestions.error}
+            roomId={suggestions.roomId}
+            onRoomChange={suggestions.setRoomId}
+            onAdd={(s) => void place.addSuggestion(s)}
+            onRefresh={suggestions.refresh}
+          />
+          <SceneList level={level} selectedId={selectedId} onSelect={setSelected} />
+          <PropertiesPanel
+            level={level}
+            selectedId={selectedId}
+            structureName={selectedId && !handlesKind ? scene.structureName(selectedId) : null}
+            run={run}
+            onTexture={(id, file) => void place.setTexture(id, file)}
+            onEditIn2D={onEditIn2D}
+          />
+        </div>
+      </div>
+
+      <ExportGlbModal
+        open={exports.glb.open}
+        name={exports.glb.name}
+        onNameChange={exports.glb.setName}
+        onCancel={exports.glb.close}
+        onExport={() => void exports.glb.confirm()}
+      />
+    </div>
+  )
+}

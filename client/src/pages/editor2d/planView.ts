@@ -1,6 +1,6 @@
 import { editingArea, type HomeV1, type Point } from '@xplor/home'
 import { LEGACY_PIXELS_PER_METRE, SNAP_DISTANCE_PX } from '../../editor/plan2d/plan2d'
-import type { Editor2DProject } from './types'
+import type { ProjectInfo } from '../home/useProjectHome'
 
 // How the plan (metres) lies on the 2D board (pixels): the document's `trace`
 // says how many board pixels make a metre and where the board's corner is.
@@ -18,7 +18,7 @@ export interface PlanView {
 
 export function planViewOf(
   doc: HomeV1,
-  project: Pick<Editor2DProject, 'canvasWidth' | 'canvasHeight' | 'type' | 'scalePixelsPerMeter'>,
+  project: Pick<ProjectInfo, 'canvasWidth' | 'canvasHeight' | 'type' | 'scalePixelsPerMeter'>,
 ): PlanView {
   const ppm = doc.trace?.pixelsPerMetre ?? project.scalePixelsPerMeter ?? LEGACY_PIXELS_PER_METRE
   let origin = doc.trace?.offset ?? { x: 0, y: 0 }

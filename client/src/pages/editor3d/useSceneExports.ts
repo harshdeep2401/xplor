@@ -1,17 +1,17 @@
-import { useState, type RefObject } from 'react'
+import { useState } from 'react'
 import { toast } from '../../components/toast/toast'
 import type { SceneObject } from '../../types/scene'
 
 // Downloading the scene: GLTF straight away, GLB after asking for a file name.
 // The exporters are loaded only when used (they pull in three's exporters).
-export function useSceneExports(objectsRef: RefObject<SceneObject[]>) {
+export function useSceneExports(objects: () => SceneObject[]) {
   const [glbDialogOpen, setGlbDialogOpen] = useState(false)
   const [glbName, setGlbName] = useState('')
 
   const exportGltf = async () => {
     try {
       const { exportGLTF } = await import('../../editor/export/exportGLTF')
-      await exportGLTF(objectsRef.current ?? [])
+      await exportGLTF(objects())
       toast.success('Exported the scene as GLTF.')
     } catch {
       toast.error('Could not export the scene as GLTF.')
@@ -24,7 +24,7 @@ export function useSceneExports(objectsRef: RefObject<SceneObject[]>) {
     setGlbName('')
     try {
       const { exportGLB } = await import('../../editor/export/exportGLB')
-      await exportGLB(objectsRef.current ?? [], filename)
+      await exportGLB(objects(), filename)
       toast.success(`Exported ${filename}.`)
     } catch {
       toast.error('Could not export the scene as GLB.')

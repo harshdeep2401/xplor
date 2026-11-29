@@ -17,7 +17,9 @@ test('lists the projects and opens one', async ({ page, api, user }) => {
   await expect(page.getByRole('heading', { name: 'Loft B' })).toBeVisible()
 
   await page.getByRole('heading', { name: 'Flat A' }).click()
-  await expect(page).toHaveURL(/\/editor\/2d\//)
+  await expect(page).toHaveURL(/\/editor\/[\w-]+$/)
+  // A 2D project opens in the plan view.
+  await expect(page.getByRole('button', { name: '2D', pressed: true })).toBeVisible()
 })
 
 test('shows the empty state for a new account', async ({ page, user }) => {
@@ -34,12 +36,12 @@ test('creates a 2D project', async ({ page, user, api }) => {
   await dialog.getByLabel('Project name').fill('Drawn from the dashboard')
   await dialog.getByRole('button', { name: 'Create Project' }).click()
 
-  await expect(page).toHaveURL(/\/editor\/2d\/[\w-]+$/)
+  await expect(page).toHaveURL(/\/editor\/[\w-]+$/)
   const id = page.url().split('/').pop()!
   expect((await api.canvas(id)).walls ?? []).toEqual([])
 })
 
-test('creates a 3D project sized from the dialog', async ({ page, user }) => {
+test('creates a 3D project sized from the dialog; it opens in 3D', async ({ page, user, api }) => {
   void user
   await page.goto('/dashboard')
   await page.getByRole('heading', { name: 'Create New 3D Project' }).click()
@@ -49,7 +51,11 @@ test('creates a 3D project sized from the dialog', async ({ page, user }) => {
   await dialog.getByLabel('Room length (m)').fill('5')
   await dialog.getByRole('button', { name: 'Create Project' }).click()
 
-  await expect(page).toHaveURL(/\/editor\/3d\/[\w-]+$/)
+  await expect(page).toHaveURL(/\/editor\/[\w-]+$/)
+  await expect(page.getByRole('button', { name: '3D', pressed: true })).toBeVisible()
+  await expect(page.getByText('6 × 5 × 2.7 m')).toBeVisible()
+  const id = page.url().split('/').pop()!
+  expect((await api.level(id)).area).toEqual({ width: 6, length: 5 })
 })
 
 test('imports a floor plan: the detected walls land in the 2D editor', async ({
@@ -70,7 +76,7 @@ test('imports a floor plan: the detected walls land in the 2D editor', async ({
   })
   await dialog.getByRole('button', { name: 'Import' }).click()
 
-  await expect(page).toHaveURL(/\/editor\/2d\/[\w-]+$/)
+  await expect(page).toHaveURL(/\/editor\/[\w-]+$/)
   const id = page.url().split('/').pop()!
   await expect(page.locator('.save-status')).toHaveText('Saved')
   const canvas = await api.canvas(id)
@@ -95,7 +101,7 @@ test('shows the detection progress while a slow plan is processed', async ({ pag
   await expect(dialog.getByText('Detecting walls…')).toBeVisible()
   await expect(page).toHaveURL(/\/dashboard$/)
 
-  await expect(page).toHaveURL(/\/editor\/2d\/[\w-]+$/)
+  await expect(page).toHaveURL(/\/editor\/[\w-]+$/)
   const id = page.url().split('/').pop()!
   await expect(page.locator('.save-status')).toHaveText('Saved')
   expect((await api.canvas(id)).walls).toHaveLength(4)
@@ -116,7 +122,7 @@ test('a plan with no detectable walls still opens the editor, and says why', asy
   })
   await dialog.getByRole('button', { name: 'Import' }).click()
 
-  await expect(page).toHaveURL(/\/editor\/2d\/[\w-]+$/)
+  await expect(page).toHaveURL(/\/editor\/[\w-]+$/)
   await expect(page.getByText('No walls found in this image')).toBeVisible()
 })
 

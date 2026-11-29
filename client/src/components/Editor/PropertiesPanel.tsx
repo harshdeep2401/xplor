@@ -1,260 +1,277 @@
-// components/PropertiesPanel.tsx
-import type { SceneObject, TransformAxis, TransformField } from '../../types/scene'
-import * as THREE from 'three'
-import { isLocked } from '../../editor/scene/objectMeta'
+// The 3D view's properties: the selected item or light from the home
+// document, each change one command. Walls and floors belong to the plan:
+// they're edited in the 2D view.
+import type { ReactNode } from 'react'
+import type { HomeCommand, Item, Level, Light, Placement } from '@xplor/home'
+import NumberInput from '../ui/NumberInput'
+import Button from '../ui/Button'
+
+type Run = (command: HomeCommand) => boolean
 
 type PropertiesPanelProps = {
-  objects: SceneObject[]
+  level: Level
   selectedId: string | null
-  updateTransform: (id: string, field: TransformField, axis: TransformAxis, value: number) => void
-  updateObjectName?: (id: string, name: string) => void
-  updateObjectColor?: (id: string, colorHex: string) => void
+  // The name of a selected wall or floor (null for anything else).
+  structureName: string | null
+  run: Run
+  // A texture file onto an item (null takes it off).
+  onTexture: (id: string, file: File | null) => void
+  onEditIn2D: () => void
+}
 
-  updateLightIntensity?: (id: string, intensity: number) => void
-  updateLightColor?: (id: string, colorHex: number) => void
+const DEG = 180 / Math.PI
+const fieldClass =
+  'w-full rounded-lg border border-solid border-line bg-field/60 p-2 text-sm text-ink outline-none focus:border-primary'
 
-  updateObjectTexture?: (id: string, file: File | null) => void
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="rounded-xl border border-solid border-line bg-surface-2 p-4">
+      <h4 className="mb-2 text-sm font-medium text-ink-soft">{title}</h4>
+      {children}
+    </div>
+  )
+}
+
+function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+  return (
+    <label htmlFor={id} className="block text-xs text-muted">
+      {label}
+      <div className="mt-1">{children}</div>
+    </label>
+  )
+}
+
+// X, height above the floor and Z (plan y), in metres.
+function PositionFields({
+  idPrefix,
+  position,
+  onChange,
+}: {
+  idPrefix: string
+  position: Placement
+  onChange: (patch: Partial<Placement>) => void
+}) {
+  return (
+    <Section title="Position (m)">
+      <div className="grid grid-cols-3 gap-2">
+        <Field id={`${idPrefix}-x`} label="X">
+          <NumberInput
+            id={`${idPrefix}-x`}
+            step={0.1}
+            value={position.x}
+            onChange={(x) => onChange({ x })}
+            className={fieldClass}
+          />
+        </Field>
+        <Field id={`${idPrefix}-height`} label="Height">
+          <NumberInput
+            id={`${idPrefix}-height`}
+            min={0}
+            step={0.1}
+            value={position.elevation}
+            onChange={(elevation) => onChange({ elevation })}
+            className={fieldClass}
+          />
+        </Field>
+        <Field id={`${idPrefix}-z`} label="Z">
+          <NumberInput
+            id={`${idPrefix}-z`}
+            step={0.1}
+            value={position.y}
+            onChange={(y) => onChange({ y })}
+            className={fieldClass}
+          />
+        </Field>
+      </div>
+    </Section>
+  )
+}
+
+function ItemProperties({
+  item,
+  levelId,
+  run,
+  onTexture,
+}: {
+  item: Item
+  levelId: string
+  run: Run
+  onTexture: PropertiesPanelProps['onTexture']
+}) {
+  const update = (patch: Extract<HomeCommand, { type: 'updateItem' }>['patch']) =>
+    run({ type: 'updateItem', levelId, id: item.id, patch })
+  const transform = (
+    t: Pick<Extract<HomeCommand, { type: 'transformItem' }>, 'position' | 'rotation' | 'scale'>,
+  ) => run({ type: 'transformItem', levelId, id: item.id, ...t })
+  const size = (axis: 'x' | 'y' | 'z') => (item.baseSize[axis] * item.scale[axis]).toFixed(2)
+
+  return (
+    <>
+      <Section title="Name">
+        <input
+          type="text"
+          aria-label="Name"
+          value={item.name ?? ''}
+          onChange={(e) => update({ name: e.target.value || null })}
+          className={fieldClass}
+        />
+      </Section>
+
+      <Section title="Size">
+        <p className="text-sm text-ink">
+          {size('x')} × {size('z')} m, {size('y')} m tall
+        </p>
+      </Section>
+
+      <Section title="Color">
+        <div className="flex items-center gap-3">
+          <input
+            type="color"
+            aria-label="Color"
+            value={item.color ?? '#ffffff'}
+            onChange={(e) => update({ color: e.target.value })}
+            className="h-8 w-12 cursor-pointer"
+          />
+          {item.color && (
+            <Button size="sm" variant="ghost" onClick={() => update({ color: null })}>
+              Original color
+            </Button>
+          )}
+        </div>
+      </Section>
+
+      <Section title="Texture">
+        <input
+          type="file"
+          accept="image/*"
+          aria-label="Texture image"
+          onChange={(e) => {
+            onTexture(item.id, e.target.files?.[0] ?? null)
+            e.target.value = ''
+          }}
+          className="cursor-pointer text-sm text-ink-soft"
+        />
+        {item.textureUrl && (
+          <button
+            type="button"
+            onClick={() => onTexture(item.id, null)}
+            className="mt-3 cursor-pointer rounded-md border-0 bg-danger/90 px-3 py-1 text-xs font-semibold text-white hover:bg-danger"
+          >
+            Remove Texture
+          </button>
+        )}
+      </Section>
+
+      <PositionFields
+        idPrefix="item"
+        position={item.position}
+        onChange={(patch) => transform({ position: { ...item.position, ...patch } })}
+      />
+
+      <Section title="Turn and scale">
+        <div className="grid grid-cols-2 gap-2">
+          <Field id="item-turn" label="Turn (°)">
+            <NumberInput
+              id="item-turn"
+              step={15}
+              decimals={0}
+              value={item.rotation.y * DEG}
+              onChange={(deg) => transform({ rotation: { ...item.rotation, y: deg / DEG } })}
+              className={fieldClass}
+            />
+          </Field>
+          <Field id="item-scale" label="Scale">
+            <NumberInput
+              id="item-scale"
+              min={0.05}
+              step={0.1}
+              value={item.scale.x}
+              onChange={(s) => s > 0 && transform({ scale: { x: s, y: s, z: s } })}
+              className={fieldClass}
+            />
+          </Field>
+        </div>
+      </Section>
+    </>
+  )
+}
+
+function LightProperties({ light, levelId, run }: { light: Light; levelId: string; run: Run }) {
+  const update = (patch: Extract<HomeCommand, { type: 'updateLight' }>['patch']) =>
+    run({ type: 'updateLight', levelId, id: light.id, patch })
+  return (
+    <>
+      <PositionFields
+        idPrefix="light"
+        position={light.position}
+        onChange={(patch) => update({ position: { ...light.position, ...patch } })}
+      />
+      <Section title="Light">
+        <Field id="light-intensity" label="Brightness">
+          <NumberInput
+            id="light-intensity"
+            min={0}
+            step={0.1}
+            decimals={1}
+            value={light.intensity}
+            onChange={(intensity) => update({ intensity })}
+            className={fieldClass}
+          />
+        </Field>
+        <div className="mt-3 flex items-center gap-3">
+          <input
+            type="color"
+            aria-label="Light color"
+            value={light.color}
+            onChange={(e) => update({ color: e.target.value })}
+            className="h-8 w-12 cursor-pointer"
+          />
+          <span className="text-xs text-muted">Light color</span>
+        </div>
+      </Section>
+    </>
+  )
 }
 
 export default function PropertiesPanel({
-  objects,
+  level,
   selectedId,
-  updateTransform,
-  updateObjectName,
-  updateObjectColor,
-  updateLightIntensity,
-  updateLightColor,
-  updateObjectTexture,
+  structureName,
+  run,
+  onTexture,
+  onEditIn2D,
 }: PropertiesPanelProps) {
-  const selectedObject = selectedId ? objects.find((o) => o.id === selectedId) : null
+  const item = level.items.find((i) => i.id === selectedId)
+  const light = level.lights.find((g) => g.id === selectedId)
 
-  // Extract material color
-  const getCurrentColorHex = () => {
-    if (!selectedObject) return '#ffffff'
-    let found: string | null = null
-
-    selectedObject.object3d.traverse((child) => {
-      if (found) return
-      if (child instanceof THREE.Mesh && child.material) {
-        const mat = (Array.isArray(child.material) ? child.material[0] : child.material) as
-          { color?: THREE.Color } | undefined
-        if (mat?.color?.isColor) {
-          found = `#${mat.color.getHexString()}`
-        }
-      }
-    })
-    return found || '#ffffff'
+  let body: ReactNode
+  if (item) {
+    body = <ItemProperties item={item} levelId={level.id} run={run} onTexture={onTexture} />
+  } else if (light) {
+    body = <LightProperties light={light} levelId={level.id} run={run} />
+  } else if (structureName) {
+    body = (
+      <div className="rounded-xl bg-surface-2 p-4 text-sm text-muted">
+        <div className="mb-1 font-medium text-ink">{structureName}</div>
+        Walls and floors come from the plan. Change them in the 2D view; your furniture stays where
+        it is.
+        <Button size="sm" className="mt-3" onClick={onEditIn2D}>
+          Edit in 2D
+        </Button>
+      </div>
+    )
+  } else {
+    body = (
+      <div className="rounded-xl bg-surface-2 p-4 text-sm text-muted">
+        Select an object to see its properties.
+      </div>
+    )
   }
-
-  // Extract light intensity
-  const getCurrentIntensity = () => {
-    if (!selectedObject) return 1
-    const val = selectedObject.object3d.userData?.intensity
-    return typeof val === 'number' ? val : 1
-  }
-
-  // Extract light color
-  const getCurrentLightColor = () => {
-    if (!selectedObject) return '#ffffff'
-    const hex = selectedObject.object3d.userData?.lightColor
-    return '#' + (hex || 0xffffff).toString(16).padStart(6, '0')
-  }
-
-  const isLight = selectedObject?.object3d?.userData?.isLight === true
 
   return (
-    <div
-      key={selectedId || 'empty-panel'}
-      className="space-y-4 transition-opacity duration-300 ease-in-out"
-    >
-      <h3 className="font-semibold text-ink mt-6 text-lg">Properties</h3>
-
-      {!selectedObject ? (
-        <div className="p-4 rounded-xl bg-surface-2 text-sm text-muted">
-          Select an object to see its properties.
-        </div>
-      ) : isLocked(selectedObject.object3d) ? (
-        <div className="p-4 rounded-xl bg-surface-2 text-sm text-muted">
-          <div className="mb-1 font-medium text-ink">{selectedObject.name}</div>
-          Walls and floors come from the 2D plan. Change them in the 2D editor, then convert again —
-          your furniture stays where it is.
-        </div>
-      ) : (
-        <>
-          {/* NAME */}
-          <div className="bg-surface-2 rounded-xl p-4 border border-solid border-line">
-            <h4 className="text-sm font-medium text-ink-soft mb-2">Name</h4>
-            <input
-              type="text"
-              value={selectedObject.name}
-              onChange={(e) => updateObjectName?.(selectedId!, e.target.value)}
-              className="w-full p-2 rounded-lg border border-solid border-line bg-field/60 text-ink text-sm outline-none focus:border-primary"
-            />
-          </div>
-
-          {/* COLOR (material) */}
-          {!isLight && (
-            <div className="bg-surface-2 rounded-xl p-4 border border-solid border-line">
-              <h4 className="text-sm font-medium text-ink-soft mb-2">Color</h4>
-              <div className="flex items-center space-x-3">
-                <input
-                  type="color"
-                  value={getCurrentColorHex()}
-                  onChange={(e) => updateObjectColor?.(selectedId!, e.target.value)}
-                  className="w-12 h-8 cursor-pointer"
-                />
-                <span className="text-xs text-muted">Material color</span>
-              </div>
-            </div>
-          )}
-
-          {/* TEXTURE UPLOAD */}
-          {!isLight && (
-            <div className="bg-surface-2 rounded-xl p-4 border border-solid border-line">
-              <h4 className="text-sm font-medium text-ink-soft mb-2">Texture (Diffuse)</h4>
-
-              <div className="flex items-center gap-2">
-                <input
-                  id="texture-upload"
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] || null
-                    if (updateObjectTexture && selectedId) {
-                      updateObjectTexture(selectedId, file)
-                    }
-                    ;(e.target as HTMLInputElement).value = ''
-                  }}
-                  className="text-sm text-ink-soft cursor-pointer"
-                />
-              </div>
-
-              {/* Remove texture */}
-              <button
-                onClick={() => updateObjectTexture?.(selectedId!, null)}
-                className="mt-3 cursor-pointer rounded-md border-0 bg-danger/90 px-3 py-1 text-xs font-semibold text-white hover:bg-danger"
-              >
-                Remove Texture
-              </button>
-            </div>
-          )}
-
-          {/* POSITION */}
-          <div className="bg-surface-2 rounded-xl p-4 border border-solid border-line">
-            <h4 className="text-sm font-medium text-ink-soft mb-3">Position</h4>
-            <div className="grid grid-cols-3 gap-2">
-              {(['x', 'y', 'z'] as TransformAxis[]).map((axis) => (
-                <div key={axis} className="relative">
-                  <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted">
-                    {axis.toUpperCase()}
-                  </span>
-                  <input
-                    type="number"
-                    step={0.1}
-                    value={Number(selectedObject.object3d.position[axis]).toFixed(2)}
-                    onChange={(e) =>
-                      updateTransform(
-                        selectedId!,
-                        'position',
-                        axis,
-                        parseFloat(e.target.value) || 0,
-                      )
-                    }
-                    className="w-full py-1.5 pl-6 pr-2 text-right rounded-lg border border-solid border-line bg-field/60 text-ink text-sm outline-none focus:border-primary"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* SCALE */}
-          <div className="bg-surface-2 rounded-xl p-4 border border-solid border-line">
-            <h4 className="text-sm font-medium text-ink-soft mb-3">Scale</h4>
-
-            <input
-              type="number"
-              step={0.1}
-              value={selectedObject.object3d.scale.x.toFixed(2)}
-              onChange={(e) =>
-                ['x', 'y', 'z'].forEach((axis) =>
-                  updateTransform(
-                    selectedId!,
-                    'scale',
-                    axis as TransformAxis,
-                    parseFloat(e.target.value) || 1,
-                  ),
-                )
-              }
-              className="w-full p-2 mb-2 rounded-lg border border-solid border-line bg-field/60 text-ink text-sm outline-none focus:border-primary"
-            />
-
-            <input
-              type="range"
-              min="0.1"
-              max="10"
-              step="0.1"
-              value={selectedObject.object3d.scale.x}
-              onChange={(e) =>
-                ['x', 'y', 'z'].forEach((axis) =>
-                  updateTransform(
-                    selectedId!,
-                    'scale',
-                    axis as TransformAxis,
-                    parseFloat(e.target.value),
-                  ),
-                )
-              }
-              className="w-full accent-primary cursor-pointer"
-            />
-          </div>
-
-          {/* LIGHT SETTINGS */}
-          {isLight && (
-            <div className="bg-surface-2 rounded-xl p-4 border border-solid border-line">
-              <h4 className="text-sm font-medium text-ink-soft mb-3">Light Settings</h4>
-
-              {/* INTENSITY */}
-              <label className="text-xs text-ink-soft block mb-2">Intensity</label>
-              <div className="flex items-center space-x-3 mb-4">
-                <input
-                  type="range"
-                  min="0"
-                  max="10"
-                  step="0.1"
-                  value={getCurrentIntensity()}
-                  onChange={(e) => updateLightIntensity?.(selectedId!, parseFloat(e.target.value))}
-                  className="flex-1 cursor-pointer accent-primary"
-                />
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  max="10"
-                  value={parseFloat(getCurrentIntensity().toFixed(1))}
-                  onChange={(e) =>
-                    updateLightIntensity?.(selectedId!, parseFloat(e.target.value) || 0)
-                  }
-                  className="w-16 p-2 text-right rounded-lg border border-solid border-line bg-field/60 text-ink text-sm outline-none focus:border-primary"
-                />
-              </div>
-
-              {/* LIGHT COLOR */}
-              <label className="text-xs text-ink-soft">Light Color</label>
-              <div className="flex items-center space-x-3">
-                <input
-                  type="color"
-                  value={getCurrentLightColor()}
-                  onChange={(e) =>
-                    updateLightColor?.(selectedId!, new THREE.Color(e.target.value).getHex())
-                  }
-                  className="w-12 h-8 cursor-pointer"
-                />
-                <span className="text-xs text-muted">Emitted light color</span>
-              </div>
-            </div>
-          )}
-        </>
-      )}
+    <div className="space-y-4">
+      <h3 className="mt-6 text-lg font-semibold text-ink">Properties</h3>
+      {body}
     </div>
   )
 }

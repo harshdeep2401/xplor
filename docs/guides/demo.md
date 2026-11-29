@@ -63,7 +63,8 @@ nvidia-smi -l 1
 1. Click **← Dashboard**.
 2. Click **Import Floor Plan**, enter a name, pick an image, and import.
 3. Show the detected plan in the 2D editor.
-4. Click **Convert to 3D** and show the 3D view.
+4. Click **3D** in the top bar and show the 3D view (the same plan; edits in either view show in
+   both).
 5. Go back to **System status**. The import is listed under **Recent AI calls**.
 
 ## 10. Switch the AI off and on

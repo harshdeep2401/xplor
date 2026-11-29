@@ -1,40 +1,19 @@
-import { expect, type Page } from '@playwright/test'
-import { test, twoRoomCanvas, type Api } from './fixtures'
+import { expect } from '@playwright/test'
+import { test } from './fixtures'
+import { openPlanIn3D, savedItems } from './scene3d'
 
-// The 3D editor's keyboard and export: nudging, copy/paste, delete, the
-// gizmo's W/E/R modes, and downloading a GLB.
+// The 3D view's keyboard and export: nudging, copy/paste, delete, undo, the
+// handles' W/E/R modes, and downloading a GLB.
 
-interface SavedAsset {
-  name?: string
-  transform: { position: { x: number; y: number; z: number } }
-}
-
-async function savedAssets(api: Api, projectId: string) {
-  return ((await api.scene(projectId))?.assets ?? []) as unknown as SavedAsset[]
-}
-
-async function save(page: Page) {
-  const nav = page.getByRole('navigation')
-  await nav.getByRole('button', { name: 'Save' }).click()
-  await expect(nav.getByText('Saved')).toBeVisible({ timeout: 20_000 })
-}
-
-test('nudge with the arrow keys (it stays on the floor), copy, paste, delete', async ({
+test('nudge with the arrow keys (it stays on the floor), copy, paste, delete, undo', async ({
   page,
   api,
   user: _user,
   consoleErrors,
 }) => {
-  const projectId = await api.createProject({ name: 'Keys' })
-  await api.saveCanvas(projectId, twoRoomCanvas)
-  await api.convert(projectId)
-  await page.goto(`/editor/3d/${projectId}`)
-  const objects = page.getByRole('heading', { name: 'Objects' }).locator('..')
-  await expect(objects.getByRole('button', { name: 'Floor: Living room' })).toBeVisible()
+  const { projectId, objects, suggestions, room } = await openPlanIn3D(page, api)
 
   // Add the first living-room suggestion; it's selected once added.
-  const suggestions = page.getByRole('region', { name: 'Suggestions' })
-  const room = suggestions.getByRole('combobox', { name: 'Room' })
   await room.selectOption(
     (await room.locator('option', { hasText: 'Living room' }).getAttribute('value'))!,
   )
@@ -42,23 +21,28 @@ test('nudge with the arrow keys (it stays on the floor), copy, paste, delete', a
   const name = ((await add.getAttribute('aria-label')) ?? '').replace(/^Add /, '')
   await add.click()
   await expect(objects.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
-  await save(page)
-  const [placed] = await savedAssets(api, projectId)
+  await expect
+    .poll(async () => (await savedItems(api, projectId)).length, { timeout: 15_000 })
+    .toBe(1)
+  const [placed] = await savedItems(api, projectId)
 
   // Three nudges right: 15 cm along x, still standing on the floor.
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
-  await save(page)
-  const [nudged] = await savedAssets(api, projectId)
-  expect(nudged.transform.position.x).toBeCloseTo(placed.transform.position.x + 0.15, 3)
-  expect(nudged.transform.position.y).toBeCloseTo(0, 5)
-  expect(nudged.transform.position.z).toBeCloseTo(placed.transform.position.z, 5)
+  await expect
+    .poll(async () => (await savedItems(api, projectId))[0].position.x, { timeout: 15_000 })
+    .toBeCloseTo(placed.position.x + 0.15, 3)
+  const [nudged] = await savedItems(api, projectId)
+  expect(nudged.position.elevation).toBeCloseTo(0, 5)
+  expect(nudged.position.y).toBeCloseTo(placed.position.y, 5)
 
-  // Copy, paste (selects the copy), delete the copy.
+  // Copy, paste (selects the copy), delete the copy, undo the delete.
   await page.keyboard.press('Control+c')
   await page.keyboard.press('Control+v')
   await expect(objects.getByRole('button', { name })).toHaveCount(2)
   await page.keyboard.press('Delete')
   await expect(objects.getByRole('button', { name })).toHaveCount(1)
+  await page.keyboard.press('Control+z')
+  await expect(objects.getByRole('button', { name })).toHaveCount(2)
 
   // W / E / R switch what the handles do.
   const modes = page.getByRole('toolbar', { name: 'Transform mode' })
@@ -79,15 +63,7 @@ test('nudge with the arrow keys (it stays on the floor), copy, paste, delete', a
 })
 
 test('export the scene as a named GLB file', async ({ page, api, user: _user }) => {
-  const projectId = await api.createProject({ name: 'Export' })
-  await api.saveCanvas(projectId, twoRoomCanvas)
-  await api.convert(projectId)
-  await page.goto(`/editor/3d/${projectId}`)
-  await expect(
-    page.getByRole('heading', { name: 'Objects' }).locator('..').getByRole('button', {
-      name: 'Floor: Bedroom',
-    }),
-  ).toBeVisible()
+  await openPlanIn3D(page, api)
 
   await page.getByRole('button', { name: 'Export as GLB' }).click()
   const dialog = page.getByRole('dialog', { name: 'Export Scene as GLB' })

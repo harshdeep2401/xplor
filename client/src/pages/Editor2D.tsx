@@ -1,13 +1,13 @@
-// The 2D floor-plan editor: a view of the project's home document (F9), like
-// the 3D editor. This page only wires the pieces together:
-//   document & history  pages/home/useHomeDocument (commands from @xplor/home)
-//   behaviour           pages/editor2d/* (project + autosave, selection,
-//                       viewport, pointer tools, shortcuts, export...)
+// The 2D view of the editor page (pages/EditorPage): the floor plan of the
+// project's home document (F9). It only wires the pieces together:
+//   document & history  from the page (pages/home/useHomeDocument, commands
+//                       from @xplor/home), shared with the 3D view
+//   behaviour           pages/editor2d/* (selection, viewport, pointer tools,
+//                       shortcuts, export...)
 //   rendering           components/Editor2D/* (top bar, tools, Konva stage,
 //                       properties sidebar)
 //   pure logic          editor/plan2d (snapping, drawing tools) and @xplor/home
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import Konva from 'konva'
 import { describeLevel, type HomeCommand } from '@xplor/home'
 import type { ImportResult } from '../types/api'
@@ -19,8 +19,7 @@ import ToolPalette from '../components/Editor2D/ToolPalette'
 import PlanStage from '../components/Editor2D/PlanStage'
 import PropertiesSidebar from '../components/Editor2D/PropertiesSidebar'
 import type { ObjectInteraction } from '../components/Editor2D/shapes/interaction'
-import { useHomeDocument } from './home/useHomeDocument'
-import { useProject2D } from './editor2d/useProject2D'
+import type { EditorViewProps } from './EditorPage'
 import { useSelection } from './editor2d/useSelection'
 import { useViewport } from './editor2d/useViewport'
 import { useMeasureTools } from './editor2d/useMeasureTools'
@@ -35,19 +34,18 @@ import '../styles/editor.css'
 // Trackpads report tiny finger movements while clicking; treat them as clicks.
 Konva.dragDistance = 5
 
-function Editor2D() {
-  const { projectId } = useParams()
-  const navigate = useNavigate()
-  const location = useLocation()
-  const [importResult, setImportResult] = useState<ImportResult | null>(
-    (location.state as { importResult?: ImportResult } | null)?.importResult ?? null,
-  )
+function Editor2D({
+  project,
+  editor,
+  saveStatus,
+  onBack,
+  viewToggle,
+  importResult: initialImportResult,
+}: EditorViewProps & { importResult: ImportResult | null }) {
+  const [importResult, setImportResult] = useState(initialImportResult)
 
-  // The home document; every change to it is a command (@xplor/home).
-  const editor = useHomeDocument()
+  // Every change to the document is a command (@xplor/home).
   const { dispatch } = editor
-  const doc = useProject2D(projectId, editor)
-  const { project } = doc
   // The level shown (the first; more levels come later).
   const level = editor.doc.levels[0]
   const shownLevel = editor.shown.levels[0]
@@ -57,10 +55,10 @@ function Editor2D() {
   const view = useMemo(
     () =>
       planViewOf(editor.doc, {
-        canvasWidth: project?.canvasWidth ?? 1000,
-        canvasHeight: project?.canvasHeight ?? 1000,
-        type: project?.type,
-        scalePixelsPerMeter: project?.scalePixelsPerMeter,
+        canvasWidth: project.canvasWidth,
+        canvasHeight: project.canvasHeight,
+        type: project.type,
+        scalePixelsPerMeter: project.scalePixelsPerMeter,
       }),
     [editor.doc, project],
   )
@@ -71,24 +69,24 @@ function Editor2D() {
 
   const [activeTool, setActiveTool] = useState<Tool>('select')
   const stageRef = useRef<Konva.Stage | null>(null)
-  const viewport = useViewport(
-    project ? { canvasWidth: view.board.width, canvasHeight: view.board.height } : null,
-    stageRef,
+  const { width: boardWidth, height: boardHeight } = view.board
+  const board = useMemo(
+    () => ({ canvasWidth: boardWidth, canvasHeight: boardHeight }),
+    [boardWidth, boardHeight],
   )
+  const viewport = useViewport(board, stageRef)
 
   // Trace layer (uploaded floor plan).
-  const traceImage = useTraceImage(project?.floorPlanUrl)
+  const traceImage = useTraceImage(project.floorPlanUrl)
   const [showTrace, setShowTrace] = useState(true)
   const [traceOpacity, setTraceOpacity] = useState(0.5)
 
   const pointer = usePlanPointer({ level, view, activeTool, editor, selection, measure })
-  const exportPng = useExportPng(
-    stageRef,
-    project
-      ? { name: project.name, canvasWidth: view.board.width, canvasHeight: view.board.height }
-      : null,
-    { id: selection.selectedId, set: selection.setSelectedId },
-  )
+  const exportPlan = useMemo(() => ({ name: project.name, ...board }), [project.name, board])
+  const exportPng = useExportPng(stageRef, exportPlan, {
+    id: selection.selectedId,
+    set: selection.setSelectedId,
+  })
 
   const { setSelectedId, clearSelection } = selection
   const undo = useCallback(() => {
@@ -147,18 +145,6 @@ function Editor2D() {
     return run(command)
   }
 
-  if (doc.loadError) {
-    return (
-      <div className="editor-loading">
-        <p>{doc.loadError}</p>
-        <button className="topbar-btn" onClick={() => navigate('/dashboard')}>
-          Back to Dashboard
-        </button>
-      </div>
-    )
-  }
-  if (!project || !editor.loaded) return <div className="editor-loading">Loading Project...</div>
-
   const ctx: ObjectInteraction = {
     onObjectClick: pointer.onObjectClick,
     draggable: (id) =>
@@ -174,8 +160,9 @@ function Editor2D() {
     <div className="editor-container">
       <Topbar2D
         projectName={project.name}
-        saveStatus={doc.saveStatus}
-        onBack={() => navigate('/dashboard')}
+        saveStatus={saveStatus}
+        onBack={onBack}
+        viewToggle={viewToggle}
         pixelsPerMetre={Number(view.ppm.toFixed(2))}
         onPixelsPerMetreChange={(ppm) => {
           if (ppm > 0) rescalePlan(view.ppm / ppm)
@@ -198,7 +185,6 @@ function Editor2D() {
         onZoomOut={() => viewport.zoomBy(1 / 1.2)}
         onFit={viewport.fitToScreen}
         onExport={exportPng}
-        onConvert={() => void doc.convertTo3D()}
       />
 
       {importResult && (

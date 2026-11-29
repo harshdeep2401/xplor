@@ -81,11 +81,6 @@ export class Api {
     expect(res.status()).toBe(200)
   }
 
-  async convert(projectId: string) {
-    const res = await this.request.post(`${API_URL}/projects/${projectId}/convert`)
-    expect(res.status()).toBe(201)
-  }
-
   // The 2D drawing as saved (canvas-v2).
   async canvas(projectId: string): Promise<SavedCanvas> {
     const res = await this.request.get(`${API_URL}/projects/${projectId}`)
@@ -110,11 +105,10 @@ export class Api {
     expect(saved.status(), await saved.text()).toBe(200)
   }
 
-  // The 3D scene as saved (scene-v1), or null before the first conversion.
-  async scene(projectId: string): Promise<SavedScene | null> {
-    const res = await this.request.get(`${API_URL}/projects/${projectId}/scene`)
-    if (res.status() === 404) return null
-    return ((await res.json()) as { scene: { sceneData: SavedScene } }).scene.sceneData
+  // The view the project opens in next time.
+  async setView(projectId: string, view: '2d' | '3d') {
+    const res = await this.request.put(`${API_URL}/projects/${projectId}/view`, { data: { view } })
+    expect(res.status()).toBe(200)
   }
 }
 
@@ -123,12 +117,6 @@ export interface SavedCanvas {
   walls?: { id: string; start: { x: number; y: number }; end: { x: number; y: number } }[]
   openings?: { type: 'door' | 'window'; wallId: string }[]
   labels?: { text: string }[]
-}
-
-export interface SavedScene {
-  walls: unknown[]
-  rooms?: { id: string; name?: string; type: string }[]
-  assets?: { name?: string; catalogId?: string; roomId?: string }[]
 }
 
 // Sign the browser in as `user` before any page script runs: the session

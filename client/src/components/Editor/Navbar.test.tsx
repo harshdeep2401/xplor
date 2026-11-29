@@ -32,6 +32,13 @@ describe('editor Navbar', () => {
     }
   })
 
+  test('shows the view switch and disables undo/redo with nothing to undo', () => {
+    renderNavbar({ viewToggle: <span>switch</span>, canUndo: false, canRedo: false })
+    expect(screen.getByText('switch')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
+  })
+
   test('save status: spinner while saving, then a label', () => {
     const { rerender } = render(
       <Navbar
@@ -40,10 +47,10 @@ describe('editor Navbar', () => {
         onUndo={vi.fn()}
         onRedo={vi.fn()}
         onVrPreview={vi.fn()}
-        saveStatus="saving"
+        saveStatus="Saving..."
       />,
     )
-    expect(screen.getByText('Saving…')).toBeInTheDocument()
+    expect(screen.getByText('Saving...')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Back to dashboard' })).not.toBeInTheDocument()
 
@@ -54,9 +61,9 @@ describe('editor Navbar', () => {
         onUndo={vi.fn()}
         onRedo={vi.fn()}
         onVrPreview={vi.fn()}
-        saveStatus="error"
+        saveStatus="Error saving"
       />,
     )
-    expect(screen.getByText('Save failed')).toHaveClass('text-danger')
+    expect(screen.getByText('Error saving')).toHaveClass('text-danger')
   })
 })

@@ -1,18 +1,18 @@
 import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three-stdlib'
-import type { SceneObject } from '../../types/scene'
 import { resolveServerUrl } from '../../services/serverUrl'
 import { DEFAULT_ASSET_SIZE_M, MAX_PLAUSIBLE_SIZE_M, MIN_PLAUSIBLE_SIZE_M } from '../utils/scale'
-import { setMeta, type PlacedMeta, type Size3 } from './objectMeta'
+import type { Size3 } from '@xplor/home'
 
-// Placed objects (models and primitives) share one structure:
+// Placed items (models and primitives) share one structure in the 3D view
+// (editor/home3d/homeScene):
 //
-//   wrapper Group  ← the asset's transform (position on the floor, rotation, scale)
+//   wrapper Group  ← the item's transform (position, rotation, scale)
 //     └ content    ← fitted so it measures exactly baseSize metres, with its
 //                    bottom-centre at the wrapper's origin
 //
 // so a saved transform means the same thing whatever units the model file was
-// authored in, and position.y = 0 means "standing on the floor".
+// authored in, and elevation 0 means "standing on the floor".
 
 // One download per model URL; each placement gets its own copy.
 const gltfCache = new Map<string, Promise<GLTF>>()
@@ -79,38 +79,26 @@ export function fitToSize(content: THREE.Object3D, size: Size3): void {
   content.updateMatrixWorld(true)
 }
 
-function wrap(content: THREE.Object3D, name: string, meta: PlacedMeta): SceneObject {
-  const wrapper = new THREE.Group()
-  wrapper.name = name
-  wrapper.add(content)
-  setMeta(wrapper, meta)
-  return { id: crypto.randomUUID(), name, object3d: wrapper }
+export interface ModelContent {
+  content: THREE.Object3D
+  animations: THREE.AnimationClip[]
 }
 
-export interface ModelOptions {
-  // GLB URL (relative server paths like /static/... are resolved).
-  source: string
-  name: string
-  catalogId?: string
-  // Real-world size to fit to. Omitted → guessed from the file (guessBaseSize).
-  baseSize?: Size3
+// A placed model's own copy of a GLB (relative server paths like /static/...
+// are resolved), not yet fitted to a size.
+export async function modelContent(source: string): Promise<ModelContent> {
+  const gltf = await loadGltf(resolveServerUrl(source))
+  return {
+    content: cloneWithOwnMaterials(gltf.scene),
+    animations: (gltf.animations ?? []).map((a) => a.clone()),
+  }
 }
 
-// Load a GLB as ONE placed object (the whole file, not one object per child),
-// fitted to its real-world size.
-export async function createModelObject(opts: ModelOptions): Promise<SceneObject> {
-  const gltf = await loadGltf(resolveServerUrl(opts.source))
-  const content = cloneWithOwnMaterials(gltf.scene)
-  const baseSize = opts.baseSize ?? guessBaseSize(measure(content))
-  fitToSize(content, baseSize)
-  const obj = wrap(content, opts.name, {
-    kind: 'model',
-    source: opts.source,
-    catalogId: opts.catalogId,
-    baseSize,
-  })
-  if (gltf.animations?.length) obj.animations = gltf.animations.map((a) => a.clone())
-  return obj
+// The real-world size to give a model file of unknown size (an upload or a
+// catalog entry without dimensions): see guessBaseSize.
+export async function modelBaseSize(source: string): Promise<Size3> {
+  const { content } = await modelContent(source)
+  return guessBaseSize(measure(content))
 }
 
 export type PrimitiveShape = 'cube' | 'sphere'
@@ -121,7 +109,7 @@ const PRIMITIVE_COLOURS: Record<PrimitiveShape, number> = {
 }
 
 // A 1 m cube or 1 m-diameter sphere standing on the floor.
-export function createPrimitiveObject(shape: PrimitiveShape): SceneObject {
+export function primitiveContent(shape: PrimitiveShape): THREE.Object3D {
   const geometry =
     shape === 'cube' ? new THREE.BoxGeometry(1, 1, 1) : new THREE.SphereGeometry(0.5, 32, 32)
   const mesh = new THREE.Mesh(
@@ -131,6 +119,5 @@ export function createPrimitiveObject(shape: PrimitiveShape): SceneObject {
   mesh.position.y = 0.5
   mesh.castShadow = true
   mesh.receiveShadow = true
-  const name = shape === 'cube' ? 'Cube' : 'Sphere'
-  return wrap(mesh, name, { kind: 'primitive', source: shape })
+  return mesh
 }

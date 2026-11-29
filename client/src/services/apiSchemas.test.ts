@@ -1,7 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
-  activeSceneResponse,
   assetsResponse,
   parseResponse,
   suggestionsResponse,
@@ -52,18 +51,4 @@ test('suggestions need a placement for every item', () => {
   const { placement: _, ...unplaced } = suggestion
   const bad = { recommender: 'rules-v1', rooms: [{ ...room, suggestions: [unplaced] }] }
   assert.throws(() => parseResponse(suggestionsResponse, bad, 'x'))
-})
-
-test('a saved scene may have no metadata, or a partial grid', () => {
-  const bare = parseResponse(activeSceneResponse, { scene: { version: 3, sceneData: {} } }, 'x')
-  assert.equal(bare.scene.metadata, undefined)
-  const withGrid = parseResponse(
-    activeSceneResponse,
-    { scene: { version: 1, sceneData: {}, metadata: { grid: { width: 12 } } } },
-    'x',
-  )
-  assert.equal(withGrid.scene.metadata?.grid?.width, 12)
-  assert.throws(() =>
-    parseResponse(activeSceneResponse, { scene: { version: '1', sceneData: {} } }, 'x'),
-  )
 })

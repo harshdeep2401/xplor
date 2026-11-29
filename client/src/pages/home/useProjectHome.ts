@@ -1,26 +1,40 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import type { HomeV1 } from '@xplor/home'
 import apiClient from '../../services/apiClient'
 import { documentResponse, documentSavedResponse, parseResponse } from '../../services/apiSchemas'
 import { getApiErrorCode, getApiErrorMessage } from '../../services/errors'
 import { toast } from '../../components/toast/toast'
-import type { HomeEditor } from '../home/useHomeDocument'
-import type { Editor2DProject } from './types'
+import type { HomeEditor } from './useHomeDocument'
 
 // Autosave waits this long after the last edit.
 const AUTOSAVE_DELAY_MS = 1500
 
-// The project behind the 2D editor: loading its home document into the editor
-// (useHomeDocument), autosave (PUT /document with the version it was loaded
-// at), and converting to 3D. A save that finds the project changed elsewhere
-// (409) never overwrites it: the user is asked to reload.
-export function useProject2D(
+export type View = '2d' | '3d'
+
+// What the editors need to know about the project besides its document.
+export interface ProjectInfo {
+  name: string
+  type?: '2d' | '3d'
+  // The 2D board in board pixels (its scale is the document's trace).
+  canvasWidth: number
+  canvasHeight: number
+  // The project's legacy scale, used when a document has no trace.
+  scalePixelsPerMeter?: number
+  // Uploaded floor-plan image (Path B), drawn 1:1 on the board under the plan.
+  floorPlanUrl?: string | null
+}
+
+// The project behind the editor page (both views): loading its home document
+// into the editor (useHomeDocument), autosave (PUT /document with the version
+// it was loaded at), and the view it opens in (`lastView`, saved when the user
+// switches). A save that finds the project changed elsewhere (409) never
+// overwrites it: the user is asked to reload.
+export function useProjectHome(
   projectId: string | undefined,
   { doc, reset, loaded }: Pick<HomeEditor, 'doc' | 'reset' | 'loaded'>,
 ) {
-  const navigate = useNavigate()
-  const [project, setProject] = useState<Editor2DProject | null>(null)
+  const [project, setProject] = useState<ProjectInfo | null>(null)
+  const [view, setViewState] = useState<View>('2d')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState('Saved')
   // The version the next save is made against.
@@ -36,13 +50,14 @@ export function useProject2D(
     const load = async () => {
       try {
         const [{ data: p }, { data: d }] = await Promise.all([
-          apiClient.get<{ project: Editor2DProject }>(`/projects/${projectId}`),
+          apiClient.get<{ project: ProjectInfo }>(`/projects/${projectId}`),
           apiClient.get<unknown>(`/projects/${projectId}/document`),
         ])
         const loadedDoc = parseResponse(documentResponse, d, 'project document')
         versionRef.current = loadedDoc.version
         savedRef.current = loadedDoc.document
         setProject(p.project)
+        setViewState(loadedDoc.lastView)
         reset(loadedDoc.document)
       } catch (error) {
         const message = getApiErrorMessage(error, 'Could not open this project.')
@@ -105,18 +120,20 @@ export function useProject2D(
     return () => clearTimeout(timer)
   }, [doc, saveDocument, project, loaded])
 
-  // Save, then open the 3D editor (the old one converts the saved plan).
-  const convertTo3D = useCallback(async () => {
-    if (!(await saveDocument(doc))) return
-    setSaveStatus('Converting…')
-    try {
-      await apiClient.post(`/projects/${projectId}/convert`)
-      navigate(`/editor/3d/${projectId}`)
-    } catch (error) {
-      setSaveStatus('Convert failed')
-      toast.error(getApiErrorMessage(error, 'Could not convert the plan to 3D. Please try again.'))
-    }
-  }, [projectId, doc, saveDocument, navigate])
+  // Save now (the Save button), without waiting for autosave.
+  const saveNow = useCallback(() => saveDocument(doc), [saveDocument, doc])
 
-  return { project, loadError, saveStatus, convertTo3D }
+  // Switch views; the project opens in this one next time. Remembering it is
+  // best effort: failing to do so never blocks the switch.
+  const setView = useCallback(
+    (next: View) => {
+      setViewState(next)
+      apiClient.put(`/projects/${projectId}/view`, { view: next }).catch(() => {})
+    },
+    [projectId],
+  )
+
+  return { project, view, setView, loadError, saveStatus, saveNow }
 }
+
+export type ProjectHome = ReturnType<typeof useProjectHome>

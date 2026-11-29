@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import * as THREE from 'three'
+import { emptyHome } from '@xplor/home'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import Toolbar from './Toolbar'
 import SceneList from './SceneList'
@@ -71,23 +71,66 @@ describe('Toolbar', () => {
 })
 
 describe('SceneList', () => {
-  const objects = ['Sofa', 'Wall n1'].map((name, i) => ({
-    id: `o${i}`,
-    name,
-    object3d: new THREE.Group(),
-  }))
+  const level = {
+    ...emptyHome({ wallHeight: 2.7 }).levels[0],
+    items: [
+      {
+        id: 'o0',
+        name: 'Sofa',
+        kind: 'model' as const,
+        source: '/static/sofa.glb',
+        baseSize: { x: 2, y: 1, z: 1 },
+        position: { x: 0, y: 0, elevation: 0 },
+        rotation: { x: 0, y: 0, z: 0 },
+        scale: { x: 1, y: 1, z: 1 },
+      },
+      {
+        id: 'o2',
+        kind: 'primitive' as const,
+        source: 'cube',
+        baseSize: { x: 1, y: 1, z: 1 },
+        position: { x: 3, y: 0, elevation: 0 },
+        rotation: { x: 0, y: 0, z: 0 },
+        scale: { x: 1, y: 1, z: 1 },
+      },
+    ],
+    lights: [
+      {
+        id: 'o1',
+        type: 'point' as const,
+        position: { x: 0, y: 0, elevation: 1.2 },
+        color: '#ffffff',
+        intensity: 3,
+      },
+      {
+        id: 'o3',
+        type: 'spot' as const,
+        position: { x: 1, y: 0, elevation: 2 },
+        color: '#ffffff',
+        intensity: 3,
+      },
+    ],
+  }
 
-  test('lists objects, marks the selected one, and selects on click', async () => {
+  test('lists furniture and lights, marks the selected one, and selects on click', async () => {
     const onSelect = vi.fn()
-    render(<SceneList objects={objects} selectedId="o1" onSelect={onSelect} />)
-    expect(screen.getByRole('button', { name: 'Wall n1' })).toHaveAttribute('aria-pressed', 'true')
+    render(<SceneList level={level} selectedId="o1" onSelect={onSelect} />)
+    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Sofa' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Object' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Spotlight' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Sofa' }))
     expect(onSelect).toHaveBeenCalledWith('o0')
   })
 
   test('an empty scene explains how to add things', () => {
-    render(<SceneList objects={[]} selectedId={null} onSelect={vi.fn()} />)
+    render(
+      <SceneList
+        level={emptyHome({ wallHeight: 2.7 }).levels[0]}
+        selectedId={null}
+        onSelect={vi.fn()}
+      />,
+    )
     expect(screen.getByText(/Nothing in the scene yet/)).toBeInTheDocument()
   })
 })

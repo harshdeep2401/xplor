@@ -292,7 +292,6 @@ describe('Topbar2D, tools and import banner', () => {
       onZoomOut: vi.fn(),
       onFit: vi.fn(),
       onExport: vi.fn(),
-      onConvert: vi.fn(),
     }
     render(
       <Topbar2D
@@ -306,6 +305,7 @@ describe('Topbar2D, tools and import banner', () => {
         canUndo
         canRedo={false}
         zoomPercent={30}
+        viewToggle={<span>view switch</span>}
         {...h}
         {...props}
       />,
@@ -317,6 +317,7 @@ describe('Topbar2D, tools and import banner', () => {
     const h = topbar()
     expect(screen.getByRole('status')).toHaveTextContent('Saved')
     expect(screen.getByText('30%')).toBeInTheDocument()
+    expect(screen.getByText('view switch')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
     for (const [name, fn] of [
@@ -326,7 +327,6 @@ describe('Topbar2D, tools and import banner', () => {
       ['Zoom Out', h.onZoomOut],
       ['Fit', h.onFit],
       ['Export', h.onExport],
-      ['Convert to 3D', h.onConvert],
     ] as const) {
       await userEvent.click(screen.getByRole('button', { name }))
       expect(fn).toHaveBeenCalledOnce()

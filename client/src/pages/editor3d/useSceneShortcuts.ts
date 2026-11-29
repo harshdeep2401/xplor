@@ -1,103 +1,154 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { HomeCommand, Level } from '@xplor/home'
 import type { TransformMode } from '../../components/Editor/EditorCanvas'
-import { useKeyboardShortcuts, deleteObject } from '../../editor'
-import { isLocked } from '../../editor/scene/objectMeta'
-import { keepInRoom, type RoomSize } from '../../editor/scene/room'
-import type { SceneObject } from '../../types/scene'
-import type { SceneState } from './types'
+import { duplicateCommand } from '../../editor/plan2d/plan2d'
+import { pasteStep } from '../editor2d/useSelection'
 
 // Arrow-key nudge in metres (Shift: bigger steps, and up/down move vertically).
 const NUDGE_M = 0.05
 const NUDGE_FAST_M = 0.2
-// A pasted copy lands this far (metres) from the original along x and z.
-const PASTE_OFFSET_M = 0.5
 
 const TRANSFORM_KEYS: Record<string, TransformMode> = { w: 'translate', e: 'rotate', r: 'scale' }
 
-// The 3D editor's keyboard: undo/redo, delete, copy/paste, arrow-key nudges
-// (everything kept inside the room), and W/E/R for the gizmo's mode. Walls and
-// floors (locked) can't be copied or moved. Returns the gizmo mode.
-export function useSceneShortcuts({
-  scene,
-  history,
-  room,
-}: {
-  scene: SceneState
-  history: { undo: () => void; redo: () => void }
-  room: RoomSize
-}) {
-  const clipboardRef = useRef<SceneObject | null>(null)
+interface ShortcutDeps {
+  // The level as committed.
+  level: Level
+  selectedId: string | null
+  setSelectedId: (id: string | null) => void
+  run: (command: HomeCommand) => boolean
+  undo: () => void
+  redo: () => void
+}
+
+// The 3D view's keyboard, each edit one command: undo/redo, delete, copy and
+// paste, arrow-key nudges, W/E/R for the handles' mode and Esc to deselect.
+// Only furniture and lights are edited here: walls belong to the plan (2D).
+// The listener is registered once and reads the latest state from a ref.
+export function useSceneShortcuts(deps: ShortcutDeps) {
   // What the handles on the selected object do (W / E / R, like most 3D tools).
   const [transformMode, setTransformMode] = useState<TransformMode>('translate')
+  const clipboardRef = useRef<{ level: Level; id: string; pastes: number } | null>(null)
+  const latest = useRef(deps)
+  useLayoutEffect(() => {
+    latest.current = deps
+  })
+
+  // The selected item or light, if that's what is selected.
+  const editable = () => {
+    const { level, selectedId } = latest.current
+    if (!selectedId) return null
+    const item = level.items.find((i) => i.id === selectedId)
+    if (item) return { kind: 'item' as const, item }
+    const light = level.lights.find((g) => g.id === selectedId)
+    return light ? { kind: 'light' as const, light } : null
+  }
 
   const deleteSelected = () => {
-    scene.setObjects((prev) => deleteObject(prev, scene.selectedId))
-    scene.setSelectedId(null)
+    const { level, run, setSelectedId } = latest.current
+    const target = editable()
+    if (!target) return
+    const id = target.kind === 'item' ? target.item.id : target.light.id
+    if (run({ type: 'removeObjects', levelId: level.id, ids: [id] })) setSelectedId(null)
   }
 
   const copy = () => {
-    const selected = scene.objects.find((obj) => obj.id === scene.selectedId)
-    if (selected && !isLocked(selected.object3d)) clipboardRef.current = selected
+    const target = editable()
+    if (!target) return
+    const id = target.kind === 'item' ? target.item.id : target.light.id
+    clipboardRef.current = { level: latest.current.level, id, pastes: 0 }
   }
 
   const paste = () => {
-    const source = clipboardRef.current
-    if (!source) return
-    const object3d = source.object3d.clone(true)
-    object3d.position.x += PASTE_OFFSET_M
-    object3d.position.z += PASTE_OFFSET_M
-    keepInRoom(object3d, room)
-    const pasted: SceneObject = {
-      id: crypto.randomUUID(),
-      name: source.name,
-      object3d,
-      animations: source.animations?.map((a) => a.clone()),
+    const clip = clipboardRef.current
+    if (!clip) return
+    const step = pasteStep(clip.level, [clip.id])
+    const copied = duplicateCommand(clip.level, [clip.id], step * (clip.pastes + 1))
+    if (!copied) return
+    // Pasted onto the level shown now.
+    const { level, run, setSelectedId } = latest.current
+    const command: HomeCommand =
+      copied.command.type === 'batch'
+        ? {
+            ...copied.command,
+            commands: copied.command.commands.map((c) => ({ ...c, levelId: level.id })),
+          }
+        : copied.command
+    if (run(command)) {
+      clip.pastes += 1
+      setSelectedId(copied.ids[0])
     }
-    scene.setObjects((prev) => [...prev, pasted])
-    scene.setSelectedId(pasted.id)
   }
 
-  useKeyboardShortcuts({
-    onUndo: history.undo,
-    onRedo: history.redo,
-    onDelete: deleteSelected,
-    onCopy: copy,
-    onPaste: paste,
-    onMoveObject: (direction, e) => {
-      const selected = scene.objects.find((obj) => obj.id === scene.selectedId)
-      if (!selected || isLocked(selected.object3d)) return
-      // Move it here, once. (Mutating inside a setObjects updater would move it
-      // twice under StrictMode, which runs updaters twice.)
-      const step = e.shiftKey ? NUDGE_FAST_M : NUDGE_M
-      const p = selected.object3d.position
-      if (direction === 'up') {
-        if (e.shiftKey) p.y += step
-        else p.z -= step
-      } else if (direction === 'down') {
-        if (e.shiftKey) p.y -= step
-        else p.z += step
-      } else if (direction === 'left') {
-        p.x -= step
+  const nudge = (key: string, fast: boolean) => {
+    const target = editable()
+    if (!target) return
+    const { level, run } = latest.current
+    const step = fast ? NUDGE_FAST_M : NUDGE_M
+    const vertical = fast && (key === 'ArrowUp' || key === 'ArrowDown')
+    if (vertical) {
+      const dz = key === 'ArrowUp' ? step : -step
+      if (target.kind === 'item') {
+        const p = target.item.position
+        run({
+          type: 'transformItem',
+          levelId: level.id,
+          id: target.item.id,
+          position: { ...p, elevation: Math.max(0, p.elevation + dz) },
+        })
       } else {
-        p.x += step
+        const p = target.light.position
+        run({
+          type: 'updateLight',
+          levelId: level.id,
+          id: target.light.id,
+          patch: { position: { ...p, elevation: Math.max(0, p.elevation + dz) } },
+        })
       }
-      keepInRoom(selected.object3d, room)
-      // A new wrapper so React (and the undo history) see the change.
-      scene.setObjects((prev) => prev.map((obj) => (obj === selected ? { ...obj } : obj)))
-    },
-  })
+      return
+    }
+    const dx = key === 'ArrowLeft' ? -step : key === 'ArrowRight' ? step : 0
+    const dy = key === 'ArrowUp' ? -step : key === 'ArrowDown' ? step : 0
+    const id = target.kind === 'item' ? target.item.id : target.light.id
+    run({ type: 'moveObjects', levelId: level.id, ids: [id], dx, dy })
+  }
 
-  // W = move, E = rotate, R = resize (ignored while typing in a field).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement).tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      if (e.ctrlKey || e.metaKey || e.altKey) return
-      const mode = TRANSFORM_KEYS[e.key.toLowerCase()]
-      if (mode) setTransformMode(mode)
+      const el = e.target as HTMLElement
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return
+      if (el.isContentEditable) return
+      const ctrl = e.ctrlKey || e.metaKey
+      const key = e.key.toLowerCase()
+      const { undo, redo, setSelectedId } = latest.current
+
+      if (ctrl && key === 'z') {
+        e.preventDefault()
+        if (e.shiftKey) redo()
+        else undo()
+      } else if (ctrl && key === 'y') {
+        e.preventDefault()
+        redo()
+      } else if (ctrl && key === 'c') {
+        copy()
+      } else if (ctrl && key === 'v') {
+        e.preventDefault()
+        paste()
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault()
+        deleteSelected()
+      } else if (e.key === 'Escape') {
+        setSelectedId(null)
+      } else if (e.key.startsWith('Arrow')) {
+        e.preventDefault()
+        nudge(e.key, e.shiftKey)
+      } else if (!ctrl && !e.altKey && TRANSFORM_KEYS[key]) {
+        setTransformMode(TRANSFORM_KEYS[key])
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+    // Registered once: everything it reads comes from `latest`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return { transformMode, setTransformMode, deleteSelected }

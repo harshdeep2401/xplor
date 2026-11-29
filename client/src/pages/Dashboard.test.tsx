@@ -107,11 +107,11 @@ describe('Dashboard project list', () => {
     )
   })
 
-  test('opens a project in the editor for its type', async () => {
+  test('opens a project in the editor', async () => {
     listProjects([project(), project({ id: 'p2', name: 'Loft B', type: '3d' })])
     renderDashboard()
     await userEvent.click(await screen.findByRole('heading', { name: 'Loft B' }))
-    expect(screen.getByTestId('where')).toHaveTextContent('/editor/3d/p2')
+    expect(screen.getByTestId('where')).toHaveTextContent('/editor/p2')
   })
 })
 
@@ -139,17 +139,22 @@ describe('Dashboard create dialogs', () => {
     await userEvent.type(h, '800')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create Project' }))
 
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/editor/2d/new2d'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/editor/new2d'))
     expect(sent).toEqual({ name: 'My plan', canvasWidth: 1200, canvasHeight: 800, type: '2d' })
   })
 
-  test('creates a 3D project and passes the room size on to the editor', async () => {
+  test('creates a 3D project as an empty room of the chosen size', async () => {
     listProjects([])
     let sent: unknown
+    let document: unknown
     server.use(
       http.post(`${API}/projects`, async ({ request }) => {
         sent = await request.json()
         return HttpResponse.json({ project: project({ id: 'new3d', type: '3d' }) }, { status: 201 })
+      }),
+      http.put(`${API}/projects/new3d/document`, async ({ request }) => {
+        document = await request.json()
+        return HttpResponse.json({ version: 1 })
       }),
     )
     renderDashboard()
@@ -167,10 +172,12 @@ describe('Dashboard create dialogs', () => {
     await userEvent.type(within(dialog).getByLabelText('Project name'), ' 3D')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create Project' }))
 
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/editor/3d/new3d'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/editor/new3d'))
     expect(sent).toMatchObject({ canvasWidth: 6, canvasHeight: 4, type: '3d' })
-    expect(screen.getByTestId('where')).toHaveTextContent('"gridWidth":6')
-    expect(screen.getByTestId('where')).toHaveTextContent('"height":2.7')
+    expect(document).toMatchObject({
+      version: 0,
+      document: { levels: [{ wallHeight: 2.7, area: { width: 6, length: 4 } }] },
+    })
   })
 
   test('a failed create shows the error and stays on the dashboard', async () => {
@@ -276,7 +283,7 @@ describe('Dashboard floor-plan import', () => {
 
     await waitFor(() => expect(within(dialog).getByRole('progressbar')).toHaveValue(25))
     // The second poll comes a second later.
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/editor/2d/imp1'), {
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/editor/imp1'), {
       timeout: 4000,
     })
     expect(screen.getByTestId('where')).toHaveTextContent('"wallCount":7')
@@ -313,7 +320,7 @@ describe('Dashboard floor-plan import', () => {
     await userEvent.upload(within(dialog).getByLabelText(/Floor-plan image/), png())
     await userEvent.click(within(dialog).getByRole('button', { name: 'Import' }))
 
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/editor/2d/imp2'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/editor/imp2'))
     expect(screen.getByTestId('where')).toHaveTextContent('AI service is offline')
   })
 

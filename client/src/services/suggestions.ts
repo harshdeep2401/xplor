@@ -1,16 +1,17 @@
 import apiClient from './apiClient'
-import type { SceneV1 } from '../editor/persist/sceneV1'
+import type { HomeV1 } from '@xplor/home'
 import { parseResponse, suggestionsResponse, type RoomSuggestions } from './apiSchemas'
 
 export type { FurnitureSuggestion, RoomSuggestions } from './apiSchemas'
 
-// POST /api/projects/:id/suggestions: furniture for each room of `scene`.
+// POST /api/projects/:id/suggestions: furniture for each room of `home` (its
+// first level), as it is now: unsaved edits count.
 export async function fetchSuggestions(
   projectId: string,
-  scene: SceneV1,
+  home: HomeV1,
 ): Promise<RoomSuggestions[]> {
   const { data } = await apiClient.post<unknown>(`/projects/${projectId}/suggestions`, {
-    scene,
+    home,
   })
   return parseResponse(suggestionsResponse, data, 'suggestions list').rooms
 }

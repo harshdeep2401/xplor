@@ -4,6 +4,7 @@ import ErrorBoundary from './components/ErrorBoundary'
 import PageLoader from './components/PageLoader'
 import Home from './pages/Home'
 import { ProtectedRoute, RedirectIfAuthenticated } from './components/routing/guards'
+import LegacyEditorRedirect from './components/routing/LegacyEditorRedirect'
 
 // The landing page loads with the app; every other page is downloaded the
 // first time it's opened, so visitors don't pay for the editors (three.js,
@@ -11,8 +12,7 @@ import { ProtectedRoute, RedirectIfAuthenticated } from './components/routing/gu
 const Login = lazy(() => import('./pages/Login'))
 const Signup = lazy(() => import('./pages/Signup'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
-const Editor2D = lazy(() => import('./pages/Editor2D'))
-const Editor3D = lazy(() => import('./pages/Editor'))
+const EditorPage = lazy(() => import('./pages/EditorPage'))
 const SystemStatus = lazy(() => import('./pages/SystemStatus'))
 const Account = lazy(() => import('./pages/Account'))
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
@@ -71,21 +71,16 @@ function App() {
             }
           />
           <Route
-            path="/editor/2d/:projectId"
+            path="/editor/:projectId"
             element={
               <ProtectedRoute>
-                <Editor2D />
+                <EditorPage />
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/editor/3d/:projectId"
-            element={
-              <ProtectedRoute>
-                <Editor3D />
-              </ProtectedRoute>
-            }
-          />
+          {/* The old per-view links. */}
+          <Route path="/editor/2d/:projectId" element={<LegacyEditorRedirect />} />
+          <Route path="/editor/3d/:projectId" element={<LegacyEditorRedirect />} />
         </Routes>
       </Suspense>
     </ErrorBoundary>

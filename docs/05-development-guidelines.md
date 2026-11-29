@@ -449,17 +449,16 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
 - **Editor code is layered; keep page files thin.** A page wires pieces together and holds little logic:
   - *pure logic* (no React): `client/src/editor/` — e.g. `editor/plan2d/plan2d.ts` (2D tools in
     metres), `editor/scene/*`, each with a `*.test.ts`; document rules and commands in `@xplor/home`;
-  - *state and behaviour* (hooks, one concern each): `client/src/pages/editor2d/` — project loading
-    and autosave, undo history, selection, viewport, pointer tools, shortcuts, export — and
-    `client/src/pages/editor3d/` — scene load/save, suggestions, placing objects, keyboard, exports;
+  - *state and behaviour* (hooks, one concern each): `client/src/pages/home/` — the document and its
+    undo history (`useHomeDocument`), loading, autosave and the view a project opens in
+    (`useProjectHome`) — `client/src/pages/editor2d/` — selection, viewport, pointer tools,
+    shortcuts, export — and `client/src/pages/editor3d/` — the scene objects, suggestions, placing
+    things, keyboard, exports;
   - *rendering*: `client/src/components/Editor2D/` — top bar, tool palette, properties sidebar, and
     the Konva stage with one file per kind of shape (`shapes/`); `client/src/components/Editor/` for 3D.
-  - Room bounds for 3D objects go through `editor/scene/room.ts` (`keepInRoom` works from the object's
-    real bounding box — furniture's origin is its base). Never mutate objects inside a `setObjects`
-    updater: React runs updaters twice in development; change the object first, then set state.
-  - The 3D canvas (`components/Editor/EditorCanvas.tsx`) is thin: grid geometry (`editor/scene/grid.ts`),
-    camera framing (`camera.ts`), collision rules (`collision.ts`) and screen-to-scene picking
-    (`pick.ts`) are pure modules in `editor/scene/`, each with a test.
+  - The 3D canvas (`components/Editor/EditorCanvas.tsx`) is thin: grid geometry (`editor/scene/grid.ts`)
+    and screen-to-scene picking (`pick.ts`) are pure modules in `editor/scene/`, each with a test;
+    room bounds and collisions are document rules in `@xplor/home`, not 3D code.
   - The dashboard follows the same split: hooks in `pages/dashboard/` (`useProjects`,
     `useProjectActions`, `importResult.ts`), rendering in `components/dashboard/` (project grid and
     the three dialogs). End-to-end tests that need floor-plan detection use the fake AI service
@@ -506,6 +505,22 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     become part of the document must be plain `{ x, y }`: the schemas are strict and refuse extra
     keys. Furniture shows as its footprint (`itemSolid`), red when in a conflict. Never change the
     document any other way: add a command in `@xplor/home` (with a test in its `apply.test.ts`).
+  - **One editor page, two views** (H4). `/editor/:projectId` (`pages/EditorPage.tsx`) loads the
+    document once (`useHomeDocument` + `useProjectHome`) and shows `pages/Editor2D` or
+    `pages/Editor3D` with a 2D / 3D switch in the top bar (`components/Editor/ViewToggle`): one
+    document, one undo history, so an edit in either view shows in the other and Ctrl+Z works from
+    both. The project opens in the view it was left in (`PUT /:id/view`). `/editor/2d/:id` and
+    `/editor/3d/:id` redirect there. The 3D view never holds state of its own: `editor/home3d/
+    homeScene.ts` (`HomeScene`) reconciles three.js objects FROM the document (walls and floors
+    rebuilt from `homeToSceneV1` when the plan changes; one wrapper per item or light, kept by id;
+    models load asynchronously into their wrapper, a failed one shows as a red box of its size).
+    The reconcile runs inside the canvas (`EditorCanvas`), so an object and the handles on it change
+    in the same render. The handles move the live object as a preview (`transformCommand` in
+    `editor/home3d/placement.ts` → `preview`); a refused move puts it back (`HomeScene.sync`), and
+    letting go dispatches the last allowed command. Toolbar, library drops, suggestions, imports,
+    the properties panel and the keyboard each dispatch commands; new furniture goes to the free
+    spot nearest where it was asked for (`freeSpotNear`). World coordinates are the plan's: plan
+    (x, y) = world (x, z), no recentring.
   - Cross-cutting server services: `services/errorTracking/` (Sentry, `reportError`),
     `services/rateLimitStore.ts` (memory or Redis counts for the limiters in `middleware/security.ts`),
     `services/audit.ts` (security events into `AuditLog`). `server/instrument.ts` is imported first by

@@ -1,13 +1,12 @@
 import * as THREE from 'three'
 import type { SceneObject } from '../../types/scene'
 import { computeWallPieces } from './wallPieces'
-import { setMeta } from './objectMeta'
 import type { SceneV1, SceneV1Room, SceneV1Wall } from '../../types/contracts'
 
-// Builds editor SceneObjects (Three.js meshes) from a canonical scene-v1 payload
-// produced by the backend converter: each wall becomes a group of boxes with its
-// door/window openings carved out, and each room a flat floor. Placed assets and
-// lights are loaded separately (editor/persist/sceneV1.ts).
+// Builds the walls and floors of the 3D view (Three.js meshes) from a scene-v1
+// (derived from the home document by @xplor/home homeToSceneV1): each wall
+// becomes a group of boxes with its door/window openings carved out, and each
+// room a flat floor. Items and lights are built by editor/home3d/homeScene.
 
 // The parts of scene-v1 we render. Read defensively: the payload comes from
 // storage, so any part may be missing.
@@ -23,10 +22,8 @@ export function buildSceneObjectsFromSceneV1(scene: unknown): SceneObject[] {
   const walls = s.walls ?? []
   const wallColor = s.materials?.[0]?.color ?? FALLBACK_WALL_COLOR
 
-  // Import rule: recentre the plan so its footprint sits over the world origin.
-  // scene-v1 coordinates are absolute (canvas top-left → metres), so a plan drawn
-  // anywhere but the canvas corner would otherwise load offset from the grid/camera.
-  const centre = planCentre(walls)
+  // World coordinates are the plan's own (plan x, y = world x, z): no recentring.
+  const centre = { x: 0, z: 0 }
 
   const wallObjects: SceneObject[] = walls.map((wall) => {
     const material = new THREE.MeshStandardMaterial({ color: wallColor })
@@ -65,7 +62,6 @@ export function buildSceneObjectsFromSceneV1(scene: unknown): SceneObject[] {
       group.add(mesh)
     }
 
-    setMeta(group, { kind: 'wall', refId: wall.id })
     return { id: wall.id, name: `Wall ${wall.id}`, object3d: group }
   })
 
@@ -170,59 +166,6 @@ function buildFloor(room: SceneV1Room, centre: { x: number; z: number }): SceneO
   mesh.rotation.x = Math.PI / 2
   mesh.position.y = FLOOR_Y
 
-  setMeta(mesh, { kind: 'floor', refId: room.id })
   const label = room.name ? `Floor: ${room.name}` : `Floor ${room.id}`
   return { id: room.id, name: label, object3d: mesh }
-}
-
-interface WallBBox {
-  minX: number
-  maxX: number
-  minZ: number
-  maxZ: number
-}
-
-// XZ bounding box of all wall endpoints, or null for an empty plan.
-function wallBBox(walls: SceneV1Wall[]): WallBBox | null {
-  if (walls.length === 0) return null
-  let minX = Infinity
-  let maxX = -Infinity
-  let minZ = Infinity
-  let maxZ = -Infinity
-  for (const w of walls) {
-    for (const p of [w.start, w.end]) {
-      if (p.x < minX) minX = p.x
-      if (p.x > maxX) maxX = p.x
-      if (p.z < minZ) minZ = p.z
-      if (p.z > maxZ) maxZ = p.z
-    }
-  }
-  return { minX, maxX, minZ, maxZ }
-}
-
-// XZ bounding-box centre of all wall endpoints (origin for an empty plan).
-function planCentre(walls: SceneV1Wall[]): { x: number; z: number } {
-  const b = wallBBox(walls)
-  if (!b) return { x: 0, z: 0 }
-  return { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 }
-}
-
-// Real-world footprint of a converted plan (metres): X-extent (width), Z-extent
-// (length), and the tallest wall (height). Null for a plan with no walls. Used to
-// size the 3D editor's grid/room to the plan (Rule 3), instead of a fixed default.
-export function planBoundsFromSceneV1(
-  scene: unknown,
-): { width: number; length: number; height: number } | null {
-  const s = (scene ?? {}) as RenderedScene
-  const walls = s.walls ?? []
-  const b = wallBBox(walls)
-  if (!b) return null
-  const height = walls.reduce((max, w) => Math.max(max, w.height), 0)
-  return { width: b.maxX - b.minX, length: b.maxZ - b.minZ, height }
-}
-
-// Centre of the plan in absolute scene-v1 coordinates: the editor shows the plan
-// shifted by this much so it sits over the origin. Origin for a plan with no walls.
-export function planCentreFromSceneV1(scene: unknown): { x: number; z: number } {
-  return planCentre(((scene ?? {}) as SceneV1).walls ?? [])
 }

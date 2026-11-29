@@ -1,0 +1,281 @@
+import { describe, expect, test, vi } from 'vitest'
+import * as THREE from 'three'
+import { emptyHome, type HomeV1, type Item, type Light } from '@xplor/home'
+import { HomeScene, type HomeSceneDeps } from './homeScene'
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+const sofa: Item = {
+  id: 'sofa',
+  name: 'Sofa',
+  kind: 'model',
+  source: '/static/sofa.glb',
+  baseSize: { x: 2, y: 0.8, z: 1 },
+  position: { x: 1, y: 2, elevation: 0 },
+  rotation: { x: 0, y: 0.5, z: 0 },
+  scale: { x: 1, y: 1, z: 1 },
+}
+
+const bulb: Light = {
+  id: 'bulb',
+  type: 'point',
+  position: { x: 0, y: 0, elevation: 2 },
+  color: '#ff0000',
+  intensity: 4,
+}
+
+// A 4 × 3 m room with its name.
+function home(change: Partial<HomeV1['levels'][0]> = {}): HomeV1 {
+  const base = emptyHome({ wallHeight: 2.5 })
+  const w = (id: string, x1: number, y1: number, x2: number, y2: number) => ({
+    id,
+    start: { x: x1, y: y1 },
+    end: { x: x2, y: y2 },
+    thickness: 0.1,
+  })
+  return {
+    ...base,
+    levels: [
+      {
+        ...base.levels[0],
+        walls: [w('n', 0, 0, 4, 0), w('e', 4, 0, 4, 3), w('s', 4, 3, 0, 3), w('w', 0, 3, 0, 0)],
+        labels: [{ id: 'l', position: { x: 2, y: 1.5 }, text: 'Study' }],
+        ...change,
+      },
+    ],
+  }
+}
+
+const box = () =>
+  new THREE.Mesh(
+    new THREE.BoxGeometry(2, 2, 2),
+    new THREE.MeshStandardMaterial({ color: 0x777777 }),
+  )
+
+function setup(overrides: Partial<HomeSceneDeps> = {}) {
+  const deps: HomeSceneDeps = {
+    loadContent: vi.fn(async () => ({ content: box() })),
+    loadTexture: vi.fn(async () => new THREE.Texture()),
+    onLoadError: vi.fn(),
+    ...overrides,
+  }
+  return { scene: new HomeScene(deps), deps }
+}
+
+const meshOf = (obj: THREE.Object3D | null) => {
+  let found: THREE.Mesh | null = null
+  obj?.traverse((c) => {
+    if (!found && (c as THREE.Mesh).isMesh) found = c as THREE.Mesh
+  })
+  return found as unknown as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+}
+
+describe('HomeScene: walls and floors', () => {
+  test('built from the plan, pickable, named, and rebuilt only when the plan changes', () => {
+    const { scene } = setup()
+    scene.update(home())
+    const ids = scene.pickables().map((p) => p.id)
+    expect(ids).toEqual(expect.arrayContaining(['n', 'e', 's', 'w', 'room-1']))
+    expect(scene.kindOf('n')).toBe('structure')
+    expect(scene.structureName('room-1')).toBe('Floor: Study')
+    expect(scene.structureName('nope')).toBeNull()
+    expect(scene.kindOf('nope')).toBeNull()
+
+    const wall = scene.pickables().find((p) => p.id === 'n')!.object3d
+    scene.update(home({ items: [sofa] }))
+    expect(scene.pickables().find((p) => p.id === 'n')!.object3d).toBe(wall)
+
+    scene.update(home({ wallHeight: 3 }))
+    const rebuilt = scene.pickables().find((p) => p.id === 'n')!.object3d
+    expect(rebuilt).not.toBe(wall)
+    expect(wall.parent).toBeNull()
+  })
+})
+
+describe('HomeScene: items', () => {
+  test('one wrapper per item, placed at once; its model fitted to its size when loaded', async () => {
+    const { scene, deps } = setup()
+    scene.update(home({ items: [sofa] }))
+    const obj = scene.objectOf('sofa')!
+    expect(scene.kindOf('sofa')).toBe('item')
+    expect(obj.name).toBe('Sofa')
+    expect(obj.position.toArray()).toEqual([1, 0, 2])
+    expect(obj.rotation.y).toBe(0.5)
+    expect(obj.children).toHaveLength(0)
+
+    await flush()
+    expect(obj.children).toHaveLength(1)
+    const size = new THREE.Box3().setFromObject(obj.children[0]).getSize(new THREE.Vector3())
+    expect(size.x).toBeCloseTo(2)
+    expect(size.y).toBeCloseTo(0.8)
+    expect(size.z).toBeCloseTo(1)
+
+    // Moving it rewrites the transform; nothing reloads.
+    scene.update(home({ items: [{ ...sofa, position: { x: 3, y: 1, elevation: 0.5 } }] }))
+    expect(scene.objectOf('sofa')).toBe(obj)
+    expect(obj.position.toArray()).toEqual([3, 0.5, 1])
+    expect(deps.loadContent).toHaveBeenCalledTimes(1)
+    expect(scene.objects()).toEqual([{ id: 'sofa', name: 'Sofa', object3d: obj }])
+  })
+
+  test('a new source reloads; a load overtaken by another is dropped', async () => {
+    const slow: ((v: { content: THREE.Object3D }) => void)[] = []
+    const { scene } = setup({
+      loadContent: vi.fn(() => new Promise<{ content: THREE.Object3D }>((r) => slow.push(r))),
+    })
+    scene.update(home({ items: [sofa] }))
+    scene.update(home({ items: [{ ...sofa, source: '/static/other.glb' }] }))
+    const first = box()
+    slow[0]({ content: first })
+    const second = box()
+    slow[1]({ content: second })
+    await flush()
+    const obj = scene.objectOf('sofa')!
+    expect(obj.children).toEqual([second])
+    expect(first.parent).toBeNull()
+  })
+
+  test('removed items go; a load finishing after the removal is dropped', async () => {
+    let finish: (v: { content: THREE.Object3D }) => void = () => {}
+    const { scene } = setup({
+      loadContent: vi.fn(() => new Promise<{ content: THREE.Object3D }>((r) => (finish = r))),
+    })
+    scene.update(home({ items: [sofa] }))
+    const obj = scene.objectOf('sofa')!
+    scene.update(home())
+    expect(scene.objectOf('sofa')).toBeNull()
+    expect(obj.parent).toBeNull()
+    finish({ content: box() })
+    await flush()
+    expect(obj.children).toHaveLength(0)
+  })
+
+  test("a model that can't be loaded shows as a box of its size, and says so", async () => {
+    const { scene, deps } = setup({
+      loadContent: vi.fn(async () => Promise.reject(new Error('404'))),
+    })
+    scene.update(home({ items: [{ ...sofa, name: undefined }] }))
+    await flush()
+    expect(deps.onLoadError).toHaveBeenCalledWith('Object')
+    const { parameters } = meshOf(scene.objectOf('sofa')).geometry as THREE.BoxGeometry
+    expect(parameters).toMatchObject({ width: 2, height: 0.8, depth: 1 })
+  })
+
+  test('colour and texture are applied; taking the colour off reloads the model', async () => {
+    const { scene, deps } = setup()
+    scene.update(home({ items: [{ ...sofa, color: '#00ff00', textureUrl: '/t.png' }] }))
+    await flush()
+    const obj = scene.objectOf('sofa')!
+    expect(meshOf(obj).material.color.getHexString()).toBe('00ff00')
+    expect(deps.loadTexture).toHaveBeenCalledWith('/t.png')
+    await flush()
+    expect(meshOf(obj).material.map).toBeInstanceOf(THREE.Texture)
+
+    scene.update(home({ items: [{ ...sofa, color: '#00ff00' }] }))
+    expect(meshOf(obj).material.map).toBeNull()
+
+    scene.update(home({ items: [sofa] }))
+    expect(deps.loadContent).toHaveBeenCalledTimes(2)
+    await flush()
+    expect(meshOf(obj).material.color.getHexString()).toBe('777777')
+  })
+
+  test('a texture that arrives after it was changed again is dropped; a failed one is reported', async () => {
+    let deliver: (t: THREE.Texture) => void = () => {}
+    const { scene, deps } = setup({
+      loadTexture: vi.fn((url: string) =>
+        url === '/bad.png'
+          ? Promise.reject(new Error('404'))
+          : new Promise<THREE.Texture>((r) => (deliver = r)),
+      ),
+    })
+    scene.update(home({ items: [sofa] }))
+    await flush()
+    scene.update(home({ items: [{ ...sofa, textureUrl: '/a.png' }] }))
+    scene.update(home({ items: [{ ...sofa, textureUrl: '/bad.png' }] }))
+    const late = new THREE.Texture()
+    const dispose = vi.spyOn(late, 'dispose')
+    deliver(late)
+    await flush()
+    expect(dispose).toHaveBeenCalled()
+    expect(meshOf(scene.objectOf('sofa')).material.map).toBeFalsy()
+    expect(deps.onLoadError).toHaveBeenCalledWith('the texture of Sofa')
+  })
+
+  test('a lamp carries a light', async () => {
+    const { scene } = setup()
+    scene.update(home({ items: [{ ...sofa, name: 'Floor lamp' }] }))
+    await flush()
+    const lamp = scene.objectOf('sofa')!.getObjectByName('lamp-light')
+    expect(lamp).toBeInstanceOf(THREE.PointLight)
+    expect(lamp!.position.y).toBeCloseTo(0.95)
+  })
+
+  test('sync puts a moved object back where the document has it', () => {
+    const { scene } = setup()
+    scene.update(home({ items: [sofa], lights: [bulb] }))
+    const obj = scene.objectOf('sofa')!
+    obj.position.set(9, 9, 9)
+    scene.sync('sofa')
+    expect(obj.position.toArray()).toEqual([1, 0, 2])
+    scene.objectOf('bulb')!.position.set(5, 5, 5)
+    scene.sync('bulb')
+    expect(scene.objectOf('bulb')!.position.toArray()).toEqual([0, 2, 0])
+    scene.sync('nothing')
+  })
+})
+
+describe('HomeScene: lights', () => {
+  test('a point light with a bulb, updated in place', () => {
+    const { scene } = setup()
+    scene.update(home({ lights: [bulb] }))
+    const obj = scene.objectOf('bulb')!
+    expect(scene.kindOf('bulb')).toBe('light')
+    const light = obj.children.find((c) => c instanceof THREE.PointLight) as THREE.PointLight
+    expect(light.intensity).toBe(4)
+    expect(light.color.getHexString()).toBe('ff0000')
+    scene.update(home({ lights: [{ ...bulb, intensity: 1, color: '#0000ff' }] }))
+    expect(scene.objectOf('bulb')).toBe(obj)
+    expect(light.intensity).toBe(1)
+    expect(light.color.getHexString()).toBe('0000ff')
+  })
+
+  test('a spotlight points at its target (or straight down); a type change rebuilds it', () => {
+    const { scene } = setup()
+    scene.update(home({ lights: [{ ...bulb, type: 'spot' }] }))
+    const obj = scene.objectOf('bulb')!
+    expect(obj.name).toBe('Spotlight')
+    const spot = obj.children.find((c) => c instanceof THREE.SpotLight) as THREE.SpotLight
+    expect(spot.target.position.toArray()).toEqual([0, -1, 0])
+    scene.update(
+      home({ lights: [{ ...bulb, type: 'spot', target: { x: 1, y: 2, elevation: 0 } }] }),
+    )
+    expect(spot.target.position.toArray()).toEqual([1, -2, 2])
+    scene.update(home({ lights: [bulb] }))
+    expect(scene.objectOf('bulb')).not.toBe(obj)
+    expect(scene.objectOf('bulb')!.name).toBe('Light')
+  })
+
+  test('an id that changes kind gets a new object', () => {
+    const { scene } = setup()
+    scene.update(home({ items: [{ ...sofa, id: 'x' }] }))
+    const item = scene.objectOf('x')
+    scene.update(home({ lights: [{ ...bulb, id: 'x' }] }))
+    expect(scene.kindOf('x')).toBe('light')
+    scene.update(home({ items: [{ ...sofa, id: 'x' }] }))
+    expect(scene.kindOf('x')).toBe('item')
+    expect(scene.objectOf('x')).not.toBe(item)
+  })
+})
+
+test('dispose empties the scene; an update afterwards builds it again', () => {
+  const { scene } = setup()
+  scene.update(home({ items: [sofa], lights: [bulb] }))
+  scene.dispose()
+  expect(scene.root.children).toHaveLength(0)
+  expect(scene.pickables()).toEqual([])
+  scene.sync('sofa')
+  scene.update(home({ items: [sofa] }))
+  expect(scene.objectOf('sofa')).not.toBeNull()
+  expect(scene.pickables().length).toBeGreaterThan(1)
+})

@@ -2,8 +2,10 @@ import { useState } from 'react'
 import Button from '../ui/Button'
 import Field from '../ui/Field'
 import Modal from '../ui/Modal'
-import { DEFAULT_ROOM } from '../../editor/scene/room'
 import type { Create3DInput } from '../../pages/dashboard/useProjectActions'
+
+// A new room's size in metres (the wall height matches the server's default).
+const DEFAULT_ROOM = { width: 10, length: 10, height: 2.7 }
 
 interface Create3DModalProps {
   open: boolean
