@@ -491,9 +491,16 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     and screen-to-scene picking (`pick.ts`) are pure modules in `editor/scene/`, each with a test;
     room bounds and collisions are document rules in `@xplor/home`, not 3D code.
   - The dashboard follows the same split: hooks in `pages/dashboard/` (`useProjects`,
-    `useProjectActions`, `importResult.ts`), rendering in `components/dashboard/` (project grid and
-    the three dialogs). End-to-end tests that need floor-plan detection use the fake AI service
-    `client/e2e/fakeAiService.mjs` (started by `playwright.config.ts`).
+    `useProjectActions`, `importResult.ts`, `dxfLayers.ts`), rendering in `components/dashboard/`
+    (project grid and the dialogs). End-to-end tests that need floor-plan detection use the fake AI
+    service `client/e2e/fakeAiService.mjs` (started by `playwright.config.ts`).
+  - **Import Floor Plan takes an image or a CAD drawing.** A `.dxf` goes through two steps in
+    `useProjectActions`: create the project and read the file (`import-dxf` without a mapping), then
+    `CadLayerModal` lets the user say what each layer holds and the units (pre-filled with the
+    server's guesses; the plan's size in metres is shown so wrong units are obvious), and the import
+    runs with that mapping. Cancelling at the layer step deletes the empty project. The editor's
+    `ImportBanner` then says how many walls came in and repeats the import's notes. The e2e journey
+    uses `client/e2e/two-room-flat.dxf`, written by the server's `toDxf(twoRoomFlat())`.
   - Slow work runs as a **job**, not inside a request: the endpoint stores its input, creates a `Job`
     and answers 202; `server/services/jobs/` (`queue.ts` claim/retry/lease, one `*Job.ts` handler per
     job type, `worker.ts`) runs it; the client polls `GET /api/jobs/:id` (`pages/dashboard/pollJob.ts`).

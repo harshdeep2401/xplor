@@ -3,8 +3,9 @@
 If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §P1 (and its "Since F9" note), then this file.
 
-**State:** P1.1–P1.3 committed. P1.4 (DXF import, server) done 2026-11-29, awaiting the user's
-review and commit. Next: P1.5 (DXF import in the client: upload, layer picker, units, e2e).
+**State:** P1.1–P1.4 committed. P1.5 (DXF import in the client) done 2026-11-29, awaiting the
+user's review and commit. **P1 minimum is complete.** Next: the user decides P1.6 (OCR, decision 8:
+"decide after P1.5") or moving on to P2.
 
 ### P1.4 design (as built)
 
@@ -60,7 +61,7 @@ Method: tune thresholds on the **val** split (`D:/TrainXPLOR/data/processed/val`
 | P1.2b Clean-up: thickness classes (one thickness per run), openings snapped onto cleaned walls | ✅ done 2026-11-29 (AI check 102 tests, coverage 94.94%; server check 229 + 5 skipped; test eval below) | `app/services/wall_thickness.py` (exterior = faces outside OR in the plan's thick group; one thickness per wall line and class); detection-v1 wall `exterior` (boolean or null; contract, Pydantic, TS types, README); server `services/converter/fitOpenings.ts` (+ test) called by `detectionToCanvas`; eval column "Exterior right"; `--cleanup` takes int / str settings; coverage `precision = 2`. Rejected: one thickness per class for the whole plan (−0.012 wall F1 on val 100). Not done: metre class values (0.25 / 0.12 m): images have no scale yet (decision 3), so they wait for DXF / calibration. |
 | P1.3 Targets: tune on val, report on test, save baseline, docs/05 | ✅ done 2026-11-29 | Tuning, test reports and baselines were done inside P1.2a / P1.2b; P1.3 settled the count target with the user (accepted at 63%, see decision 1) and recorded the outcome in `docs/06-roadmap.md` §6. No code change. |
 | P1.4 DXF import, server (parse, layers, face-pair merge, units, home-v1, endpoint, tests) | ✅ done 2026-11-29 (server check 253 + 5 skipped; coverage 95.09 / 84.32 / 96.43 / 96.27 → floors raised 93/80/95/95 → 95/84/96/96; prod audit 0) | `services/dxf/{read,summary,build,testing}.ts` + `dxf.test.ts` (18), `types/dxf.d.ts`, `controllers/dxfController.ts`, route in `projectRoutes.ts`, `uploadDxf` + DXF content check in `uploadMiddleware.ts`, `importDxfBody` in `schemas/projects.ts`, integration `tests/integration/dxf.test.ts` (5). Dependency `dxf` 5.3.1. Wall layers capped at 10,000 lines (`DXF_TOO_MANY_LINES`; pairing is quadratic: 6,000 lines ≈ 0.4 s). Not handled yet: polyline bulges (taken as chords), arcs and circles as walls, doors drawn without blocks, nested-block layers (inner entities take the outer INSERT's layer), DWG. NO real CAD export tested (the user has none): fixtures are hand-written DXF text. |
-| P1.5 DXF import, client (upload `.dxf`, layer picker, units override, e2e); full DoD | | |
+| P1.5 DXF import, client (upload `.dxf`, layer picker, units override, e2e); full DoD | ✅ done 2026-11-29 (client check 224 tests, coverage 99.13 / 93.45 / 99.15 / 99.8, build, e2e 28/28; server check 253 + 5 skipped, coverage 95.1 / 84.32 / 96.43 / 96.27) | Import Floor Plan accepts `.dxf` (button "Next"); `useProjectActions` previewCad / importCad / cancelCad; `components/dashboard/CadLayerModal.tsx` (role per layer, units, plan size in metres); `pages/dashboard/dxfLayers.ts` (+ test); `ImportResult` status `cad` + `ImportBanner`; response schemas `dxfSummaryResponse` / `dxfImportedResponse`; Dashboard tests (4 new), e2e journey + `e2e/two-room-flat.dxf`. Found by the e2e: drawn thicknesses carried float noise (0.0999… m for 100 mm); the import now rounds wall thickness to 0.1 mm and the unit test checks exact values. |
 | P1.6 (stretch) OCR | decide after P1.5 | |
 | P1.7 (stretch) DWG | not in beta | |
 

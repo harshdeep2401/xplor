@@ -326,7 +326,10 @@ VR/WebXR preview (keep the stub), template-based generation, AI copilot. Revisit
    48% to 63% and plans at 2× the walls from 9 to 4, one thickness per wall line (unevenness −54%),
    exterior / interior classed right on 91% of wall length, no door or window overhanging its wall.
    Accepted short of the 80% count target (a perfect mask reaches 80%: the rest is the model's
-   errors; model work is outside P1). Next: DXF import (P1.4).
+   errors; model work is outside P1). P1.4–P1.5 (2026-11-29): CAD plans import exactly from ASCII DXF
+   (Import Floor Plan → pick what each layer holds and the units → the plan at its real scale, walls
+   as thick as drawn, doors / windows / room names from their layers); tested on hand-written DXFs
+   only, no real CAD export yet. P1 minimum is complete; OCR (stretch) is the user's call.
 1. Run the root `docker-compose.yml` stack (server + AI) end to end; deploy the server and point it at the
    tunnel; get a domain for a permanent (named) tunnel.
 2. Later: real-world test images (3b.6); tune the vectorizer where the evaluation shows losses (rooms that

@@ -94,3 +94,31 @@ export function parseResponse<S extends z.ZodType>(
   }
   return result.data
 }
+
+// POST /api/projects/:id/import-dxf without a layer choice (P1.4/P1.5): what a
+// CAD drawing holds, so the user can say which layers are walls, doors...
+export const DXF_UNITS = ['mm', 'cm', 'm', 'in', 'ft'] as const
+export const DXF_ROLES = ['walls', 'doors', 'windows', 'labels'] as const
+export const dxfSummaryResponse = z.object({
+  layers: z.array(
+    z.object({
+      name: z.string(),
+      segments: z.number().int().min(0),
+      inserts: z.number().int().min(0),
+      texts: z.number().int().min(0),
+      guess: z.enum(DXF_ROLES).nullable(),
+    }),
+  ),
+  units: z.object({ header: z.enum(DXF_UNITS).nullable(), guess: z.enum(DXF_UNITS) }),
+  size: z.object({ width: z.number(), height: z.number() }),
+})
+export type DxfSummary = z.infer<typeof dxfSummaryResponse>
+export type DxfUnit = (typeof DXF_UNITS)[number]
+export type DxfRole = (typeof DXF_ROLES)[number]
+
+// ...and with one: the stored home and what the import had to leave out.
+export const dxfImportedResponse = z.object({
+  document: homeSchema,
+  version: z.number().int().min(1),
+  notes: z.array(z.string()),
+})

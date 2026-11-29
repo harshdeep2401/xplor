@@ -4,7 +4,14 @@ import { emptyHome } from '@xplor/home'
 import apiClient from '../../services/apiClient'
 import { getApiErrorMessage } from '../../services/errors'
 import { toast } from '../../components/toast/toast'
-import type { FloorPlanUploadResponse, JobSummary, Project } from '../../types/api'
+import type { FloorPlanUploadResponse, ImportResult, JobSummary, Project } from '../../types/api'
+import {
+  dxfImportedResponse,
+  dxfSummaryResponse,
+  parseResponse,
+  type DxfSummary,
+} from '../../services/apiSchemas'
+import { isCadFile, type DxfMapping } from './dxfLayers'
 import { importResultFromJob } from './importResult'
 import { PollTimeoutError, pollJob } from './pollJob'
 
@@ -12,6 +19,14 @@ export interface Create2DInput {
   name: string
   canvasWidth: number
   canvasHeight: number
+}
+
+// A CAD import between its two steps: the project made for it, the file, and
+// what the file holds (for the layer choice).
+export interface CadImport {
+  projectId: string
+  file: File
+  summary: DxfSummary
 }
 
 export interface Create3DInput {
@@ -29,6 +44,8 @@ export function useProjectActions() {
   const [importError, setImportError] = useState<string | null>(null)
   // The detection job while an import runs (null otherwise).
   const [importJob, setImportJob] = useState<JobSummary | null>(null)
+  // A CAD plan waiting for the user's layer choice (null otherwise).
+  const [cad, setCad] = useState<CadImport | null>(null)
   // Stops waiting for a job when the dashboard is left.
   const leaving = useRef(new AbortController())
   useEffect(() => {
@@ -89,6 +106,10 @@ export function useProjectActions() {
       setImportError('Choose a floor-plan image first.')
       return
     }
+    if (isCadFile(file)) {
+      await previewCad(name, file)
+      return
+    }
     const { signal } = leaving.current
     setIsCreating(true)
     setImportError(null)
@@ -137,13 +158,77 @@ export function useProjectActions() {
     }
   }
 
+  // A CAD plan (DXF), step 1: make the project and ask the server what the file
+  // holds, so the user can say which layers are walls, doors... (step 2).
+  const previewCad = async (name: string, file: File) => {
+    setIsCreating(true)
+    setImportError(null)
+    let projectId: string | null = null
+    try {
+      const { data: created } = await apiClient.post<{ project: Project }>('/projects', {
+        name,
+        type: '2d',
+      })
+      projectId = created.project.id
+      const form = new FormData()
+      form.append('file', file)
+      const { data } = await apiClient.post(`/projects/${projectId}/import-dxf`, form)
+      setCad({
+        projectId,
+        file,
+        summary: parseResponse(dxfSummaryResponse, data, 'CAD layer list'),
+      })
+    } catch (error) {
+      if (projectId) await apiClient.delete(`/projects/${projectId}`).catch(() => {})
+      setImportError(getApiErrorMessage(error, 'Could not read the CAD file. Please try again.'))
+    } finally {
+      setIsCreating(false)
+    }
+  }
+
+  // Step 2: import with the chosen layers and units, then open the editor.
+  const importCad = async (mapping: DxfMapping) => {
+    if (!cad) return
+    setIsCreating(true)
+    setImportError(null)
+    try {
+      const form = new FormData()
+      form.append('file', cad.file)
+      form.append('mapping', JSON.stringify(mapping))
+      const { data } = await apiClient.post(`/projects/${cad.projectId}/import-dxf`, form)
+      const imported = parseResponse(dxfImportedResponse, data, 'imported plan')
+      const importResult: ImportResult = {
+        status: 'cad',
+        wallCount: imported.document.levels[0]?.walls.length ?? 0,
+        notes: imported.notes,
+      }
+      setCad(null)
+      navigate(`/editor/${cad.projectId}`, { state: { importResult } })
+    } catch (error) {
+      // The project stays empty: the user can change the choice and try again.
+      setImportError(getApiErrorMessage(error, 'Import failed. Please try again.'))
+    } finally {
+      setIsCreating(false)
+    }
+  }
+
+  // Leaving the layer choice: the project made for it goes again.
+  const cancelCad = () => {
+    if (cad) void apiClient.delete(`/projects/${cad.projectId}`).catch(() => {})
+    setCad(null)
+    setImportError(null)
+  }
+
   return {
     isCreating,
     importError,
     importJob,
+    cad,
     clearImportError: () => setImportError(null),
     create2D,
     create3D,
     importFloorPlan,
+    importCad,
+    cancelCad,
   }
 }

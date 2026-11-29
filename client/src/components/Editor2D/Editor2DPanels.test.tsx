@@ -363,6 +363,17 @@ describe('Topbar2D, tools and import banner', () => {
     expect(screen.getByText(/Detected 1 wall from your floor plan/)).toBeInTheDocument()
     rerender(<ImportBanner result={{ status: 'failed', error: 'timeout' }} onDismiss={onDismiss} />)
     expect(screen.getByText(/Wall detection failed \(timeout\)/)).toBeInTheDocument()
+    rerender(
+      <ImportBanner
+        result={{ status: 'cad', wallCount: 12, notes: ['2 short unpaired lines were left out.'] }}
+        onDismiss={onDismiss}
+      />,
+    )
+    expect(
+      screen.getByText(
+        'Imported 12 walls from your CAD drawing, at its real scale. 2 short unpaired lines were left out.',
+      ),
+    ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(onDismiss).toHaveBeenCalledOnce()
   })

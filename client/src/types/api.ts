@@ -34,7 +34,10 @@ export interface FloorPlanUploadResponse {
 // Outcome of a floor-plan import, handed to the 2D editor via router state so it
 // can tell the user what happened.
 export type ImportResult =
-  { status: 'completed'; wallCount: number } | { status: 'failed'; error: string }
+  | { status: 'completed'; wallCount: number }
+  | { status: 'failed'; error: string }
+  // A CAD (DXF) plan: exact geometry at its real scale, and what was left out.
+  | { status: 'cad'; wallCount: number; notes: string[] }
 
 // GET /api/system/status — the System Status page (pages/SystemStatus.tsx).
 export interface AiRoute {

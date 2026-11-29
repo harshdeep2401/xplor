@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from './fixtures'
 
 // A 1 × 1 px PNG: the fake AI service ignores the pixels.
@@ -69,7 +70,7 @@ test('imports a floor plan: the detected walls land in the 2D editor', async ({
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Project name').fill('Scanned plan')
   await expect(dialog.getByRole('button', { name: 'Import' })).toBeDisabled()
-  await dialog.getByLabel('Floor-plan image').setInputFiles({
+  await dialog.getByLabel('Floor plan').setInputFiles({
     name: 'plan.png',
     mimeType: 'image/png',
     buffer: PNG,
@@ -89,7 +90,7 @@ test('shows the detection progress while a slow plan is processed', async ({ pag
   await page.goto('/dashboard')
   await page.getByRole('heading', { name: 'Import Floor Plan' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Floor-plan image').setInputFiles({
+  await dialog.getByLabel('Floor plan').setInputFiles({
     name: 'slow-plan.png',
     mimeType: 'image/png',
     buffer: PNG,
@@ -115,7 +116,7 @@ test('a plan with no detectable walls still opens the editor, and says why', asy
   await page.goto('/dashboard')
   await page.getByRole('heading', { name: 'Import Floor Plan' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Floor-plan image').setInputFiles({
+  await dialog.getByLabel('Floor plan').setInputFiles({
     name: 'blank.png',
     mimeType: 'image/png',
     buffer: PNG,
@@ -131,7 +132,7 @@ test('rejects a file that is not an image and leaves no project behind', async (
   await page.goto('/dashboard')
   await page.getByRole('heading', { name: 'Import Floor Plan' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Floor-plan image').setInputFiles({
+  await dialog.getByLabel('Floor plan').setInputFiles({
     name: 'notes.png',
     mimeType: 'image/png',
     buffer: Buffer.from('this is not a png'),
@@ -143,4 +144,44 @@ test('rejects a file that is not an image and leaves no project behind', async (
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await page.reload()
   await expect(page.getByText('No projects yet')).toBeVisible()
+})
+
+// A CAD plan: an 8 x 5 m flat in mm, walls drawn as two faces, a door and a
+// window block, two room names (written by server/services/dxf/testing.ts,
+// toDxf(twoRoomFlat())).
+const DXF = readFileSync(new URL('./two-room-flat.dxf', import.meta.url))
+
+test('imports a CAD plan: pick the layers, the exact plan lands in the 2D editor', async ({
+  page,
+  user,
+  api,
+}) => {
+  void user
+  await page.goto('/dashboard')
+  await page.getByRole('heading', { name: 'Import Floor Plan' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Project name').fill('CAD flat')
+  await dialog.getByLabel('Floor plan').setInputFiles({
+    name: 'flat.dxf',
+    mimeType: 'application/octet-stream',
+    buffer: DXF,
+  })
+  await dialog.getByRole('button', { name: 'Next' }).click()
+
+  const layers = page.getByRole('dialog', { name: 'Import CAD Plan' })
+  await expect(layers.getByLabel('Use of layer A-WALL')).toHaveValue('walls')
+  await expect(layers.getByLabel('Use of layer A-DOOR')).toHaveValue('doors')
+  await expect(layers.getByLabel('Use of layer A-GLAZ')).toHaveValue('windows')
+  await expect(layers.getByLabel('Use of layer A-FURN')).toHaveValue('ignore')
+  await expect(layers.getByLabel('Drawing units')).toHaveValue('mm')
+  await expect(layers.getByText(/the plan is 8\.0 × 5\.0 m/)).toBeVisible()
+  await layers.getByRole('button', { name: 'Import' }).click()
+
+  await expect(page).toHaveURL(/\/editor\/[\w-]+$/)
+  await expect(page.getByText(/from your CAD drawing, at its real scale/)).toBeVisible()
+  const id = page.url().split('/').pop()!
+  const level = await api.level(id)
+  expect([...new Set(level.walls.map((w) => w.thickness))].sort()).toEqual([0.1, 0.25])
+  expect(level.openings.map((o) => o.type).sort()).toEqual(['door', 'window'])
+  expect(level.labels.map((l) => l.text).sort()).toEqual(['Bed room', 'Living Room'])
 })

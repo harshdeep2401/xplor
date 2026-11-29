@@ -138,6 +138,9 @@ export function buildHome(drawing: DxfDrawing, mapping: DxfMapping, wallHeight: 
   }
   const home = legacyToHome({ canvas }).home
   const level = home.levels[0]
+  // Drawn thicknesses to 0.1 mm: a 100 mm wall is 0.1 m, not 0.0999999999
+  // (float noise from the face distance and the px round trip).
+  for (const w of level.walls) w.thickness = Math.round(w.thickness * 10_000) / 10_000
   const placed = level.openings.length
   if (placed < openings.length) {
     notes.push(

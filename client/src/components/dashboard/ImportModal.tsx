@@ -3,6 +3,7 @@ import Button from '../ui/Button'
 import Field from '../ui/Field'
 import Modal from '../ui/Modal'
 import type { JobSummary } from '../../types/api'
+import { isCadFile } from '../../pages/dashboard/dxfLayers'
 
 interface ImportModalProps {
   open: boolean
@@ -27,6 +28,8 @@ export default function ImportModal({
 }: ImportModalProps) {
   const [name, setName] = useState('Untitled Floor Plan')
   const [file, setFile] = useState<File | null>(null)
+  // A CAD plan goes on to the layer choice (CadLayerModal) before importing.
+  const cad = file !== null && isCadFile(file)
 
   const close = () => {
     setFile(null)
@@ -50,17 +53,17 @@ export default function ImportModal({
             loading={busy}
             disabled={!file}
           >
-            {busy ? 'Importing…' : 'Import'}
+            {busy ? (cad ? 'Reading…' : 'Importing…') : cad ? 'Next' : 'Import'}
           </Button>
         </>
       }
     >
       <Field label="Project name" value={name} onChange={(e) => setName(e.target.value)} />
       <Field
-        label="Floor-plan image"
-        hint="PNG, JPG or WEBP, up to 15 MB."
+        label="Floor plan"
+        hint="An image (PNG, JPG or WEBP, up to 15 MB) or a CAD drawing (DXF, up to 30 MB; save DWG as DXF first)."
         type="file"
-        accept="image/png,image/jpeg,image/webp"
+        accept="image/png,image/jpeg,image/webp,.dxf"
         onChange={(e) => {
           setFile(e.target.files?.[0] ?? null)
           onFileChange()
@@ -71,7 +74,7 @@ export default function ImportModal({
           {error}
         </p>
       )}
-      {busy && <ImportProgress job={job} />}
+      {busy && !cad && <ImportProgress job={job} />}
     </Modal>
   )
 }

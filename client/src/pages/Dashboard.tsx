@@ -6,6 +6,7 @@ import { buttonClass } from '../components/ui/buttonClass'
 import Create2DModal from '../components/dashboard/Create2DModal'
 import Create3DModal from '../components/dashboard/Create3DModal'
 import ImportModal from '../components/dashboard/ImportModal'
+import CadLayerModal from '../components/dashboard/CadLayerModal'
 import ProjectGrid from '../components/dashboard/ProjectGrid'
 import { getUser, clearSession } from '../services/session'
 import { logoutRequest } from '../services/authService'
@@ -25,10 +26,13 @@ function Dashboard() {
     isCreating,
     importError,
     importJob,
+    cad,
     clearImportError,
     create2D,
     create3D,
     importFloorPlan,
+    importCad,
+    cancelCad,
   } = useProjectActions()
 
   useEffect(() => {
@@ -55,6 +59,11 @@ function Dashboard() {
   const closeImport = () => {
     setIsImportOpen(false)
     clearImportError()
+  }
+  // Leaving the CAD layer choice ends the whole import.
+  const cancelCadImport = () => {
+    cancelCad()
+    setIsImportOpen(false)
   }
 
   if (!user) return null
@@ -116,7 +125,7 @@ function Dashboard() {
               <ImageUp aria-hidden="true" />
             </div>
             <h3>Import Floor Plan</h3>
-            <p>Upload a floor-plan image and we'll detect the walls for you.</p>
+            <p>Upload a floor-plan image and we'll detect the walls, or a CAD drawing (DXF).</p>
           </div>
         </div>
 
@@ -144,13 +153,20 @@ function Dashboard() {
         onCreate={create2D}
       />
       <ImportModal
-        open={isImportOpen}
+        open={isImportOpen && !cad}
         busy={isCreating}
         error={importError}
         job={importJob}
         onClose={closeImport}
         onImport={importFloorPlan}
         onFileChange={clearImportError}
+      />
+      <CadLayerModal
+        cad={cad}
+        busy={isCreating}
+        error={importError}
+        onCancel={cancelCadImport}
+        onImport={(mapping) => void importCad(mapping)}
       />
       <Create3DModal
         open={isModal3DOpen}

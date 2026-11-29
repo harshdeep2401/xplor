@@ -117,8 +117,8 @@ describe('buildHome', () => {
   test('a double-line plan: exact thicknesses, closed rooms, the door and window in their gaps', () => {
     const { home, board, notes } = buildHome(readDxf(toDxf(twoRoomFlat())), flatMapping, 2.7)
     const level = home.levels[0]
-    const thick = [...new Set(level.walls.map((w) => Math.round(w.thickness * 1000)))].sort()
-    expect(thick).toEqual([100, 250])
+    // Exactly as drawn (no float noise): 100 mm and 250 mm.
+    expect([...new Set(level.walls.map((w) => w.thickness))].sort()).toEqual([0.1, 0.25])
     const facts = describeLevel(level)
     expect(facts.rooms.map((r) => [r.name, r.type])).toEqual([
       ['Bed room', 'bedroom'],

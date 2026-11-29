@@ -104,8 +104,9 @@ Playwright e2e. Details in `docs/05`.
 ## State (as of 2026-11-29)
 
 **Foundations F1–F9 are done** (code committed through F9 H5). **P1 (accurate plan import,
-`docs/plans/product-plan.md` §P1) is in progress:** its plan, approved decisions, step table and
-findings live in **`docs/plans/continue-p1.md`** (read it before P1 work). The Progress table in
+`docs/plans/product-plan.md` §P1): minimum done 2026-11-29** (eval on stored plans, wall clean-up,
+even thickness, openings fitted, DXF import server + client). Plan, decisions, results and findings:
+**`docs/plans/continue-p1.md`**. Open: OCR stretch (user's call), then P2. The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).
