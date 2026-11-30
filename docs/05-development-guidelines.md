@@ -608,6 +608,18 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     roughness ETC1S, normals UASTC RGB, never `--normal-mode`: three reads RGB normals). three's
     Basis transcoder is copied to `client/public/basis/` and a test keeps it byte-equal to
     `node_modules/three` (re-copy it after a three upgrade).
+  - **Doors, windows and ceilings (P2.4)** are built by the 3D view from scene-v1, no model files:
+    `editor/scene/fixtures.ts` (pure, tested) gives each opening's parts as boxes in its wall's
+    frame (window: frame, pane, a middle post when wider than 1.3 m; door: casing, the leaf open
+    at 90° hinged on the wall's start side and standing out on its right, as the 2D plan draws
+    it, two handles). `buildFromSceneV1` merges all parts of the level by part (frame, glass, leaf,
+    handle: four draw calls whatever the number of openings) and all ceilings into one mesh at the
+    tallest wall's height, facing down (invisible from above). They are `decor` scene objects:
+    exported, never picked (`EditorCanvas` filters them). Their plain materials are `FIXTURES` in
+    `editor/scene/surfaces.ts`: glass is an opaque, softly glowing daylight pane (real
+    transparency would show the editor's dark background); ceilings and white paint glow faintly
+    to stand in for bounced light, which the renderer doesn't compute. Glass and ceilings cast no
+    shadow (the sun still reaches the floor from above, so the view from above keeps daylight).
   - Cross-cutting server services: `services/errorTracking/` (Sentry, `reportError`),
     `services/rateLimitStore.ts` (memory or Redis counts for the limiters in `middleware/security.ts`),
     `services/audit.ts` (security events into `AuditLog`). `server/instrument.ts` is imported first by

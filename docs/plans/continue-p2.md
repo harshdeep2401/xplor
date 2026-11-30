@@ -3,7 +3,7 @@
 If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §2 and §P2 (and its "Start here" note), then this file.
 
-**State: P2.3 DONE 2026-11-30 (waiting for review and commit). Next: P2.4 ceilings, glass, doors and windows.**
+**State: P2.4 DONE 2026-11-30 (waiting for review and commit). Next: P2.5 performance pass and P2 done.**
 
 ## Answers (user, 2026-11-29)
 
@@ -56,7 +56,7 @@ before/after screenshots, stop for review and commit after each step.
 | P2.1 Measure: fixed scene, test hook, fps script, screenshot baseline | ✅ done 2026-11-30 (client check 229 tests, coverage 99.13 / 93.45 / 99.16 / 99.8; build, probe absent from `dist/`; e2e 29/29; server and `@xplor/home` untouched) | no visual change; baseline below. Built: `e2e/realismScene.ts` (3 rooms, 0 conflicts, types living / bedroom / kitchen), `HomeScene.loading()` (+ test), `editor/scene/probe.ts` (+ test), `components/Editor/SceneProbe.tsx` (VITE_E2E only; checked absent from `dist/`), `playwright.perf.config.ts` + `perf/{measure,fps.spec,stability.spec}.ts`, `npm run perf:3d` / `perf:stability`, `e2e/look3d.spec.ts` (draft) |
 | P2.2 Renderer and light: environment, exposure, sun shadows, AO + quality toggle | ✅ done 2026-11-30 (client check 238 tests, coverage 99.14 / 93.35 / 99.17 / 99.8; build: new lazy chunk `SceneLighting` 277 kB / 123 kB gzip, 3D only; probe absent from `dist/`; e2e 29/29) | `frameloop="demand"` moved to P2.5 (measure there) |
 | P2.3 PBR materials: floors by room type, painted walls, exterior faces, shared materials, KTX2 | ✅ done 2026-11-30 (client check 252 tests, coverage 99.23 / 93.69 / 99.17 / 99.8; `@xplor/home` check 86 tests; server check 253 + 5 skipped; build (Editor3D chunk 267 → 331 kB, KTX2 loader + merge utils); e2e 29/29; stability 0 px) | see "P2.3 results"; wall merge and on-demand shadows pulled forward from P2.5 |
-| P2.4 Ceilings, window glass, door and window models | proposed | |
+| P2.4 Ceilings, window glass, door and window models | ✅ done 2026-11-30 (client check 259 tests, coverage 99.23 / 93.69 / 99.17 / 99.8; server check 253 + 5 skipped; build; e2e 29/29; stability 0 px twice) | see "P2.4 results" |
 | P2.5 Performance pass against the budget; full DoD; docs | proposed | |
 | P2.6 (stretch) time-of-day slider | not planned yet | |
 | P2.7 (stretch) per-style material sets (feeds P5) | not planned yet | |
@@ -281,6 +281,26 @@ at 1×; at 1.5× AO dominates (inside 251 → 239).
 - `contracts/scene-v1.schema.json` was rewritten by a JSON tool (whole file re-indented by
   Prettier afterwards): to be restored from git by the user and the two fields re-added as a
   minimal edit.
+
+## P2.4 results (2026-11-30)
+
+Built: `editor/scene/fixtures.ts` (+ test), `FIXTURES` / `FIXTURE_MATERIALS` in `surfaces.ts`
+(library supports emissive / metalness), `buildFromSceneV1` (merged door and window parts by
+part, merged ceilings, `decor` objects), `SceneObject.decor` + pick filter in `EditorCanvas`.
+`contracts/scene-v1.schema.json` restored to its original formatting (from the commit before P2.3,
+checked identical apart from the two new fields) with the two fields added in its own style.
+
+Look decisions taken (shown to the user in the report, easy to change):
+- Glass = opaque pale-sky pane with a soft glow (`#dce9f5`, emissive 0.8), not transparent.
+- Ceilings and white paint get a faint glow (0.25 / 0.12) for the missing bounced light: without
+  it the ceiling corners rendered at RGB ~25–46 (near black).
+- Ceilings cast no shadow: the sun still lands on floors "through the roof". Making them cast
+  would light rooms only through windows (more real, much darker without bounced light).
+  Revisit with P3's walk mode / the time-of-day stretch.
+
+Draw calls (steady frame, overview): High 96, Low 67 (P2.3: 91 / 62): all openings add 4 meshes,
+ceilings 1. Frame rate (median, 1920×1080): High overview 594 / inside 576 fps at 1×, 378 / 238
+at 1.5×; Low 1025 / 1411 at 1×. Same as P2.3 within noise.
 
 ## Findings
 

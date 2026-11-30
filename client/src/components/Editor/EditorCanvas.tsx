@@ -135,7 +135,7 @@ export default function EditorCanvas({
         gl.domElement.getBoundingClientRect(),
         e.clientX,
         e.clientY,
-        scene.pickables(),
+        scene.pickables().filter((o) => !o.decor),
       )
       onSelect(hit ? hit.id : null)
     }

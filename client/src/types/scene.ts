@@ -6,6 +6,9 @@ export type SceneObject = {
   object3d: THREE.Object3D
 
   animations?: THREE.AnimationClip[]
+  // Part of the look, not something to select (ceilings, door and window
+  // parts): clicks go through it; exports still include it.
+  decor?: boolean
 }
 
 export type TransformField = 'position' | 'rotation' | 'scale'

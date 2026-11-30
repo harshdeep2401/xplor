@@ -6,7 +6,14 @@
 // dispose them (editor/home3d/homeScene disposeTree).
 import * as THREE from 'three'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
-import { SURFACES, textureUrl, type SurfaceSpec, type TextureMap } from './surfaces'
+import {
+  FIXTURES,
+  SURFACES,
+  textureUrl,
+  type FixtureSpec,
+  type SurfaceSpec,
+  type TextureMap,
+} from './surfaces'
 
 export interface StructureSurfaces {
   // The material for a scene-v1 material id; `fallbackColor` for an id with
@@ -28,14 +35,17 @@ export class SurfaceLibrary implements StructureSurfaces {
   constructor(private base = '/') {}
 
   material(id: string, fallbackColor: string): THREE.MeshStandardMaterial {
-    const key = SURFACES[id] ? id : `colour:${fallbackColor}`
+    const key = SURFACES[id] || FIXTURES[id] ? id : `colour:${fallbackColor}`
     let material = this.materials.get(key)
     if (!material) {
-      const spec: SurfaceSpec | undefined = SURFACES[id]
+      const spec: SurfaceSpec | FixtureSpec | undefined = SURFACES[id] ?? FIXTURES[id]
+      const fixture: FixtureSpec | undefined = FIXTURES[id]
       material = new THREE.MeshStandardMaterial({
         color: spec?.color ?? fallbackColor,
         roughness: spec?.roughness ?? 0.9,
-        metalness: 0,
+        metalness: fixture?.metalness ?? 0,
+        emissive: fixture?.emissive ?? '#000000',
+        emissiveIntensity: fixture?.emissiveIntensity ?? 1,
       })
       material.name = key
       material.userData.shared = true

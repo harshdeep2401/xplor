@@ -209,3 +209,61 @@ test('walls and floors get the surfaces; an outside face its own material', () =
   const up = new THREE.Vector3(0, 0, 1).transformDirection(floor.matrixWorld)
   expect(up.y).toBeCloseTo(1)
 })
+
+test('doors, windows and ceilings: merged per material, not selectable, glass casts no shadow', () => {
+  const lib = new SurfaceLibrary()
+  const objects = buildSceneObjectsFromSceneV1(
+    {
+      walls: [
+        {
+          id: 'w',
+          start: { x: 0, z: 0 },
+          end: { x: 4, z: 0 },
+          thickness: 0.2,
+          height: 2.6,
+          openings: [
+            { id: 'd', type: 'door', center: 0.3, width: 0.9, height: 2.1, sillHeight: 0 },
+            { id: 'v', type: 'window', center: 0.7, width: 1, height: 1.2, sillHeight: 0.9 },
+          ],
+        },
+        { id: 'w2', start: { x: 4, z: 0 }, end: { x: 4, z: 3 }, thickness: 0.2, height: 2.7 },
+      ],
+      rooms: [
+        {
+          id: 'r',
+          floorPolygon: [
+            { x: 0, z: 0 },
+            { x: 4, z: 0 },
+            { x: 4, z: 3 },
+            { x: 0, z: 3 },
+          ],
+        },
+      ],
+    },
+    lib,
+  )
+  const fixtures = objects.find((o) => o.id === 'doors-windows')!
+  expect(fixtures.decor).toBe(true)
+  const parts = Object.fromEntries(fixtures.object3d.children.map((c) => [c.name, c as THREE.Mesh]))
+  expect(Object.keys(parts).sort()).toEqual(['frame', 'glass', 'handle', 'leaf'])
+  expect(parts.glass.castShadow).toBe(false)
+  expect(parts.frame.castShadow).toBe(true)
+  expect(parts.handle.material).toBe(lib.material('fixture-metal', ''))
+  // The door's leaf stands out on the wall's right: -z for a wall along +x
+  // (its left is the normal (-dz, dx) = +z), as the 2D plan draws it.
+  const leafBox = new THREE.Box3().setFromObject(parts.leaf)
+  expect(leafBox.max.z).toBeCloseTo(-0.1)
+  expect(leafBox.min.z).toBeCloseTo(-0.9)
+  expect(leafBox.max.x).toBeCloseTo(0.3 * 4 - 0.45 + 0.05 + 0.04)
+
+  const ceilings = objects.find((o) => o.id === 'ceilings')!
+  expect(ceilings.decor).toBe(true)
+  const ceiling = ceilings.object3d as THREE.Mesh
+  expect(ceiling.castShadow).toBe(false)
+  const box = new THREE.Box3().setFromObject(ceiling)
+  // At the tallest wall's height, facing down.
+  expect(box.min.y).toBeCloseTo(2.7)
+  expect(ceiling.geometry.getAttribute('normal').getY(0)).toBeCloseTo(-1)
+  // Walls and floors stay selectable.
+  expect(objects.filter((o) => !o.decor).map((o) => o.id)).toEqual(['w', 'w2', 'r'])
+})

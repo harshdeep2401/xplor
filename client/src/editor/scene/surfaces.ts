@@ -57,6 +57,49 @@ export const SURFACES: Record<string, SurfaceSpec> = {
   },
 }
 
+// Plain (untextured) materials of the parts the 3D view adds itself: door and
+// window frames, glass, handles (editor/scene/fixtures) and ceilings.
+export interface FixtureSpec {
+  color: string
+  roughness: number
+  metalness?: number
+  // Glass shows daylight: an opaque pane that glows softly (the editor's dark
+  // background behind real transparent glass would look like night). Ceilings
+  // and white paint glow faintly too: light bounced off the floor and walls,
+  // which this renderer doesn't compute (without it a ceiling is near black).
+  emissive?: string
+  emissiveIntensity?: number
+}
+
+export const FIXTURE_MATERIALS = {
+  paint: 'fixture-paint',
+  metal: 'fixture-metal',
+  glass: 'fixture-glass',
+  ceiling: 'ceiling',
+} as const
+
+export const FIXTURES: Record<string, FixtureSpec> = {
+  [FIXTURE_MATERIALS.paint]: {
+    color: '#f4f2ee',
+    roughness: 0.45,
+    emissive: '#f4f2ee',
+    emissiveIntensity: 0.12,
+  },
+  [FIXTURE_MATERIALS.metal]: { color: '#c9c9c9', roughness: 0.3, metalness: 1 },
+  [FIXTURE_MATERIALS.glass]: {
+    color: '#dce9f5',
+    roughness: 0.05,
+    emissive: '#cfe1f2',
+    emissiveIntensity: 0.8,
+  },
+  [FIXTURE_MATERIALS.ceiling]: {
+    color: '#f7f6f3',
+    roughness: 0.95,
+    emissive: '#f7f6f3',
+    emissiveIntensity: 0.25,
+  },
+}
+
 export const textureUrl = (set: string, map: TextureMap, base = '/'): string =>
   `${base}textures/${set}/${map}.ktx2`
 

@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import type { SceneObject } from '../../types/scene'
 import { computeWallPieces } from './wallPieces'
-import { mergeWallParts, metreUvs, outsideFaceParts } from './surfaces'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { FIXTURE_MATERIALS, mergeWallParts, metreUvs, outsideFaceParts } from './surfaces'
+import { fixtureBoxes, type FixturePart } from './fixtures'
 import type { StructureSurfaces } from './surfaceLibrary'
 import type { SceneV1, SceneV1Room, SceneV1Wall } from '../../types/contracts'
 
@@ -38,6 +40,15 @@ export function buildSceneObjectsFromSceneV1(
   // World coordinates are the plan's own (plan x, y = world x, z): no recentring.
   const centre = { x: 0, z: 0 }
 
+  // Door and window parts of every wall, in world coordinates, by part; merged
+  // into one mesh per material after the walls.
+  const fixtureParts: Record<FixturePart, THREE.BufferGeometry[]> = {
+    frame: [],
+    glass: [],
+    leaf: [],
+    handle: [],
+  }
+
   const wallObjects: SceneObject[] = walls.map((wall) => {
     const material = materialOf(wall.materialId, FALLBACK_WALL_COLOR)
     const outside = wall.exteriorSide
@@ -62,6 +73,15 @@ export function buildSceneObjectsFromSceneV1(
     const group = new THREE.Group()
     group.position.set(wall.start.x - centre.x, 0, wall.start.z - centre.z)
     group.rotation.y = -Math.atan2(dz, dx)
+    group.updateMatrix()
+    for (const o of wall.openings ?? []) {
+      for (const box of fixtureBoxes(o, length, wall.thickness)) {
+        const geometry = new THREE.BoxGeometry(...box.size)
+        geometry.translate(...box.at)
+        geometry.applyMatrix4(group.matrix)
+        fixtureParts[box.part].push(geometry)
+      }
+    }
 
     const pieces = computeWallPieces({
       length,
@@ -107,7 +127,84 @@ export function buildSceneObjectsFromSceneV1(
     .map((room) => buildFloor(room, centre, materialOf(room.materialId, FLOOR_COLOR)))
     .filter((o): o is SceneObject => o !== null)
 
-  return [...wallObjects, ...floorObjects]
+  const decor: SceneObject[] = []
+  const fixtures = buildFixtures(fixtureParts, (id) => materialOf(id, '#ffffff'))
+  if (fixtures)
+    decor.push({ id: 'doors-windows', name: 'Doors and windows', object3d: fixtures, decor: true })
+  // Ceilings at the walls' height (P3's dollhouse hides them).
+  const ceilingHeight = walls.length ? Math.max(...walls.map((w) => w.height)) : 0
+  const ceilings = buildCeilings(
+    s.rooms ?? [],
+    centre,
+    ceilingHeight,
+    materialOf(FIXTURE_MATERIALS.ceiling, '#f7f6f3'),
+  )
+  if (ceilings) decor.push({ id: 'ceilings', name: 'Ceilings', object3d: ceilings, decor: true })
+
+  return [...wallObjects, ...floorObjects, ...decor]
+}
+
+// Which parts cast shadows: glass lets the sun through.
+const FIXTURE_LOOK: Record<FixturePart, { material: string; castShadow: boolean }> = {
+  frame: { material: FIXTURE_MATERIALS.paint, castShadow: true },
+  leaf: { material: FIXTURE_MATERIALS.paint, castShadow: true },
+  glass: { material: FIXTURE_MATERIALS.glass, castShadow: false },
+  handle: { material: FIXTURE_MATERIALS.metal, castShadow: true },
+}
+
+// All door and window parts as one mesh per part: four draw calls for the
+// whole level, whatever the number of openings.
+function buildFixtures(
+  parts: Record<FixturePart, THREE.BufferGeometry[]>,
+  materialOf: (id: string) => THREE.Material,
+): THREE.Group | null {
+  const group = new THREE.Group()
+  group.name = 'Doors and windows'
+  for (const part of Object.keys(parts) as FixturePart[]) {
+    const geometries = parts[part]
+    if (geometries.length === 0) continue
+    const merged = mergeGeometries(geometries)
+    for (const g of geometries) g.dispose()
+    if (!merged) continue
+    const look = FIXTURE_LOOK[part]
+    const mesh = new THREE.Mesh(merged, materialOf(look.material))
+    mesh.name = part
+    mesh.castShadow = look.castShadow
+    mesh.receiveShadow = true
+    group.add(mesh)
+  }
+  return group.children.length ? group : null
+}
+
+// Every room's ceiling, facing down (seen from inside, invisible from above),
+// as one mesh. They don't cast the sun's shadow, so a view from above keeps
+// its daylight.
+function buildCeilings(
+  rooms: SceneV1Room[],
+  centre: { x: number; z: number },
+  height: number,
+  material: THREE.Material,
+): THREE.Mesh | null {
+  if (height <= 0) return null
+  const geometries = rooms
+    .filter((r) => (r.floorPolygon?.length ?? 0) >= 3)
+    .map((room) => {
+      const pts = room.floorPolygon
+      const shape = new THREE.Shape()
+      shape.moveTo(pts[0].x - centre.x, pts[0].z - centre.z)
+      for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i].x - centre.x, pts[i].z - centre.z)
+      shape.closePath()
+      // (x, y) → (x, 0, y) turned +90° about x: the face looks down.
+      return new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2).translate(0, height, 0)
+    })
+  if (geometries.length === 0) return null
+  const merged = geometries.length === 1 ? geometries[0].clone() : mergeGeometries(geometries)
+  for (const g of geometries) g.dispose()
+  if (!merged) return null
+  const mesh = new THREE.Mesh(merged, material)
+  mesh.name = 'Ceilings'
+  mesh.receiveShadow = true
+  return mesh
 }
 
 // ---------------------------------------------------------------------------
