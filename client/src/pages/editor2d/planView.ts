@@ -16,6 +16,12 @@ export interface PlanView {
   snapMetres: number
 }
 
+// A point on the stage's element (pixels from its top-left corner) → board
+// pixels, through the stage's pan (x, y) and zoom (scale).
+export function stageToBoard(p: Point, stage: { x: number; y: number; scale: number }): Point {
+  return { x: (p.x - stage.x) / stage.scale, y: (p.y - stage.y) / stage.scale }
+}
+
 export function planViewOf(
   doc: HomeV1,
   project: Pick<ProjectInfo, 'canvasWidth' | 'canvasHeight' | 'type' | 'scalePixelsPerMeter'>,

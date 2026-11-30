@@ -6,6 +6,9 @@ import PropertiesSidebar from './PropertiesSidebar'
 import Topbar2D from './Topbar2D'
 import ToolPalette from './ToolPalette'
 import ImportBanner from './ImportBanner'
+import FurniturePanel from './FurniturePanel'
+import { http, HttpResponse } from 'msw'
+import { API, catalogItem, server } from '../../test/server'
 import type { MeasureTools } from '../../pages/editor2d/useMeasureTools'
 
 const measure = (overrides: Partial<MeasureTools> = {}): MeasureTools => ({
@@ -353,6 +356,27 @@ describe('Topbar2D, tools and import banner', () => {
     expect(screen.getByRole('button', { name: 'Wall' })).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(screen.getByRole('button', { name: 'Door' }))
     expect(onSelect).toHaveBeenCalledWith('door')
+  })
+
+  test('furniture panel under the tools: search the library, click an item to add it', async () => {
+    const doubleBed = catalogItem({ id: 'kenney-bedDouble', name: 'Double bed', tags: ['bed'] })
+    const sofa = catalogItem()
+    server.use(http.get(`${API}/assets`, () => HttpResponse.json({ assets: [sofa, doubleBed] })))
+    const onPick = vi.fn()
+    render(
+      <ToolPalette activeTool="select" onSelect={vi.fn()}>
+        <FurniturePanel onPick={onPick} />
+      </ToolPalette>,
+    )
+    expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toBeInTheDocument()
+    const panel = screen.getByRole('region', { name: 'Furniture' })
+    expect(await screen.findByRole('button', { name: 'Add Sofa' })).toBeInTheDocument()
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search furniture' }), 'bed')
+    expect(screen.queryByRole('button', { name: 'Add Sofa' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add Double bed' }))
+    expect(onPick).toHaveBeenCalledWith(doubleBed)
+    expect(panel).toHaveTextContent('Click to add, or drag onto the plan.')
   })
 
   test('import banner: success and failure wording, and dismiss', async () => {

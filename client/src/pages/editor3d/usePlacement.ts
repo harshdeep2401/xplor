@@ -1,21 +1,13 @@
 import type { RefObject } from 'react'
-import type { EditingArea, HomeCommand, HomeV1, Item, Level, Point, Size3 } from '@xplor/home'
+import type { EditingArea, HomeCommand, HomeV1, Level } from '@xplor/home'
 import apiClient from '../../services/apiClient'
 import { getApiErrorMessage } from '../../services/errors'
-import { catalogAssetSchema, type CatalogAsset } from '../../services/apiSchemas'
 import type { FurnitureSuggestion } from '../../services/suggestions'
 import { toast } from '../../components/toast/toast'
-import { ASSET_DRAG_TYPE } from '../../components/Editor/AssetList'
 import type { FloorPicker } from '../../components/Editor/EditorCanvas'
 import { modelBaseSize } from '../../editor/scene/models'
-import {
-  clampToArea,
-  defaultSpot,
-  freeSpotNear,
-  modelItem,
-  newLight,
-  primitiveItem,
-} from '../../editor/home3d/placement'
+import { defaultSpot, modelItem, newLight, primitiveItem } from '../../editor/placing/placing'
+import { assetFromDrag, catalogSize, useAddFurniture } from '../home/useAddFurniture'
 
 interface PlacementDeps {
   projectId: string
@@ -29,9 +21,6 @@ interface PlacementDeps {
   // Screen point → plan point on the floor (from the canvas), for drops.
   floorPickRef: RefObject<FloorPicker | null>
 }
-
-const sizeOf = (d: CatalogAsset['dimensions']): Size3 | null =>
-  d && d.x > 0 && d.y > 0 && d.z > 0 ? d : null
 
 // Bringing things into the home from the 3D view, each one command: shapes
 // and lights from the toolbar, furniture dropped from the library or added
@@ -53,20 +42,7 @@ export function usePlacement({
     return data.url as string
   }
 
-  // Add an item at the free spot nearest `at` (the middle of the room by
-  // default), then select it.
-  const placeItem = (make: (spot: Point) => Item, at: Point = area.centre) => {
-    const command = freeSpotNear(doc, clampToArea(at, area), (spot) => ({
-      type: 'addItems',
-      levelId: level.id,
-      items: [make(spot)],
-    }))
-    if (!command || command.type !== 'addItems') {
-      toast.error('There is no free space for it here. Make room first.', { id: 'edit-rejected' })
-      return
-    }
-    if (run(command)) select(command.items[0].id)
-  }
+  const { placeItem, addAsset } = useAddFurniture({ doc, level, area, run, select })
 
   const addPrimitive = (shape: 'cube' | 'sphere') => placeItem((at) => primitiveItem(shape, at))
 
@@ -94,38 +70,22 @@ export function usePlacement({
     }
   }
 
-  // Drop from the furniture library: in its real-world size from the catalog,
-  // where it was released (or the nearest free spot).
-  const dropAsset = async (e: React.DragEvent) => {
+  // Drop from the furniture library: in its real-world size, where it was
+  // released (or the nearest free spot).
+  const dropAsset = (e: React.DragEvent) => {
     e.preventDefault()
-    const raw = e.dataTransfer.getData(ASSET_DRAG_TYPE)
-    if (!raw) return
-    // The payload crosses a drag-and-drop boundary; ignore anything that isn't
-    // a catalog item (a drop from another page or app, say).
-    let asset: CatalogAsset
-    try {
-      const parsed = catalogAssetSchema.safeParse(JSON.parse(raw))
-      if (!parsed.success) return
-      asset = parsed.data
-    } catch {
-      return
-    }
+    const asset = assetFromDrag(e.dataTransfer)
+    if (!asset) return
     // Where it was released, before the model is measured.
     const at = floorPickRef.current?.(e.clientX, e.clientY) ?? area.centre
-    try {
-      const baseSize = sizeOf(asset.dimensions) ?? (await modelBaseSize(asset.fileUrl))
-      const model = { source: asset.fileUrl, name: asset.name, catalogId: asset.id, baseSize }
-      placeItem((spot) => modelItem(model, { ...spot, elevation: 0 }), at)
-    } catch {
-      toast.error(`Could not add "${asset.name}" to the scene. Please try again.`)
-    }
+    void addAsset(asset, at)
   }
 
   // One-click add from the Suggestions panel: exactly where the recommender
   // found room for it (scene-v1 position: plan x, z = plan y, y = height).
   const addSuggestion = async (s: FurnitureSuggestion) => {
     try {
-      const baseSize = sizeOf(s.item.dimensions) ?? (await modelBaseSize(s.item.fileUrl))
+      const baseSize = catalogSize(s.item.dimensions) ?? (await modelBaseSize(s.item.fileUrl))
       const { position: p, rotationY } = s.placement
       const item = modelItem(
         { source: s.item.fileUrl, name: s.item.name, catalogId: s.item.id, baseSize },

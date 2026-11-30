@@ -4,6 +4,7 @@ import { emptyHome, type HomeCommand, type HomeV1, type Wall } from '@xplor/home
 import { useHomeDocument } from '../home/useHomeDocument'
 import { useSelection } from './useSelection'
 import { useMeasureTools } from './useMeasureTools'
+import { stageToBoard } from './planView'
 
 vi.mock('../../components/toast/toast', () => ({
   toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
@@ -258,5 +259,12 @@ describe('useMeasureTools', () => {
     expect(result.current.calibration).not.toBeNull()
     act(() => result.current.setMeasureLine({ startX: 0, startY: 0, endX: 3, endY: 4 }))
     expect(result.current.measureMetres).toBe(5)
+  })
+})
+
+describe('stageToBoard', () => {
+  test('undoes the stage pan and zoom: a point on screen → board pixels', () => {
+    expect(stageToBoard({ x: 300, y: 200 }, { x: 100, y: 50, scale: 2 })).toEqual({ x: 100, y: 75 })
+    expect(stageToBoard({ x: 0, y: 0 }, { x: 0, y: 0, scale: 1 })).toEqual({ x: 0, y: 0 })
   })
 })

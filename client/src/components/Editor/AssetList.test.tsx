@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import AssetList, { ASSET_DRAG_TYPE } from './AssetList'
 import { API, catalogItem, server } from '../../test/server'
 
@@ -45,6 +45,21 @@ describe('AssetList', () => {
 
     rerender(<AssetList query="piano" />)
     expect(screen.getByText('Nothing matches “piano”.')).toBeInTheDocument()
+  })
+
+  test('without onPick a row only drags; with it, a row is also a button that adds it', async () => {
+    serveAssets([sofa])
+    const { unmount } = render(<AssetList />)
+    await screen.findByText('Sofa')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    unmount()
+
+    const onPick = vi.fn()
+    render(<AssetList onPick={onPick} />)
+    const add = await screen.findByRole('button', { name: 'Add Sofa' })
+    expect(add).toHaveAttribute('draggable', 'true')
+    fireEvent.click(add)
+    expect(onPick).toHaveBeenCalledWith(sofa)
   })
 
   test('dragging an item carries it as JSON for the 3D editor', async () => {

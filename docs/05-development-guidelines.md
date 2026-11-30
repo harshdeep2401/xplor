@@ -562,6 +562,18 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     become part of the document must be plain `{ x, y }`: the schemas are strict and refuse extra
     keys. Furniture shows as its footprint (`itemSolid`), red when in a conflict. Never change the
     document any other way: add a command in `@xplor/home` (with a test in its `apply.test.ts`).
+  - **Adding furniture is the same in both views** (P3.0). The 2D view has the furniture library
+    under its tools (`components/Editor2D/FurniturePanel`, reusing `AssetList` with `onPick`): a
+    click adds the piece in the middle of the view, a drag where it is dropped (`planView.ts`
+    `stageToBoard` → metres). Both views go through `pages/home/useAddFurniture` (catalog size, or
+    the model measured when the catalog has none; one `addItems` command; the new piece selected)
+    and the pure `editor/placing/placing.ts` (`addItemNear`, `freeSpotNear`, `towardRooms`, new
+    items and lights). Each piece's box is its own size, so the rules keep pieces of any size
+    apart. When the plan has rooms, **new furniture lands inside one**: the search starts at the
+    asked-for point if it is in a room, else in the middle of the nearest room, and accepts only
+    spots in a room (the rules flag a piece outside every room but don't refuse it; a click on
+    empty board must not drop the piece there). No free spot within 4 m: nothing is added and
+    the user is told.
   - **One editor page, two views** (H4). `/editor/:projectId` (`pages/EditorPage.tsx`) loads the
     document once (`useHomeDocument` + `useProjectHome`) and shows `pages/Editor2D` or
     `pages/Editor3D` with a 2D / 3D switch in the top bar (`components/Editor/ViewToggle`): one
@@ -576,7 +588,8 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     `editor/home3d/placement.ts` → `preview`); a refused move puts it back (`HomeScene.sync`), and
     letting go dispatches the last allowed command. Toolbar, library drops, suggestions, imports,
     the properties panel and the keyboard each dispatch commands; new furniture goes to the free
-    spot nearest where it was asked for (`freeSpotNear`). World coordinates are the plan's: plan
+    spot nearest where it was asked for, inside a room (`addItemNear`, shared with the 2D view;
+    see "Adding furniture" above). World coordinates are the plan's: plan
     (x, y) = world (x, z), no recentring.
   - **The 3D look (P2).** Light is set in `components/Editor/SceneLighting.tsx` from pure values in
     `editor/scene/lighting.ts` (tested): three's procedural `RoomEnvironment` as the environment

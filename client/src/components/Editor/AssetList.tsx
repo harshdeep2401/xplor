@@ -23,7 +23,19 @@ function formatSize(d: CatalogAsset['dimensions']): string | null {
   return `${cm(d.x)} × ${cm(d.z)} × ${cm(d.y)} cm`
 }
 
-export default function AssetList({ query = '' }: { query?: string }) {
+const rowClass =
+  'flex cursor-grab items-center gap-2 rounded-lg border border-solid border-line bg-field/50 p-2 hover:border-primary/60'
+
+// The furniture catalog, searchable. Every row can be dragged (the payload is
+// the catalog item as JSON, ASSET_DRAG_TYPE); with `onPick` a row is also a
+// button that adds the item with a click.
+export default function AssetList({
+  query = '',
+  onPick,
+}: {
+  query?: string
+  onPick?: (asset: CatalogAsset) => void
+}) {
   const [assets, setAssets] = useState<CatalogAsset[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -73,17 +85,8 @@ export default function AssetList({ query = '' }: { query?: string }) {
       <div className="space-y-2">
         {shown.map((asset) => {
           const size = formatSize(asset.dimensions)
-          return (
-            <div
-              key={asset.id}
-              className="flex cursor-grab items-center gap-2 rounded-lg border border-solid border-line bg-field/50 p-2 hover:border-primary/60"
-              draggable="true"
-              title="Drag into the scene"
-              onDragStart={(e) => {
-                e.dataTransfer.setData(ASSET_DRAG_TYPE, JSON.stringify(asset))
-                e.dataTransfer.effectAllowed = 'copy'
-              }}
-            >
+          const content = (
+            <>
               {asset.thumbnailUrl ? (
                 <img
                   src={resolveServerUrl(asset.thumbnailUrl)}
@@ -98,6 +101,30 @@ export default function AssetList({ query = '' }: { query?: string }) {
                 <div className="truncate text-sm">{asset.name}</div>
                 {size && <div className="text-xs text-muted">{size}</div>}
               </div>
+            </>
+          )
+          const drag = {
+            draggable: true,
+            onDragStart: (e: React.DragEvent) => {
+              e.dataTransfer.setData(ASSET_DRAG_TYPE, JSON.stringify(asset))
+              e.dataTransfer.effectAllowed = 'copy'
+            },
+          }
+          return onPick ? (
+            <button
+              key={asset.id}
+              type="button"
+              className={`${rowClass} w-full text-left text-ink`}
+              title="Click to add, or drag onto the plan"
+              aria-label={`Add ${asset.name}`}
+              onClick={() => onPick(asset)}
+              {...drag}
+            >
+              {content}
+            </button>
+          ) : (
+            <div key={asset.id} className={rowClass} title="Drag into the scene" {...drag}>
+              {content}
             </div>
           )
         })}

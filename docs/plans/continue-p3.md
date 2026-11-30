@@ -1,0 +1,185 @@
+# Continue P3: 3D walkthrough (live handoff)
+
+If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
+`docs/plans/product-plan.md` §2 and §P3, `docs/plans/continue-p2.md` (method, look decisions), then
+this file.
+
+**State: P3.0 DONE 2026-11-30 (place furniture in the 2D view; waiting for review and commit).
+Next: P3.1 (walk logic), in a new chat.**
+
+Method (as in P1 / P2): measure first, change one thing, measure again, report with numbers and
+before / after screenshots, stop for review and commit after each step.
+
+## What P3 covers (product-plan §P3)
+
+Minimum: view modes in the 3D editor: **Edit** (today's orbit), **Walk** (first person, keyboard +
+mouse with pointer lock, eye 1.6 m, collision with walls and furniture, through door openings),
+**Dollhouse** (orbit from above, ceilings hidden, walls toward the camera hidden); the navbar's "VR
+Preview" becomes **"Walk through"**. Added by the user: **P3.0, place furniture in the 2D view**.
+Stretch: guided tour, touch controls, WebXR later on the same walk mode.
+
+## Answers (user, 2026-11-30)
+
+1. Controls: WASD + arrows, mouse look with pointer lock (click the view to start, Esc releases),
+   Shift faster; mouse drag looks around where pointer lock is unavailable. Touch later (P3.6).
+2. Eye 1.6 m fixed (no crouch / jump), 1.4 m/s walk, 2.8 m/s with Shift, body radius 0.25 m (fits
+   a 0.7 m door), no head bob.
+3. Dollhouse cutaway: **option C for now**: walls facing the camera are HIDDEN (with their doors and
+   windows), recomputed when the camera crosses a direction sector. Not a stub (B) or one cut height
+   (A).
+4. Ceilings cast sun shadows **in walk mode only** (sun enters through windows); edit and dollhouse
+   keep today's light. If walk mode gets too dark, raise the ceilings' faint glow rather than drop
+   the shadows.
+5. "VR Preview" is renamed **"Walk through"** and enters walk mode at `walkStart`.
+6. Furniture **blocks walking** (flat items such as rugs don't). **Dollhouse is editable** (select +
+   handles as in Edit). Walk mode is view-only plus undo. The project always opens in Edit; the
+   mode is not stored.
+7. Placing furniture in 2D: **its own step P3.0, done first.**
+
+## What the editors do today (read from the code, 2026-11-30)
+
+- **Camera / controls** (`components/Editor/EditorCanvas.tsx`): perspective camera, fov 50, framed
+  once on the editing area; drei `OrbitControls makeDefault` around the area centre, disabled while
+  the `TransformControls` handles are dragged. No pointer lock, no keyboard movement
+  (`useSceneShortcuts`: delete, undo, transform mode).
+- **Frames on demand** (P2.5): `frameloop="demand"`; `HomeScene.onChange` → `invalidate()`; shadow
+  maps redrawn only when `HomeScene.version()` moves. Anything that moves on its own must
+  `invalidate()` every frame while it runs. e2e asserts 0 frames in an idle second.
+- **Ceilings and fixtures are decor** (P2.4): ceilings are one merged mesh at the tallest wall's
+  height facing down; door / window parts merged across the level by part (4 draw calls); never
+  picked. Ceilings and glass cast no shadow. The door leaf stands open at 90° into the room
+  (`editor/scene/fixtures.ts`). Option C needs fixtures grouped by wall (or per wall side) so a
+  hidden wall takes its door / window with it.
+- **Picking** (`editor/scene/pick.ts`): raycast of non-decor pickables on pointer-down;
+  `floorPoint` for drops.
+- **Boundaries (checked 2026-11-30):** every item has a solid in `@xplor/home` `solids.ts`
+  (`itemSolid`: its own `baseSize` × `scale`, rotated, with bottom / top heights; items under
+  `FLAT_HEIGHT` 0.05 m never block). Walls: `wallSolids` (door gaps open from 0 to the head,
+  windows solid below the sill). `levelConflicts` (`describe.ts`) flags item-in-wall, items
+  overlapping (footprints AND heights overlap, 1 cm tolerance) and items outside every room;
+  `applyHomeCommand` refuses any command that creates a NEW one, in 2D and 3D alike. The 2D view
+  draws each item's footprint, red when in a conflict, and a drag stops at the last allowed spot.
+  Limit: boundaries are boxes, not the model's shape (an L-sofa blocks its whole box).
+- **2D view cannot add furniture** (F9 known limit). 3D adds through `pages/editor3d/usePlacement.ts`:
+  catalog list `components/Editor/AssetList.tsx` (drag payload `ASSET_DRAG_TYPE`), size from the
+  asset's `dimensions` or the GLB (`modelBaseSize`), `freeSpotNear(doc, clampToArea(at), …)` →
+  `addItems` command. 2D files: `components/Editor2D/` (`PlanStage`, `ToolPalette`,
+  `PropertiesSidebar`, `shapes/`), `pages/editor2d/` (`planView.ts` metres ↔ board px,
+  `usePlanPointer`, `useSelection`).
+- **Test hook** (`components/Editor/SceneProbe.tsx`, `VITE_E2E=1` only):
+  `window.__xplor3d.setCamera / whenReady / stats / orbit / frames`; fixed scene
+  `e2e/realismScene.ts` with presets `overview`, `living`, `window`.
+- **Look / budget**: `e2e/look3d.spec.ts` (baselines, 0.2% tolerance, ≤ 300 draw calls / ≤ 500k
+  triangles, idle frames 0); `npm run perf:3d`, `npm run perf:stability`.
+- **"VR Preview"** (`components/Editor/Navbar.tsx`, 3D navbar only) shows a "coming later" toast.
+
+## Steps (each ends in a stop for review and commit)
+
+| Step | Status | What |
+|---|---|---|
+| P3.0 Place furniture in 2D | ✅ done 2026-11-30 (see "P3.0 results") | catalog in the 2D sidebar, click / drag to place, same rules as 3D |
+| P3.1 Walk logic (pure) + baseline at eye level | planned | `@xplor/home` `walk.ts`; perf route through the doors |
+| P3.2 Walk mode (keyboard + mouse) | planned | mode switch, controls, collision, room name, exit |
+| P3.3 Walk-mode look | planned | ceiling sun shadows in walk mode, near plane / fov |
+| P3.4 Dollhouse view | planned | ceilings hidden, camera-facing walls hidden (C), editable |
+| P3.5 "Walk through" button, performance, done | planned | budget per mode, full DoD, docs |
+| P3.6 (stretch) touch controls | not planned yet | joystick + drag to look |
+| P3.7 (stretch) guided tour | not planned yet | door graph in `@xplor/home` |
+
+### P3.0 Place furniture in the 2D view
+
+- Share the placing logic: move what is view-independent out of `pages/editor3d/usePlacement.ts`
+  (size from catalog `dimensions` or the GLB, `modelItem`, `freeSpotNear` + `clampToArea`, the
+  `addItems` dispatch and the rejection toast) into a shared hook / pure module (e.g.
+  `pages/home/` or `editor/`), used by both views. No new document rules: `addItems` already
+  refuses overlaps, walls and outside-the-area.
+- 2D sidebar: a "Furniture" panel with the same catalog list and search (`AssetList`, reused).
+  Click an item → placed at the free spot nearest the view's centre; drag it onto the plan → placed
+  at the free spot nearest the drop point (`planView.ts` board px → metres). The new item is
+  selected, so it can be moved / turned at once.
+- The 2D footprint needs the item's size before the GLB loads: catalog `dimensions` first, GLB
+  only as a fallback (as in 3D).
+- Tests: the shared logic as pure / hook tests (free spot, refusal when no room, size source);
+  component test for the 2D panel (RTL + MSW `/assets`); e2e journey: in 2D place two different
+  beds (different boundaries), try to drag one into the other (stops at the boundary, no conflict
+  stored), switch to 3D and see both, reload and they are still there. 3D placing tests stay green.
+- Open in the step if it comes up (ASK USER): whether to also add primitives / lights from 2D
+  (recommend furniture only for now).
+
+### P3.1 Walk logic in `@xplor/home` + baseline (no UI change)
+
+- `walk.ts` (pure): obstacles = `wallSolids` + solid items overlapping the body's height range;
+  `moveWalker(obstacles, from, delta, radius)` collide-and-slide with sub-steps (no tunnelling);
+  `walkStart(level)` = just inside a door on an exterior wall facing in, else the largest room's
+  centre at a free spot, else the area centre; `roomAt(point)`. Move the open door leaf's position
+  rule into `@xplor/home` so the 3D fixture and collision share it (the leaf blocks).
+- Tests: wall blocks, slide along at an angle, pass every realism-scene door, a 0.7 m door passes,
+  windows don't, sofa blocks / rug doesn't, curved wall, large step can't tunnel, no-room plan
+  still gives a start.
+- Baseline: a `perf:3d` eye-level route living room → door d1 → bedroom (fps, draw calls).
+
+### P3.2 Walk mode
+
+- Edit / Walk / Dollhouse switch over the canvas (beside Quality). drei `PointerLockControls`,
+  WASD / arrows, Shift; mouse-drag look fallback; frames requested only while moving; selection and
+  handles off; undo works; a small room-name label; leaving restores the orbit camera.
+- Test hook: `setMode`, `walk(keys, ms)` replaying moves with a fixed time step. e2e: through a door
+  and back, into a wall (stops at its face), one real-keyboard smoke check. Baselines `walk-living`,
+  `walk-doorway`; budget and idle frames in walk mode; `perf:3d` walk route vs P3.1.
+
+### P3.3 Walk-mode look
+
+- Ceilings cast sun shadows in walk mode only (answer 4); near plane 0.05 m, first-person fov.
+  Before / after screenshots and brightness numbers; re-baseline on purpose.
+
+### P3.4 Dollhouse
+
+- Ceilings hidden; walls whose outside faces the camera hidden with their doors / windows (answer
+  3, option C), from a pure tested rule in `editor/scene/` (camera direction sector → hidden wall
+  ids); fixtures grouped by wall; shadows redrawn only when the hidden set changes. Editing as in
+  Edit. Baselines `dollhouse` from two sides; draw-call budget; e2e select-and-move in dollhouse.
+
+### P3.5 Entry point and done
+
+- Navbar "VR Preview" → "Walk through" (enters walk mode). Budget table per mode (Edit / Walk /
+  Dollhouse × High / Low). Full DoD: client `check`, `build`, `e2e`; `@xplor/home` `check`; server
+  `check`; `perf:stability` twice; docs/05, product-plan, `CLAUDE.md` known-limits line, this file.
+
+## P3.0 results (2026-11-30)
+
+Built:
+- `editor/placing/placing.ts` (+ test): the view-independent placing moved out of
+  `editor/home3d/placement.ts` (which keeps only the three.js transforms): `defaultSpot`,
+  `clampToArea`, `freeSpotNear` (now with an `accept` filter), new `addItemNear` and
+  `towardRooms`, `modelItem` / `primitiveItem` / `newLight`.
+- `pages/home/useAddFurniture.ts` (+ test): shared by both views: catalog size (the model is
+  measured only without one, loaded on demand so three.js stays out of the 2D chunk), one
+  `addItems`, select the new piece; `assetFromDrag` (checked drag payload), `catalogSize`.
+  `pages/editor3d/usePlacement.ts` now uses it.
+- `AssetList` `onPick`: a row is also a button ("Add <name>") that adds with a click; still draggable.
+- 2D: `components/Editor2D/FurniturePanel.tsx` (search + list) under the tools (`ToolPalette`
+  takes children; the toolbar role moved to the tool buttons' own box; left sidebar scrolls);
+  `Editor2D` adds at the middle of the view on click and at the drop point on a drag
+  (`planView.ts` `stageToBoard` + test).
+- e2e `editor2d-furniture.spec.ts`: two beds by click (sizes 1.65 × 2.1 and 1.0 × 2.05 m stored,
+  0 conflicts), a bunk bed dragged from the library onto the living room (lands there), the bunk
+  bed dragged onto the nearest bed (moves closer, stops at its boundary, 0 overlaps), the three
+  beds in 3D, still there after a reload.
+
+Checks: client `npm run check` 278 tests / 42 files (P2.5: 259), coverage 99.24 / 93.89 / 99.18 /
+99.8 (P2.5: 99.23 / 93.82 / 99.18 / 99.8); `npm run build` OK, probe absent from `dist/`, no
+three.js in the Editor2D chunk (the shared placing code is its own small chunk; Editor3D chunk
+331 → 284 kB). `npm run e2e` 30/30 (P2.5: 29; 5.8 min), the look baselines matched unchanged. `@xplor/home` and the server are unchanged (not re-run).
+
+## Findings
+
+- **New furniture could land outside the house.** A 2D project's board is often much larger than
+  the plan, so "the middle of the view" was empty board: the first e2e run put the single bed at
+  (9.3, 3.97) m, outside both rooms, drawn red. The rules flag a piece outside every room but
+  don't refuse it. Fixed in `addItemNear` (both views): start in the nearest room, accept only
+  spots in a room when the plan has rooms. The 3D drops get the same rule.
+- A room label's hit box (≥ 200 board px wide) lies over furniture in 2D: pressing a piece under a
+  room name selects / moves the label. The e2e presses a piece near its top edge. Worth a look
+  later (labels' hit box sized to their text), not changed here.
+- `waitForSave` returns at once when the status still reads "Saved" before the 1.5 s autosave
+  starts: assertions on the stored document after an edit must poll (`expect.poll`).

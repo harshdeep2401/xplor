@@ -9,13 +9,15 @@
 //   pure logic          editor/plan2d (snapping, drawing tools) and @xplor/home
 import { useCallback, useMemo, useRef, useState } from 'react'
 import Konva from 'konva'
-import { describeLevel, type HomeCommand } from '@xplor/home'
+import { describeLevel, editingArea, type HomeCommand } from '@xplor/home'
 import type { ImportResult } from '../types/api'
 import { allIds, fitOnWall, formatMetres, snapToWall } from '../editor/plan2d/plan2d'
 import { toast } from '../components/toast/toast'
 import Topbar2D from '../components/Editor2D/Topbar2D'
 import ImportBanner from '../components/Editor2D/ImportBanner'
 import ToolPalette from '../components/Editor2D/ToolPalette'
+import FurniturePanel from '../components/Editor2D/FurniturePanel'
+import { ASSET_DRAG_TYPE } from '../components/Editor/AssetList'
 import PlanStage from '../components/Editor2D/PlanStage'
 import PropertiesSidebar from '../components/Editor2D/PropertiesSidebar'
 import type { ObjectInteraction } from '../components/Editor2D/shapes/interaction'
@@ -27,7 +29,8 @@ import { usePlanPointer } from './editor2d/usePlanPointer'
 import { useShortcuts2D } from './editor2d/useShortcuts2D'
 import { useExportPng } from './editor2d/useExportPng'
 import { useTraceImage } from './editor2d/useTraceImage'
-import { planViewOf } from './editor2d/planView'
+import { planViewOf, stageToBoard } from './editor2d/planView'
+import { assetFromDrag, useAddFurniture } from './home/useAddFurniture'
 import type { Tool } from './editor2d/types'
 import '../styles/editor.css'
 
@@ -102,6 +105,44 @@ function Editor2D({
     setMeasureLine(null)
     setActiveTool('select')
   }, [clearSelection, setMeasureLine])
+
+  // Furniture from the library: a click adds it in the middle of the view, a
+  // drag where it is dropped; either way at the nearest free spot (the rules
+  // keep it out of walls and other furniture), then it is selected.
+  const area = useMemo(() => editingArea(level), [level])
+  const furniture = useAddFurniture({
+    doc: editor.doc,
+    level,
+    area,
+    run,
+    select: (id) => {
+      setActiveTool('select')
+      selection.setSelection([id])
+    },
+  })
+  const stageView = {
+    x: viewport.stagePosition.x,
+    y: viewport.stagePosition.y,
+    scale: viewport.stageScale,
+  }
+  const addAtViewCentre = (asset: Parameters<typeof furniture.addAsset>[0]) => {
+    const middle = { x: viewport.viewport.width / 2, y: viewport.viewport.height / 2 }
+    void furniture.addAsset(asset, view.toMetres(stageToBoard(middle, stageView)))
+  }
+  const onFurnitureDragOver = (e: React.DragEvent) => {
+    if (!e.dataTransfer.types.includes(ASSET_DRAG_TYPE)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+  }
+  const onFurnitureDrop = (e: React.DragEvent) => {
+    const asset = assetFromDrag(e.dataTransfer)
+    const stage = stageRef.current
+    if (!asset || !stage) return
+    e.preventDefault()
+    const box = stage.container().getBoundingClientRect()
+    const at = stageToBoard({ x: e.clientX - box.left, y: e.clientY - box.top }, stageView)
+    void furniture.addAsset(asset, view.toMetres(at))
+  }
 
   const ids = useMemo(() => allIds(level), [level])
   useShortcuts2D({ selection, allIds: ids, undo, redo, zoomBy: viewport.zoomBy, escape })
@@ -192,9 +233,16 @@ function Editor2D({
       )}
 
       <div className="editor-main">
-        <ToolPalette activeTool={activeTool} onSelect={selectTool} />
+        <ToolPalette activeTool={activeTool} onSelect={selectTool}>
+          <FurniturePanel onPick={addAtViewCentre} />
+        </ToolPalette>
 
-        <div className="editor-canvas-wrapper" ref={viewport.setCanvasArea}>
+        <div
+          className="editor-canvas-wrapper"
+          ref={viewport.setCanvasArea}
+          onDragOver={onFurnitureDragOver}
+          onDrop={onFurnitureDrop}
+        >
           <PlanStage
             stageRef={stageRef}
             size={viewport.viewport}

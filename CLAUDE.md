@@ -110,7 +110,8 @@ even thickness, openings fitted, DXF import server + client). Plan, decisions, r
 §P2): minimum done 2026-11-30** (light, AO and High / Low quality, PBR floors and walls with
 exterior faces, ceilings, doors and windows, GPU budget + screenshot baselines in e2e, on-demand
 frames and shadows): **`docs/plans/continue-p2.md`**; stretch (time-of-day, style materials) not
-started. **Next: P3 walkthrough** (`docs/plans/product-plan.md` §P3). The Progress table in
+started. **Next: P3 walkthrough** (`docs/plans/product-plan.md` §P3): plan agreed 2026-11-30,
+live handoff **`docs/plans/continue-p3.md`**; first step P3.0 (place furniture in the 2D view). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).
@@ -146,9 +147,10 @@ started. **Next: P3 walkthrough** (`docs/plans/product-plan.md` §P3). The Progr
   the local `JWT_SECRET` is weak (production refuses it); a CI `TEST_DATABASE_URL` secret may not be set.
 - Known gap (in docs/05): an unconfirmed local account can be linked by a later Google sign-in for
   the same address.
-- Known editor limits after F9: furniture is added in 3D only (the 2D view edits it); windows on curved
-  walls are drawn straight in 2D and not cut into curved walls in 3D; the handles' mouse drag on the
-  WebGL canvas is not covered by e2e.
+- Known editor limits after F9: shapes, lights and model files are added in 3D only (furniture
+  from the library can be added in both views since P3.0); windows on curved walls are drawn
+  straight in 2D and not cut into curved walls in 3D; the handles' mouse drag on the WebGL canvas
+  is not covered by e2e.
 
 ## Definition of done for a workstream
 
