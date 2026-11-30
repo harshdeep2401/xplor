@@ -18,23 +18,33 @@
     "walls": {
       "type": "array",
       "description": "Extruded wall geometry — the deterministic core produced from canvas-v2 walls.",
-      "items": { "$ref": "#/$defs/wall" }
+      "items": {
+        "$ref": "#/$defs/wall"
+      }
     },
     "rooms": {
       "type": "array",
       "description": "Enclosed floor areas (floor/ceiling polygons). Optional; empty when room detection is not run.",
-      "items": { "$ref": "#/$defs/room" }
+      "items": {
+        "$ref": "#/$defs/room"
+      }
     },
     "assets": {
       "type": "array",
       "description": "Placed 3D models (furniture, fixtures) from the 3D editor.",
-      "items": { "$ref": "#/$defs/asset" }
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
     },
-    "lighting": { "$ref": "#/$defs/lighting" },
+    "lighting": {
+      "$ref": "#/$defs/lighting"
+    },
     "materials": {
       "type": "array",
       "description": "Material palette referenced by walls, rooms, and assets via materialId.",
-      "items": { "$ref": "#/$defs/material" }
+      "items": {
+        "$ref": "#/$defs/material"
+      }
     }
   },
   "$defs": {
@@ -44,8 +54,12 @@
       "required": ["x", "z"],
       "description": "A point on the floor plane (metres). y is implied 0.",
       "properties": {
-        "x": { "type": "number" },
-        "z": { "type": "number" }
+        "x": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
       }
     },
     "vec3": {
@@ -53,9 +67,15 @@
       "additionalProperties": false,
       "required": ["x", "y", "z"],
       "properties": {
-        "x": { "type": "number" },
-        "y": { "type": "number" },
-        "z": { "type": "number" }
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
       }
     },
     "wall": {
@@ -63,11 +83,26 @@
       "additionalProperties": false,
       "required": ["id", "start", "end", "thickness", "height"],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "start": { "$ref": "#/$defs/vec2" },
-        "end": { "$ref": "#/$defs/vec2" },
-        "thickness": { "type": "number", "exclusiveMinimum": 0, "description": "Metres." },
-        "height": { "type": "number", "exclusiveMinimum": 0, "description": "Metres." },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start": {
+          "$ref": "#/$defs/vec2"
+        },
+        "end": {
+          "$ref": "#/$defs/vec2"
+        },
+        "thickness": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Metres."
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Metres."
+        },
         "curvature": {
           "type": "number",
           "default": 0,
@@ -76,9 +111,22 @@
         "openings": {
           "type": "array",
           "description": "Door/window cutouts in this wall, positioned parametrically along it.",
-          "items": { "$ref": "#/$defs/sceneOpening" }
+          "items": {
+            "$ref": "#/$defs/sceneOpening"
+          }
         },
-        "materialId": { "type": "string", "description": "Optional reference into the materials array." }
+        "materialId": {
+          "type": "string",
+          "description": "Optional reference into the materials array."
+        },
+        "exteriorSide": {
+          "enum": ["left", "right"],
+          "description": "Which face looks outside (derived): walking from start to end, 'left' is the side of the normal (-dz, dx). Absent for walls inside the home."
+        },
+        "exteriorMaterialId": {
+          "type": "string",
+          "description": "Material of the outside face (with exteriorSide)."
+        }
       }
     },
     "sceneOpening": {
@@ -86,17 +134,35 @@
       "additionalProperties": false,
       "required": ["id", "type", "center", "width", "height"],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "type": { "enum": ["door", "window"] },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": ["door", "window"]
+        },
         "center": {
           "type": "number",
           "minimum": 0,
           "maximum": 1,
           "description": "Parametric position of the opening centre along the wall (0 = start, 1 = end)."
         },
-        "width": { "type": "number", "exclusiveMinimum": 0, "description": "Width along the wall, in metres." },
-        "height": { "type": "number", "exclusiveMinimum": 0, "description": "Metres." },
-        "sillHeight": { "type": "number", "minimum": 0, "default": 0, "description": "Bottom edge above floor, in metres." }
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Width along the wall, in metres."
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Metres."
+        },
+        "sillHeight": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Bottom edge above floor, in metres."
+        }
       }
     },
     "room": {
@@ -104,8 +170,14 @@
       "additionalProperties": false,
       "required": ["id", "floorPolygon"],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "name": { "type": "string", "description": "Text of the 2D label placed inside this room, if any." },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "description": "Text of the 2D label placed inside this room, if any."
+        },
         "type": {
           "$ref": "#/$defs/roomType",
           "description": "What the room is used for: taken from the name when it names a known kind (\"Master Bedroom\" → bedroom), otherwise guessed from the floor area. Drives furniture suggestions."
@@ -114,10 +186,18 @@
           "type": "array",
           "minItems": 3,
           "description": "Ordered boundary vertices of the floor, in metres.",
-          "items": { "$ref": "#/$defs/vec2" }
+          "items": {
+            "$ref": "#/$defs/vec2"
+          }
         },
-        "area": { "type": "number", "minimum": 0, "description": "Floor area in square metres (optional, derived)." },
-        "materialId": { "type": "string" }
+        "area": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Floor area in square metres (optional, derived)."
+        },
+        "materialId": {
+          "type": "string"
+        }
       }
     },
     "roomType": {
@@ -130,8 +210,13 @@
       "required": ["id", "transform"],
       "description": "A placed 3D object. The model is first fitted to baseSize with its bottom-centre at the origin, then the transform is applied, so the transform never depends on the units the model file was authored in.",
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "name": { "type": "string" },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
         "kind": {
           "enum": ["model", "primitive"],
           "default": "model",
@@ -141,7 +226,10 @@
           "type": "string",
           "description": "For a model: the GLB URL (catalog file, uploaded file, or external link). For a primitive: \"cube\" or \"sphere\"."
         },
-        "catalogId": { "type": "string", "description": "Id of the furniture catalog entry (Asset table) this model came from, if any." },
+        "catalogId": {
+          "type": "string",
+          "description": "Id of the furniture catalog entry (Asset table) this model came from, if any."
+        },
         "baseSize": {
           "$ref": "#/$defs/vec3",
           "description": "Metres (x = width, y = height, z = depth) the model is fitted to before the transform. Real-world size = baseSize × transform.scale."
@@ -150,8 +238,12 @@
           "type": "string",
           "description": "Id of the room whose floor contains the asset's position. Set by the server on save; absent when the asset is outside every room."
         },
-        "transform": { "$ref": "#/$defs/transform" },
-        "materialId": { "type": "string" }
+        "transform": {
+          "$ref": "#/$defs/transform"
+        },
+        "materialId": {
+          "type": "string"
+        }
       }
     },
     "transform": {
@@ -159,9 +251,16 @@
       "additionalProperties": false,
       "required": ["position", "rotation", "scale"],
       "properties": {
-        "position": { "$ref": "#/$defs/vec3" },
-        "rotation": { "$ref": "#/$defs/vec3", "description": "Euler angles in radians (XYZ order)." },
-        "scale": { "$ref": "#/$defs/vec3" }
+        "position": {
+          "$ref": "#/$defs/vec3"
+        },
+        "rotation": {
+          "$ref": "#/$defs/vec3",
+          "description": "Euler angles in radians (XYZ order)."
+        },
+        "scale": {
+          "$ref": "#/$defs/vec3"
+        }
       }
     },
     "lighting": {
@@ -174,13 +273,20 @@
           "additionalProperties": false,
           "required": ["color", "intensity"],
           "properties": {
-            "color": { "$ref": "#/$defs/color" },
-            "intensity": { "type": "number", "minimum": 0 }
+            "color": {
+              "$ref": "#/$defs/color"
+            },
+            "intensity": {
+              "type": "number",
+              "minimum": 0
+            }
           }
         },
         "lights": {
           "type": "array",
-          "items": { "$ref": "#/$defs/light" }
+          "items": {
+            "$ref": "#/$defs/light"
+          }
         }
       }
     },
@@ -189,12 +295,28 @@
       "additionalProperties": false,
       "required": ["id", "type", "color", "intensity"],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "type": { "enum": ["directional", "point", "spot"] },
-        "color": { "$ref": "#/$defs/color" },
-        "intensity": { "type": "number", "minimum": 0 },
-        "position": { "$ref": "#/$defs/vec3", "description": "Required for point/spot; direction origin for directional." },
-        "target": { "$ref": "#/$defs/vec3", "description": "Aim point for directional/spot lights." }
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": ["directional", "point", "spot"]
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "intensity": {
+          "type": "number",
+          "minimum": 0
+        },
+        "position": {
+          "$ref": "#/$defs/vec3",
+          "description": "Required for point/spot; direction origin for directional."
+        },
+        "target": {
+          "$ref": "#/$defs/vec3",
+          "description": "Aim point for directional/spot lights."
+        }
       }
     },
     "material": {
@@ -202,12 +324,29 @@
       "additionalProperties": false,
       "required": ["id"],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "name": { "type": "string" },
-        "color": { "$ref": "#/$defs/color" },
-        "roughness": { "type": "number", "minimum": 0, "maximum": 1 },
-        "metalness": { "type": "number", "minimum": 0, "maximum": 1 },
-        "textureUrl": { "type": "string" }
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "roughness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "metalness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "textureUrl": {
+          "type": "string"
+        }
       }
     },
     "color": {

@@ -3,7 +3,7 @@
 If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §2 and §P2 (and its "Start here" note), then this file.
 
-**State: P2.2 DONE 2026-11-30 (waiting for review and commit). Next: P2.3 PBR materials.**
+**State: P2.3 DONE 2026-11-30 (waiting for review and commit). Next: P2.4 ceilings, glass, doors and windows.**
 
 ## Answers (user, 2026-11-29)
 
@@ -55,7 +55,7 @@ before/after screenshots, stop for review and commit after each step.
 |---|---|---|
 | P2.1 Measure: fixed scene, test hook, fps script, screenshot baseline | ✅ done 2026-11-30 (client check 229 tests, coverage 99.13 / 93.45 / 99.16 / 99.8; build, probe absent from `dist/`; e2e 29/29; server and `@xplor/home` untouched) | no visual change; baseline below. Built: `e2e/realismScene.ts` (3 rooms, 0 conflicts, types living / bedroom / kitchen), `HomeScene.loading()` (+ test), `editor/scene/probe.ts` (+ test), `components/Editor/SceneProbe.tsx` (VITE_E2E only; checked absent from `dist/`), `playwright.perf.config.ts` + `perf/{measure,fps.spec,stability.spec}.ts`, `npm run perf:3d` / `perf:stability`, `e2e/look3d.spec.ts` (draft) |
 | P2.2 Renderer and light: environment, exposure, sun shadows, AO + quality toggle | ✅ done 2026-11-30 (client check 238 tests, coverage 99.14 / 93.35 / 99.17 / 99.8; build: new lazy chunk `SceneLighting` 277 kB / 123 kB gzip, 3D only; probe absent from `dist/`; e2e 29/29) | `frameloop="demand"` moved to P2.5 (measure there) |
-| P2.3 PBR materials: floors by room type, painted walls, shared materials, KTX2 | proposed | |
+| P2.3 PBR materials: floors by room type, painted walls, exterior faces, shared materials, KTX2 | ✅ done 2026-11-30 (client check 252 tests, coverage 99.23 / 93.69 / 99.17 / 99.8; `@xplor/home` check 86 tests; server check 253 + 5 skipped; build (Editor3D chunk 267 → 331 kB, KTX2 loader + merge utils); e2e 29/29; stability 0 px) | see "P2.3 results"; wall merge and on-demand shadows pulled forward from P2.5 |
 | P2.4 Ceilings, window glass, door and window models | proposed | |
 | P2.5 Performance pass against the budget; full DoD; docs | proposed | |
 | P2.6 (stretch) time-of-day slider | not planned yet | |
@@ -233,6 +233,54 @@ Frame rate (median of 3, 1920×1080, vsync off):
 
 High costs ~55% of the frame rate at 1× and ~75% inside at 1.5× (AO and shadows scale with
 pixels); Low is back to P2.1. Relative numbers on a P6000 only.
+
+## P2.3 results (2026-11-30)
+
+Built: `@xplor/home` `surfaces.ts` (+ test: outside face per wall by probing both sides for rooms
+along the chord; floor material by room type), scene-v1 `exteriorSide` / `exteriorMaterialId`
+(contract + generated types + README), `homeToSceneV1` materials (paint `#f1ede6`, render
+`#dcd8d0`, wood, tile); client `editor/scene/surfaces.ts` (specs, `metreUvs`, `outsideFaceParts`,
+`mergeWallParts`), `surfaceLibrary.ts` (shared materials, KTX2 loading), `buildFromSceneV1`
+(library materials, merged walls, floors now face up and single-sided), `HomeScene` (surfaces dep,
+shared materials never disposed on rebuild, `loading()` counts textures, `attachRenderer`,
+`version()`), shadow maps on demand (`EditorCanvas`), `scripts/encode-textures.mjs`,
+`public/textures/` (4 sets, 11 KTX2 files, 3.8 MB, `LICENSES.md`), `public/basis/` (three's
+transcoder, kept byte-equal by a test).
+
+Textures (ambientCG, CC0, 1K): oak `WoodFloor051` (1.8 m tile), tile `Tiles105` tinted
+`#e2e2de` (1 m), paint `Plaster002` normal + roughness only under `#f1ede6` (1.5 m, normal 0.35),
+exterior render `Plaster003` tinted `#ece8e0` (2 m, normal 0.8).
+
+KTX-Software is not on winget: the official v4.4.2 Windows installer was unpacked with 7-Zip into
+the session scratchpad (not installed); the script documents the installer.
+
+Found on the way:
+- `ktx create --normal-mode` stores normals as two channels (X+Y) for the shader to rebuild Z;
+  three's materials read RGB normals, so walls looked like speckled granite. Normals are plain RGB
+  UASTC now. Roughness is RGB too (three reads it from green).
+- Per-piece outside faces doubled draw calls (246 → 438 over the 300 ceiling): each wall's pieces
+  are merged now (1 or 2 draw calls per wall, curved walls 1 instead of 32).
+- Still 301 > 300: shadow maps (sun + the placed light's 6 faces) were redrawn every frame. Now
+  only when the scene changes: a steady frame (orbiting) is **91 draw calls** at High, 62 at Low
+  (P2.2: 246 / 130). A frame where something changed still redraws them all (e.g. while dragging
+  furniture); the budget test measures the steady frame.
+- First e2e run after adding the KTX2 loader timed out at "Loading…": Vite re-bundled
+  dependencies on first load; a re-run passed. Not seen again.
+- The server's golden converter test lists scene-v1 materials: updated to the four surfaces.
+
+Frame rate (median of 3, 1920×1080, vsync off; steady frames, shadows not redrawn):
+
+| path | P2.2 High 1× | P2.3 High 1× | P2.3 Low 1× | P2.2 High 1.5× | P2.3 High 1.5× | P2.3 Low 1.5× |
+|---|---|---|---|---|---|---|
+| overview | 339 | 561 | 1002 | 358 | 373 | 950 |
+| inside | 471 | 575 | 1376 | 251 | 239 | 1354 |
+
+Draw calls (steady frame): overview High 91, Low 62; inside High 34, Low 15. Textures cost little
+at 1×; at 1.5× AO dominates (inside 251 → 239).
+
+- `contracts/scene-v1.schema.json` was rewritten by a JSON tool (whole file re-indented by
+  Prettier afterwards): to be restored from git by the user and the two fields re-added as a
+  minimal edit.
 
 ## Findings
 

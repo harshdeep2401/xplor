@@ -13,6 +13,7 @@ import * as THREE from 'three'
 import { homeToSceneV1, type HomeV1, type Item, type Level, type Light } from '@xplor/home'
 import type { SceneObject } from '../../types/scene'
 import { buildSceneObjectsFromSceneV1 } from '../scene/buildFromSceneV1'
+import type { SurfaceLibrary } from '../scene/surfaceLibrary'
 import { fitToSize, type PrimitiveShape } from '../scene/models'
 import { paintObject, textureObject } from '../scene/appearance'
 import { writeTransform } from './placement'
@@ -28,6 +29,9 @@ export interface HomeSceneDeps {
   loadTexture: (url: string) => Promise<THREE.Texture>
   // An item whose model couldn't be loaded (shown as a box instead).
   onLoadError: (name: string) => void
+  // Shared, textured wall and floor materials (plain colours without).
+  surfaces?: Pick<SurfaceLibrary, 'material' | 'loading' | 'attach' | 'dispose'> &
+    Partial<Pick<SurfaceLibrary, 'loaded'>>
 }
 
 export type ThingKind = 'item' | 'light' | 'structure'
@@ -69,7 +73,8 @@ function disposeTree(root: THREE.Object3D) {
     mesh.geometry?.dispose()
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     for (const m of materials) {
-      if (!m) continue
+      // Shared surface materials (editor/scene/surfaceLibrary) outlive any wall.
+      if (!m || m.userData.shared) continue
       for (const value of Object.values(m)) if (value instanceof THREE.Texture) value.dispose()
       m.dispose()
     }
@@ -104,11 +109,20 @@ export class HomeScene {
   private entries = new Map<string, Entry>()
   private level: Level | null = null
   private pending = 0
+  private changes = 0
+
+  // Bumped whenever what the scene shows may have changed (an update, a model
+  // or texture arriving, shadows switched): the canvas re-renders shadow maps
+  // only when it moves, not every frame.
+  version(): number {
+    return this.changes + (this.deps.surfaces?.loaded?.() ?? 0)
+  }
   private lightShadows = true
 
   // Placed lights cast shadows (each point light renders 6 shadow maps): off
   // at Low quality.
   setLightShadows(on: boolean): void {
+    this.changes++
     this.lightShadows = on
     for (const entry of this.entries.values()) {
       if (entry.kind === 'light') entry.light.castShadow = on
@@ -117,7 +131,12 @@ export class HomeScene {
 
   // Models and textures still loading (0 = the view shows everything it will).
   loading(): number {
-    return this.pending
+    return this.pending + (this.deps.surfaces?.loading() ?? 0)
+  }
+
+  // The canvas's renderer is ready: surface textures can load.
+  attachRenderer(renderer: THREE.WebGLRenderer): void {
+    this.deps.surfaces?.attach(renderer)
   }
 
   private track<T>(load: Promise<T>): Promise<T> {
@@ -135,6 +154,7 @@ export class HomeScene {
 
   // Make the 3D view show `levelId` of `home` (the first level by default).
   update(home: HomeV1, levelId = home.levels[0].id): void {
+    this.changes++
     const level = home.levels.find((l) => l.id === levelId) ?? home.levels[0]
     this.level = level
 
@@ -144,7 +164,10 @@ export class HomeScene {
         this.root.remove(s.object3d)
         disposeTree(s.object3d)
       }
-      this.structure = buildSceneObjectsFromSceneV1(homeToSceneV1(home, level.id))
+      this.structure = buildSceneObjectsFromSceneV1(
+        homeToSceneV1(home, level.id),
+        this.deps.surfaces,
+      )
       for (const s of this.structure) this.root.add(s.object3d)
       this.structureFor = key
     }
@@ -214,6 +237,7 @@ export class HomeScene {
     this.structure = []
     this.structureFor = null
     this.level = null
+    this.deps.surfaces?.dispose()
   }
 
   // --- items --------------------------------------------------------------------
@@ -278,6 +302,7 @@ export class HomeScene {
     content: THREE.Object3D,
     animations: THREE.AnimationClip[],
   ) {
+    this.changes++
     entry.content = content
     entry.animations = animations
     entry.object.add(content)
@@ -317,6 +342,7 @@ export class HomeScene {
       }
       this.track(this.deps.loadTexture(url)).then(
         (texture) => {
+          this.changes++
           if (entry.textureUrl === url && entry.content === content) textureObject(content, texture)
           else texture.dispose()
         },

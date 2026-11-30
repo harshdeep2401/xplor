@@ -590,7 +590,24 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     pixel ratio at 1. It is a per-browser setting (`pages/editor3d/useRenderQuality`, localStorage
     `xplor.renderQuality`), never stored in the project; the toggle sits over the canvas
     (`QualityToggle`). Canvas `shadows="percentage"`: three r184 deprecates PCFSoftShadowMap, and its
-    PCF is soft through `shadow.radius`.
+    PCF is soft through `shadow.radius`. **Shadow maps are redrawn only when the scene changes**
+    (`gl.shadowMap.autoUpdate = false`; `EditorCanvas` sets `needsUpdate` when
+    `HomeScene.version()` moves: any update, a model or texture arriving, shadows switched). Anything
+    new that changes what casts a shadow must bump that version.
+  - **Surfaces (P2.3).** `@xplor/home` derives each floor's and wall face's material id
+    (`surfaces.ts`: tiles in kitchens and bathrooms, wood elsewhere; the outside face of a wall on
+    the home's outer boundary, found by probing both sides of the wall for rooms) and puts it in
+    scene-v1. The client maps ids to texture sets (`editor/scene/surfaces.ts` `SURFACES`: set,
+    tint, real tile size) and `editor/scene/surfaceLibrary.ts` keeps ONE shared material per
+    surface (marked `userData.shared`, so rebuilding walls never disposes it) and loads its KTX2
+    textures once a renderer exists (`HomeScene.attachRenderer`). UVs are in metres
+    (`metreUvs`), so textures keep their real size; each wall's pieces are merged into one mesh
+    with at most two material groups (inside, outside: `outsideFaceParts`, `mergeWallParts`): one
+    or two draw calls per wall in every pass. Textures live in `client/public/textures/` (CC0,
+    `LICENSES.md`), encoded by `client/scripts/encode-textures.mjs` (KTX-Software; colour and
+    roughness ETC1S, normals UASTC RGB, never `--normal-mode`: three reads RGB normals). three's
+    Basis transcoder is copied to `client/public/basis/` and a test keeps it byte-equal to
+    `node_modules/three` (re-copy it after a three upgrade).
   - Cross-cutting server services: `services/errorTracking/` (Sentry, `reportError`),
     `services/rateLimitStore.ts` (memory or Redis counts for the limiters in `middleware/security.ts`),
     `services/audit.ts` (security events into `AuditLog`). `server/instrument.ts` is imported first by

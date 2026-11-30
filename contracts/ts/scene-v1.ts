@@ -75,6 +75,14 @@ export interface Wall {
    * Optional reference into the materials array.
    */
   materialId?: string
+  /**
+   * Which face looks outside (derived): walking from start to end, 'left' is the side of the normal (-dz, dx). Absent for walls inside the home.
+   */
+  exteriorSide?: 'left' | 'right'
+  /**
+   * Material of the outside face (with exteriorSide).
+   */
+  exteriorMaterialId?: string
 }
 /**
  * A point on the floor plane (metres). y is implied 0.

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useThree } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, TransformControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { EditingArea, HomeV1, Point } from '@xplor/home'
@@ -56,6 +56,24 @@ export default function EditorCanvas({
   // never left on an object that has left the scene.
   const [revision, setRevision] = useState(0)
   useLayoutEffect(() => () => scene.dispose(), [scene])
+  useEffect(() => scene.attachRenderer(gl), [scene, gl])
+
+  // Shadow maps are redrawn only when the scene changed, not every frame:
+  // orbiting the camera never changes a shadow.
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false
+    gl.shadowMap.needsUpdate = true
+    return () => {
+      gl.shadowMap.autoUpdate = true
+    }
+  }, [gl])
+  const shadowsFor = useRef(-1)
+  useFrame(() => {
+    const version = scene.version()
+    if (version === shadowsFor.current) return
+    shadowsFor.current = version
+    gl.shadowMap.needsUpdate = true
+  })
   useLayoutEffect(() => {
     scene.update(home)
     setRevision((r) => r + 1)

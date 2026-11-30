@@ -4,6 +4,7 @@ import { toast } from '../../components/toast/toast'
 import { HomeScene, primitiveShape, type ItemContent } from '../../editor/home3d/homeScene'
 import { modelContent, primitiveContent } from '../../editor/scene/models'
 import { loadTexture } from '../../editor/scene/appearance'
+import { SurfaceLibrary } from '../../editor/scene/surfaceLibrary'
 
 const loadItemContent = async (item: Item): Promise<ItemContent> =>
   item.kind === 'primitive'
@@ -20,6 +21,7 @@ export function useHomeScene() {
       new HomeScene({
         loadContent: loadItemContent,
         loadTexture,
+        surfaces: new SurfaceLibrary(import.meta.env.BASE_URL),
         onLoadError: (name) =>
           toast.error(
             `Could not load ${name}. It shows as a red box: you can still move or delete it.`,

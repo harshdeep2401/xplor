@@ -60,6 +60,13 @@ the shared package `@xplor/home` (`shared/home/`).
   `(px_x / pixelsPerMetre, px_y / pixelsPerMetre)` as `(x, z)`.
   - **Rooms** carry an optional `name` (the 2D label placed inside the room) and `type`
     (`living`, `bedroom`, `kitchen`, … — from the name, else guessed from area and shape).
+  - **Surfaces (P2.3, derived in `@xplor/home` `surfaces.ts`).** Each room's `materialId` is its
+    floor (`floor-tile` for kitchens and bathrooms, `floor-wood` otherwise); walls carry
+    `materialId` `wall-default` (paint) and, when a wall lies on the home's outer boundary,
+    `exteriorSide` (`left` / `right`: walking from `start` to `end`, `left` is the side of the
+    normal `(-dz, dx)`) with `exteriorMaterialId` `wall-exterior` for that face. `materials`
+    lists these with base colours, so a viewer without textures still gets the look; the 3D view
+    adds its textures by id (`client/src/editor/scene/surfaces.ts`).
   - **Assets** are placed objects: `kind` `model` (a GLB at `source`) or `primitive`
     (`source` = `cube`/`sphere`). A model is first fitted to `baseSize` metres with its
     bottom-centre at the origin, then `transform` is applied — so `position.y = 0` means

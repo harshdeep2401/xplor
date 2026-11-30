@@ -10,9 +10,10 @@ import type {
 } from '../../../contracts/ts/scene-v1'
 import { levelRooms } from './describe'
 import { wallHeightOf } from './solids'
+import { SURFACE_MATERIALS, exteriorSides, floorMaterialFor } from './surfaces'
 import type { HomeV1 } from './types'
 
-export const WALL_MATERIAL_ID = 'wall-default'
+export const WALL_MATERIAL_ID = SURFACE_MATERIALS.wall
 export const DEFAULT_AMBIENT = { color: '#ffffff', intensity: 0.6 }
 export const SUN: SceneLight = {
   id: 'sun',
@@ -22,13 +23,32 @@ export const SUN: SceneLight = {
   position: { x: 5, y: 10, z: 5 },
   target: { x: 0, y: 0, z: 0 },
 }
-const WALL_MATERIAL: SceneMaterial = {
-  id: WALL_MATERIAL_ID,
-  name: 'Wall',
-  color: '#e8e8e8',
-  roughness: 0.9,
-  metalness: 0,
-}
+// The surfaces' base colours (the 3D view adds textures by id; a GLB export or
+// render without them still gets the right colours).
+const SURFACE_MATERIAL_LIST: SceneMaterial[] = [
+  { id: WALL_MATERIAL_ID, name: 'Wall', color: '#f1ede6', roughness: 0.9, metalness: 0 },
+  {
+    id: SURFACE_MATERIALS.wallExterior,
+    name: 'Exterior wall',
+    color: '#dcd8d0',
+    roughness: 0.95,
+    metalness: 0,
+  },
+  {
+    id: SURFACE_MATERIALS.floorWood,
+    name: 'Wood floor',
+    color: '#c49a6c',
+    roughness: 0.6,
+    metalness: 0,
+  },
+  {
+    id: SURFACE_MATERIALS.floorTile,
+    name: 'Tile floor',
+    color: '#d6d6d3',
+    roughness: 0.3,
+    metalness: 0,
+  },
+]
 
 export const itemMaterialId = (itemId: string) => `item-${itemId}`
 
@@ -36,8 +56,10 @@ export function homeToSceneV1(home: HomeV1, levelId = home.levels[0].id): SceneV
   const level = home.levels.find((l) => l.id === levelId) ?? home.levels[0]
   const up = level.elevation
   const rooms = levelRooms(level)
+  const outside = exteriorSides(level, rooms)
 
   const walls: SceneWall[] = level.walls.map((w) => {
+    const side = outside[w.id]
     const openings = level.openings
       .filter((o) => o.wallId === w.id)
       .map((o) => ({
@@ -57,10 +79,11 @@ export function homeToSceneV1(home: HomeV1, levelId = home.levels[0].id): SceneV
       ...(w.curvature ? { curvature: w.curvature } : {}),
       ...(openings.length ? { openings } : {}),
       materialId: WALL_MATERIAL_ID,
+      ...(side ? { exteriorSide: side, exteriorMaterialId: SURFACE_MATERIALS.wallExterior } : {}),
     }
   })
 
-  const materials: SceneMaterial[] = [WALL_MATERIAL]
+  const materials: SceneMaterial[] = [...SURFACE_MATERIAL_LIST]
   const assets: SceneAsset[] = level.items.map((i) => {
     const roomId = rooms.find((r) => r.itemIds.includes(i.id))?.id
     let materialId: string | undefined
@@ -111,6 +134,7 @@ export function homeToSceneV1(home: HomeV1, levelId = home.levels[0].id): SceneV
       type: r.type,
       floorPolygon: r.polygon.map((p) => ({ x: p.x, z: p.y })),
       area: r.area,
+      materialId: floorMaterialFor(r.type),
     })),
     assets,
     lighting: { ambient: home.environment?.ambient ?? DEFAULT_AMBIENT, lights },

@@ -77,7 +77,13 @@ const expectedScene: SceneV1 = {
       },
     ],
   },
-  materials: [{ id: 'wall-default', name: 'Wall', color: '#e8e8e8', roughness: 0.9, metalness: 0 }],
+  // The surfaces' base colours (P2.3, @xplor/home surfaces.ts).
+  materials: [
+    { id: 'wall-default', name: 'Wall', color: '#f1ede6', roughness: 0.9, metalness: 0 },
+    { id: 'wall-exterior', name: 'Exterior wall', color: '#dcd8d0', roughness: 0.95, metalness: 0 },
+    { id: 'floor-wood', name: 'Wood floor', color: '#c49a6c', roughness: 0.6, metalness: 0 },
+    { id: 'floor-tile', name: 'Tile floor', color: '#d6d6d3', roughness: 0.3, metalness: 0 },
+  ],
 }
 
 // The golden scene was made at 100 px/m with 2.8 m walls; pass that scale, so

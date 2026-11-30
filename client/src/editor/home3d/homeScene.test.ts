@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 import * as THREE from 'three'
 import { emptyHome, type HomeV1, type Item, type Light } from '@xplor/home'
 import { HomeScene, type HomeSceneDeps } from './homeScene'
+import { SurfaceLibrary } from '../scene/surfaceLibrary'
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -315,4 +316,48 @@ test('placed lights cast shadows unless switched off (Low quality), new ones too
   expect(lightOf('bulb2').castShadow).toBe(false)
   scene.setLightShadows(true)
   expect(lightOf('bulb').castShadow).toBe(true)
+})
+
+test('surfaces: shared materials survive a wall rebuild; their loads count; the renderer is passed on', () => {
+  const surfaces = new SurfaceLibrary()
+  const attach = vi.spyOn(surfaces, 'attach').mockImplementation(() => {})
+  vi.spyOn(surfaces, 'loading').mockReturnValue(2)
+  const { scene } = setup({ surfaces })
+  scene.update(home())
+  const paint = surfaces.material('wall-default', '')
+  const dispose = vi.spyOn(paint, 'dispose')
+  // Move a wall: walls and floors are rebuilt, the shared paint stays.
+  scene.update(home({ wallHeight: 3 }))
+  expect(dispose).not.toHaveBeenCalled()
+  expect(scene.loading()).toBe(2)
+  const renderer = {} as THREE.WebGLRenderer
+  scene.attachRenderer(renderer)
+  expect(attach).toHaveBeenCalledWith(renderer)
+  // Closing the view frees them.
+  scene.dispose()
+  expect(dispose).toHaveBeenCalled()
+})
+
+test('version() moves whenever the picture may change (so shadows are redrawn)', async () => {
+  const surfaces = new SurfaceLibrary()
+  const { scene } = setup({ surfaces })
+  const v0 = scene.version()
+  scene.update(home({ items: [{ ...sofa, textureUrl: '/t.png' }] }))
+  const v1 = scene.version()
+  expect(v1).toBeGreaterThan(v0)
+  // The model and then its texture arrive.
+  await flush()
+  await flush()
+  const v2 = scene.version()
+  expect(v2).toBeGreaterThan(v1)
+  scene.setLightShadows(false)
+  expect(scene.version()).toBeGreaterThan(v2)
+  // A surface texture arriving counts too.
+  const v3 = scene.version()
+  surfaces.attach({} as THREE.WebGLRenderer, async () => new THREE.Texture())
+  await flush()
+  expect(scene.version()).toBeGreaterThan(v3)
+  // Nothing happening: no change.
+  const v4 = scene.version()
+  expect(scene.version()).toBe(v4)
 })

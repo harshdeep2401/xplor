@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import type { SceneObject } from '../../types/scene'
 import { computeWallPieces } from './wallPieces'
+import { mergeWallParts, metreUvs, outsideFaceParts } from './surfaces'
+import type { StructureSurfaces } from './surfaceLibrary'
 import type { SceneV1, SceneV1Room, SceneV1Wall } from '../../types/contracts'
 
 // Builds the walls and floors of the 3D view (Three.js meshes) from a scene-v1
@@ -14,19 +16,33 @@ type RenderedScene = Partial<Pick<SceneV1, 'walls' | 'rooms' | 'materials'>>
 
 const FALLBACK_WALL_COLOR = '#e8e8e8'
 const FLOOR_COLOR = '#cfcfcf'
+
+// Without a surface library (tests, exports): a plain material per call.
+const plainSurfaces: StructureSurfaces = {
+  material: (_id, color) => new THREE.MeshStandardMaterial({ color }),
+}
 // Lift floors a hair above y=0 so they don't z-fight with the ground grid.
 const FLOOR_Y = 0.01
 
-export function buildSceneObjectsFromSceneV1(scene: unknown): SceneObject[] {
+export function buildSceneObjectsFromSceneV1(
+  scene: unknown,
+  surfaces: StructureSurfaces = plainSurfaces,
+): SceneObject[] {
   const s = (scene ?? {}) as RenderedScene
   const walls = s.walls ?? []
-  const wallColor = s.materials?.[0]?.color ?? FALLBACK_WALL_COLOR
+  const colorOf = (id: string | undefined, fallback: string) =>
+    s.materials?.find((m) => m.id === id)?.color ?? fallback
+  const materialOf = (id: string | undefined, fallback: string) =>
+    surfaces.material(id ?? '', colorOf(id, fallback))
 
   // World coordinates are the plan's own (plan x, y = world x, z): no recentring.
   const centre = { x: 0, z: 0 }
 
   const wallObjects: SceneObject[] = walls.map((wall) => {
-    const material = new THREE.MeshStandardMaterial({ color: wallColor })
+    const material = materialOf(wall.materialId, FALLBACK_WALL_COLOR)
+    const outside = wall.exteriorSide
+      ? materialOf(wall.exteriorMaterialId, FALLBACK_WALL_COLOR)
+      : null
 
     // If the wall has a non-zero curvature (arc bulge in metres), build an
     // arc-extruded mesh instead of a flat box so the 3D view matches the 2D plan.
@@ -52,15 +68,33 @@ export function buildSceneObjectsFromSceneV1(scene: unknown): SceneObject[] {
       height: wall.height,
       openings: wall.openings,
     })
+    // Each piece placed in the wall's frame (along-length midpoint, vertical
+    // midpoint, centred across thickness), then all merged into one mesh.
+    const inside: THREE.BufferGeometry[] = []
+    const outsideFaces: THREE.BufferGeometry[] = []
     for (const p of pieces) {
       const boxLen = p.uEnd - p.uStart
       const boxH = p.yTop - p.yBottom
       if (boxLen <= 0 || boxH <= 0) continue
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(boxLen, boxH, wall.thickness), material)
+      const geometry = new THREE.BoxGeometry(boxLen, boxH, wall.thickness)
+      const at = { x: (p.uStart + p.uEnd) / 2, y: (p.yBottom + p.yTop) / 2, z: 0 }
+      metreUvs(geometry, at)
+      geometry.translate(at.x, at.y, at.z)
+      if (outside && wall.exteriorSide) {
+        const parts = outsideFaceParts(geometry, wall.exteriorSide)
+        inside.push(parts.inside)
+        if (parts.outside) outsideFaces.push(parts.outside)
+        geometry.dispose()
+      } else {
+        inside.push(geometry)
+      }
+    }
+    if (inside.length > 0) {
+      const merged = mergeWallParts(inside, outsideFaces)
+      for (const g of [...inside, ...outsideFaces]) g.dispose()
+      const mesh = new THREE.Mesh(merged, outsideFaces.length ? [material, outside!] : material)
       mesh.castShadow = true
       mesh.receiveShadow = true
-      // Local: along-length midpoint, vertical midpoint, centred across thickness.
-      mesh.position.set((p.uStart + p.uEnd) / 2, (p.yBottom + p.yTop) / 2, 0)
       group.add(mesh)
     }
 
@@ -70,7 +104,7 @@ export function buildSceneObjectsFromSceneV1(scene: unknown): SceneObject[] {
   // Room floors (from converter room-loop detection). Rendered as flat filled
   // polygons on the floor plane, recentred like the walls.
   const floorObjects: SceneObject[] = (s.rooms ?? [])
-    .map((room) => buildFloor(room, centre))
+    .map((room) => buildFloor(room, centre, materialOf(room.materialId, FLOOR_COLOR)))
     .filter((o): o is SceneObject => o !== null)
 
   return [...wallObjects, ...floorObjects]
@@ -88,7 +122,7 @@ export function buildSceneObjectsFromSceneV1(scene: unknown): SceneObject[] {
 // This gives a smooth curved appearance without needing a custom BufferGeometry.
 function buildCurvedWallGroup(
   wall: SceneV1Wall,
-  material: THREE.MeshStandardMaterial,
+  material: THREE.Material,
   centre: { x: number; z: number },
 ): THREE.Group {
   const SEGMENTS = 32
@@ -127,6 +161,8 @@ function buildCurvedWallGroup(
   const h = wall.height
   const t = wall.thickness
 
+  let along = 0
+  const segments: THREE.BufferGeometry[] = []
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i]
     const b = pts[i + 1]
@@ -135,40 +171,47 @@ function buildCurvedWallGroup(
     const segLen = Math.hypot(segDx, segDz)
     if (segLen < 1e-6) continue
 
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(segLen, h, t), material)
+    const geometry = new THREE.BoxGeometry(segLen, h, t)
+    metreUvs(geometry, { x: along + segLen / 2, y: h / 2, z: 0 })
+    along += segLen
+    // Turned to the segment's direction and moved to its middle, at half height.
+    geometry.rotateY(-Math.atan2(segDz, segDx))
+    geometry.translate((a.x + b.x) / 2, h / 2, (a.z + b.z) / 2)
+    segments.push(geometry)
+  }
+  if (segments.length > 0) {
+    const mesh = new THREE.Mesh(mergeWallParts(segments), material)
+    for (const g of segments) g.dispose()
     mesh.castShadow = true
     mesh.receiveShadow = true
-    // Centre of segment, at half wall height
-    mesh.position.set((a.x + b.x) / 2, h / 2, (a.z + b.z) / 2)
-    // Rotate each box to align with the segment direction in XZ
-    mesh.rotation.y = -Math.atan2(segDz, segDx)
     group.add(mesh)
   }
 
   return group
 }
 
-function buildFloor(room: SceneV1Room, centre: { x: number; z: number }): SceneObject | null {
+function buildFloor(
+  room: SceneV1Room,
+  centre: { x: number; z: number },
+  material: THREE.Material,
+): SceneObject | null {
   const pts = room.floorPolygon
   if (!pts || pts.length < 3) return null
 
-  // Build the outline in the shape's XY plane (x = world x, y = world z), recentred.
+  // Build the outline in the shape's XY plane as (x, -z): turned onto the
+  // floor by -90° about x, (x, y) → (x, 0, -y), so it lands at (x, 0, z)
+  // facing UP (its front side seen from above).
   const shape = new THREE.Shape()
-  shape.moveTo(pts[0].x - centre.x, pts[0].z - centre.z)
+  shape.moveTo(pts[0].x - centre.x, -(pts[0].z - centre.z))
   for (let i = 1; i < pts.length; i++) {
-    shape.lineTo(pts[i].x - centre.x, pts[i].z - centre.z)
+    shape.lineTo(pts[i].x - centre.x, -(pts[i].z - centre.z))
   }
   shape.closePath()
 
-  const geometry = new THREE.ShapeGeometry(shape)
-  const material = new THREE.MeshStandardMaterial({
-    color: FLOOR_COLOR,
-    side: THREE.DoubleSide,
-  })
-  const mesh = new THREE.Mesh(geometry, material)
+  // Its UVs are the shape's own coordinates: metres, like the walls'.
+  const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), material)
   mesh.receiveShadow = true
-  // Rotate the XY shape down onto the XZ floor plane: (x, y) → (x, 0, y).
-  mesh.rotation.x = Math.PI / 2
+  mesh.rotation.x = -Math.PI / 2
   mesh.position.y = FLOOR_Y
 
   const label = room.name ? `Floor: ${room.name}` : `Floor ${room.id}`
