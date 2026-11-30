@@ -6,6 +6,7 @@
 //   whenReady(n)      resolves once nothing is loading and n frames have drawn
 //   stats()           the renderer's counters of the last whole frame (all passes)
 //   orbit(path)       turn the camera once around a point; frame times
+//   walk(route)       walk the camera along a route at eye height; frame times
 //   frames()          frames drawn so far (an idle view draws none: frameloop "demand")
 // With frameloop "demand" nothing draws unless asked: the hook asks for frames
 // while it has work queued.
@@ -15,9 +16,12 @@ import type { HomeScene } from '../../editor/home3d/homeScene'
 import {
   orbitView,
   renderStats,
+  routeSeconds,
+  routeView,
   type CameraView,
   type OrbitPath,
   type RenderStats,
+  type WalkRoute,
 } from '../../editor/scene/probe'
 
 export interface Xplor3dProbe {
@@ -25,6 +29,7 @@ export interface Xplor3dProbe {
   whenReady: (frames?: number) => Promise<void>
   stats: () => RenderStats
   orbit: (path: OrbitPath) => Promise<number[]>
+  walk: (route: WalkRoute) => Promise<number[]>
   frames: () => number
 }
 
@@ -108,6 +113,20 @@ export default function SceneProbe({ scene }: { scene: HomeScene }) {
             elapsed += delta
             look(orbitView(path, elapsed))
             if (elapsed < path.seconds * 1000) return false
+            resolve(times)
+            return true
+          })
+        }),
+      walk: (route) =>
+        new Promise((resolve) => {
+          const times: number[] = []
+          let elapsed = 0
+          const total = routeSeconds(route) * 1000
+          everyFrame((delta) => {
+            times.push(delta)
+            elapsed += delta
+            look(routeView(route, elapsed))
+            if (elapsed < total) return false
             resolve(times)
             return true
           })

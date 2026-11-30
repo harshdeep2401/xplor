@@ -189,8 +189,9 @@ soft glow); per-style material sets (feeds P5).
 
 ### P3 — 3D walkthrough (replaces "VR Preview")
 
-**Status: plan agreed 2026-11-30; P3.0 (place furniture in the 2D view, added by the user) done
-2026-11-30.** Steps, answers, numbers and findings: [`continue-p3.md`](continue-p3.md). Next: P3.1.
+**Status: plan agreed 2026-11-30; P3.0 (place furniture in the 2D view, added by the user) and
+P3.1 (walk logic in `@xplor/home`, eye-level perf baseline) done 2026-11-30.** Steps, answers,
+numbers and findings: [`continue-p3.md`](continue-p3.md). Next: P3.2.
 
 **Minimum.**
 1. **View modes** in the 3D editor: Edit (today's orbit), **Walk** (first person: WASD + mouse via

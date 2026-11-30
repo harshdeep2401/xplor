@@ -4,8 +4,8 @@ If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §2 and §P3, `docs/plans/continue-p2.md` (method, look decisions), then
 this file.
 
-**State: P3.0 DONE 2026-11-30 (place furniture in the 2D view; waiting for review and commit).
-Next: P3.1 (walk logic), in a new chat.**
+**State: P3.0 and P3.1 DONE 2026-11-30 (P3.1 = walk logic + eye-level baseline; waiting for
+review and commit). Next: P3.2 (walk mode), in a new chat.**
 
 Method (as in P1 / P2): measure first, change one thing, measure again, report with numbers and
 before / after screenshots, stop for review and commit after each step.
@@ -78,7 +78,7 @@ Stretch: guided tour, touch controls, WebXR later on the same walk mode.
 | Step | Status | What |
 |---|---|---|
 | P3.0 Place furniture in 2D | ✅ done 2026-11-30 (see "P3.0 results") | catalog in the 2D sidebar, click / drag to place, same rules as 3D |
-| P3.1 Walk logic (pure) + baseline at eye level | planned | `@xplor/home` `walk.ts`; perf route through the doors |
+| P3.1 Walk logic (pure) + baseline at eye level | ✅ done 2026-11-30 (see "P3.1 results") | `@xplor/home` `walk.ts`; perf route through the doors |
 | P3.2 Walk mode (keyboard + mouse) | planned | mode switch, controls, collision, room name, exit |
 | P3.3 Walk-mode look | planned | ceiling sun shadows in walk mode, near plane / fov |
 | P3.4 Dollhouse view | planned | ceilings hidden, camera-facing walls hidden (C), editable |
@@ -171,7 +171,55 @@ Checks: client `npm run check` 278 tests / 42 files (P2.5: 259), coverage 99.24 
 three.js in the Editor2D chunk (the shared placing code is its own small chunk; Editor3D chunk
 331 → 284 kB). `npm run e2e` 30/30 (P2.5: 29; 5.8 min), the look baselines matched unchanged. `@xplor/home` and the server are unchanged (not re-run).
 
+## P3.1 results (2026-11-30)
+
+Built (no UI change):
+- `@xplor/home` `doors.ts` (+ test): the open door leaf's place, `doorLeafLocal` (wall frame) and
+  `doorLeafSolid` (plan), with `DOOR_FRAME_WIDTH` / `DOOR_LEAF_THICKNESS`. The 3D fixture
+  (`client/src/editor/scene/fixtures.ts`) now builds its leaf and handles from it (same geometry:
+  the look baselines matched unchanged; a test checks the 3D leaf box equals the rule).
+- `@xplor/home` `walk.ts` (+ test): constants from the answers (`EYE_HEIGHT` 1.6, `WALK_SPEED`
+  1.4, `RUN_SPEED` 2.8, `BODY_RADIUS` 0.25, `BODY_HEIGHT` 1.8 = things wholly above don't block);
+  `walkObstacles(level)` (wall pieces in the body's height range, door leaves, non-flat items, as
+  convex footprints); `moveWalker(obstacles, from, delta, radius)` collide-and-slide (circle pushed
+  out of each convex footprint, 4 passes; sub-steps ≤ radius / 2 so a slow frame can't tunnel);
+  `isFreeSpot`; `walkStart(level)` (inside the first door in an exterior wall, facing in; else a
+  free spot near the largest room's centroid, looking along its longer side; else near the area
+  centre); `roomAt(rooms, p)` (smallest room containing the point).
+- Tests (24 new): wall stops at its face, slide at an angle, 40 m step through a 2 cm wall stopped,
+  curved wall blocks, window blocks, both realism-scene doors there and back (room names checked),
+  0.7 m door passes / 0.45 m doesn't, the leaf blocks, the door head doesn't, sofa blocks and slides,
+  rug and a shelf above the head don't, start inside a piece pushed out; walkStart at a front door
+  (both wall directions), realism scene (living room centre), piece on the centre, no rooms, empty
+  level, full room, nowhere free; roomAt nested / outside.
+- Perf: `probe.ts` `routeView` / `routeSeconds` (+ test), test hook `walk(route)`,
+  `e2e/realismScene.ts` `walkRoutes.livingToBedroom` (living room → door d1 → bedroom; a client
+  test walks it with `moveWalker` and checks it is never blocked), `perf/fps.spec.ts` measures it at
+  `WALK_SPEED` and eye height.
+
+Baseline (P6000, 1920×1080, vsync off, median of 3; stats at the route's end):
+
+| path | High 1× | Low 1× | High 1.5× | Low 1.5× | draw calls High / Low | triangles High / Low |
+|---|---|---|---|---|---|---|
+| walk (new) | 591 fps (p95 1.9 ms) | 918 (1.4) | 251 (2.3) | 925 (1.4) | 60 / 39 | 2,097 / 1,950 |
+| overview | 498 (P2.5: 474) | 762 (785) | 378 (377) | 771 (781) | 96 / 67 | 4,061 / 3,794 |
+| inside | 574 (576) | 943 (991) | 242 (239) | 959 (975) | 39 / 20 | 1,093 / 1,010 |
+
+Checks: `@xplor/home` `npm run check` 110 tests (86 → 110), coverage 98.8 / 93.21 / 100 / 99.75;
+client `npm run check` 283 tests / 43 files (P3.0: 278 / 42), coverage 99.24 / 93.89 / 99.18 /
+99.8 (unchanged); `npm run build` OK; `npm run e2e` 30/30 (6.1 min), look baselines matched, idle
+frames 0, budget unchanged (96 / 67 draw calls); server `npm run check` 253 passed + 5 skipped;
+`perf:3d` 2/2. Not run: `perf:stability` (the picture didn't change).
+
 ## Findings
+
+- **Curved walls block whole when walking.** The 3D view doesn't cut openings into curved walls
+  (known F9 limit) and draws no door there, so `walkObstacles` ignores openings on curved walls:
+  walking matches what is seen. If curved-wall openings are ever cut in 3D, drop that rule.
+- Door casings don't block (the gap is the full opening width); with a 0.25 m body a 0.7 m door
+  still has 0.1 m to spare at the leaf. Boundaries are still boxes (an L-sofa blocks its whole box).
+- The realism scene has no door to the outside, so its walk starts at the living room's centre
+  (2.5, 3.25) looking +y.
 
 - **New furniture could land outside the house.** A 2D project's board is often much larger than
   the plan, so "the middle of the view" was empty board: the first e2e run put the single bed at

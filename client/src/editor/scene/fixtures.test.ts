@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { doorLeafLocal } from '@xplor/home'
 import { FRAME_WIDTH, fixtureBoxes, type FixtureBox } from './fixtures'
 
 const extent = (b: FixtureBox, axis: 0 | 1 | 2) =>
@@ -50,6 +51,14 @@ describe('fixtureBoxes: doors', () => {
     expect(extent(leaf, 2)[1]).toBeCloseTo(-0.06)
     expect(leaf.size[2]).toBeCloseTo(0.9 - 2 * FRAME_WIDTH)
     expect(extent(leaf, 1)).toEqual([0, 2.1 - FRAME_WIDTH])
+  })
+
+  test('the leaf is the one walking collides with (@xplor/home doorLeafLocal)', () => {
+    const [leaf] = boxes.filter((b) => b.part === 'leaf')
+    const rule = doorLeafLocal(1.5, 0.9, 2.1, 0.12)!
+    expect(extent(leaf, 0).map((v) => +v.toFixed(6))).toEqual(rule.u.map((v) => +v.toFixed(6)))
+    expect(extent(leaf, 2).map((v) => +v.toFixed(6))).toEqual(rule.across.map((v) => +v.toFixed(6)))
+    expect(extent(leaf, 1)[1]).toBeCloseTo(rule.height)
   })
 
   test('a handle on each face of the leaf, near its free edge', () => {

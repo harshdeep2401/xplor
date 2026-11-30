@@ -1,18 +1,24 @@
 // Frame rate of the fixed realism scene (e2e/realismScene.ts) on THIS
 // machine's GPU: the camera turns once around the whole home (overview) and
-// once inside the living room (inside), 3 runs each after a warm-up turn, at
-// High and Low render quality.
+// once inside the living room (inside), 3 runs each after a warm-up turn, and
+// it walks at eye height from the living room through door d1 into the
+// bedroom (walk, P3; 3 runs after a warm-up walk), at High and Low quality.
 // Headed Chrome with vsync and the frame cap off (playwright.perf.config.ts).
 // The numbers are relative: compare before / after a change on the same PC.
 import { test } from '../e2e/fixtures'
+import { walkRoutes } from '../e2e/realismScene'
 import { openRealismScene } from '../e2e/scene3d'
-import { summarizeFrames, type OrbitPath } from '../src/editor/scene/probe'
+import { EYE_HEIGHT, WALK_SPEED } from '@xplor/home'
+import { summarizeFrames, type OrbitPath, type WalkRoute } from '../src/editor/scene/probe'
 import { QUALITY_KEY } from '../src/pages/editor3d/useRenderQuality'
 import { gpuName, writeResult } from './measure'
 
 const PATHS: Record<string, OrbitPath> = {
   overview: { target: [4.3, 0, 3.25], radius: 15, height: 9.5, seconds: 10 },
   inside: { target: [2.5, 1.2, 3.25], radius: 1.5, height: 1.6, seconds: 10 },
+}
+const WALKS: Record<string, WalkRoute> = {
+  walk: { points: [...walkRoutes.livingToBedroom], eye: EYE_HEIGHT, speed: WALK_SPEED },
 }
 const RUNS = 3
 
@@ -34,6 +40,17 @@ test('frame rate of the realism scene', async ({ page, api, user: _user }, info)
       const runs = []
       for (let i = 0; i < RUNS; i++) {
         const times = await page.evaluate((p) => window.__xplor3d!.orbit(p), path)
+        runs.push(summarizeFrames(times))
+      }
+      const stats = await page.evaluate(() => window.__xplor3d!.stats())
+      const fps = runs.map((r) => r.fps).sort((a, b) => a - b)
+      results[`${quality} ${name}`] = { medianFps: fps[Math.floor(fps.length / 2)], runs, stats }
+    }
+    for (const [name, route] of Object.entries(WALKS)) {
+      await page.evaluate((r) => window.__xplor3d!.walk(r), route)
+      const runs = []
+      for (let i = 0; i < RUNS; i++) {
+        const times = await page.evaluate((r) => window.__xplor3d!.walk(r), route)
         runs.push(summarizeFrames(times))
       }
       const stats = await page.evaluate(() => window.__xplor3d!.stats())

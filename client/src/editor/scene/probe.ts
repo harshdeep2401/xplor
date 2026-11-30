@@ -29,6 +29,48 @@ export function orbitView(path: OrbitPath, ms: number): CameraView {
   }
 }
 
+// A walk at eye height along plan points (x, plan y), at a steady speed,
+// looking along the way it goes (P3: the walk-route frame rate).
+export interface WalkRoute {
+  points: [number, number][]
+  eye: number
+  // Metres per second.
+  speed: number
+}
+
+const routeLength = (points: [number, number][]) =>
+  points
+    .slice(1)
+    .reduce((sum, [x, y], i) => sum + Math.hypot(x - points[i][0], y - points[i][1]), 0)
+
+export const routeSeconds = (route: WalkRoute): number =>
+  route.speed > 0 ? routeLength(route.points) / route.speed : 0
+
+// Where the camera is `ms` into a walk; it stays at the last point at the end.
+export function routeView(route: WalkRoute, ms: number): CameraView {
+  const { points, eye } = route
+  let left = Math.max(0, (route.speed * ms) / 1000)
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1]
+    const [bx, by] = points[i]
+    const seg = Math.hypot(bx - ax, by - ay)
+    if (seg === 0) continue
+    const last = i === points.length - 1
+    if (left <= seg || last) {
+      const k = Math.min(1, left / seg)
+      const x = ax + k * (bx - ax)
+      const y = ay + k * (by - ay)
+      return {
+        position: [x, eye, y],
+        target: [x + (bx - ax) / seg, eye, y + (by - ay) / seg],
+      }
+    }
+    left -= seg
+  }
+  const [x, y] = points[0] ?? [0, 0]
+  return { position: [x, eye, y], target: [x + 1, eye, y] }
+}
+
 export interface FrameSummary {
   frames: number
   // Over the whole run (frames / seconds).

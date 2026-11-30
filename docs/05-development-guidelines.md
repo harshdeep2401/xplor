@@ -388,7 +388,8 @@ chore(deps): bump prisma to 6.4.1
     Headless Chrome drew identical pixels every time (same page, reload, new browser; GPU and
     SwiftShader, measured 2026-11-30), so the tolerance is small (0.2% of pixels).
   - **3D measurements** (`playwright.perf.config.ts`, `perf/`, not part of `npm run e2e`):
-    `npm run perf:3d` measures the frame rate of the fixed scene on this machine's GPU (headed
+    `npm run perf:3d` measures the frame rate of the fixed scene on this machine's GPU (two camera
+    orbits and an eye-level walk from the living room through a door into the bedroom; headed
     Chrome, vsync and the frame cap off, 1× and 1.5× pixel ratio; the numbers are relative, compare
     before / after on the same PC); `npm run perf:stability` re-checks that the picture is the same
     every time (run it twice; needed after any change that adds noise, e.g. AO). Results go to
@@ -531,7 +532,9 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     **`@xplor/home`** (`shared/home/`, design in `docs/plans/f9-home-document-design.md`): types,
     `describeHome` (rooms, the room each item stands in, editing area, conflicts: all DERIVED, never
     stored), `homeToSceneV1` (the 3D structure), the commands with `applyHomeCommand` and the
-    undo history, and `legacyToHome` (migration). Rules: ids unique across the home; an opening sits
+    undo history, `legacyToHome` (migration), and walking at eye height (`walk.ts`, P3: what blocks
+    a walker, `moveWalker` collide-and-slide, `walkStart`, `roomAt`; the open door leaf's place is
+    one rule, `doors.ts`, shared with the 3D door fixture). Rules: ids unique across the home; an opening sits
     on a wall of its level and fits on it, and goes when the wall goes; items stay in the editing area;
     no command may create a NEW conflict (item in a wall, items overlapping, opening not fitting), and
     a wall change may not leave furniture that stood in a room outside every room. Existing conflicts

@@ -129,3 +129,15 @@ export const cameraPresets = {
 } as const satisfies Record<string, { position: number[]; target: number[] }>
 
 export type CameraPreset = keyof typeof cameraPresets
+
+// Walks at eye height (P3), as plan points (x, plan y). livingToBedroom: from
+// the living room through door d1 into the bedroom, clear of everything at the
+// walker's 0.25 m radius (src/editor/scene/walkRoutes.test.ts).
+export const walkRoutes = {
+  livingToBedroom: [
+    [1.5, 2.5],
+    [4.2, 1.75],
+    [6, 1.75],
+    [6, 2.9],
+  ],
+} as const satisfies Record<string, [number, number][]>
