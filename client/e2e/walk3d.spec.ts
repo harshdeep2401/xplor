@@ -2,7 +2,8 @@
 // Edit / Walk switch, walking through a door and back, a wall that stops the
 // walker at its face, undo while walking, the real keyboard and mouse, the
 // look at eye height (baselines), the GPU budget and no frames while standing
-// still, and the orbit camera back on leaving.
+// still, walk mode's lens and the ceilings' sun shadows (P3.3, in the
+// baselines), and the orbit camera and lens back on leaving.
 // Moves are replayed through the test hook (walkKeys: fixed 1/60 s steps), so
 // the positions are the same on any machine; one check uses the real keyboard.
 import { expect } from '@playwright/test'
@@ -49,6 +50,8 @@ test('walk through the home at eye height, then back to editing', async ({
   await page.evaluate(() => window.__xplor3d!.whenReady(5))
   const eye = await page.evaluate(() => window.__xplor3d!.cameraPosition())
   expect(eye[1]).toBeCloseTo(1.6, 5)
+  // Walk mode's own lens (P3.3): wider, near plane close to the eye.
+  expect(await page.evaluate(() => window.__xplor3d!.lens())).toEqual({ fov: 60, near: 0.05 })
   expect.soft(await canvasShot(page)).toMatchSnapshot('walk-living.png', {
     maxDiffPixelRatio: 0.002,
   })
@@ -127,6 +130,7 @@ test('walk through the home at eye height, then back to editing', async ({
   await page.evaluate(() => window.__xplor3d!.whenReady(5))
   const orbitAgain = await page.evaluate(() => window.__xplor3d!.cameraPosition())
   for (let i = 0; i < 3; i++) expect(orbitAgain[i]).toBeCloseTo(orbitCamera[i], 3)
+  expect(await page.evaluate(() => window.__xplor3d!.lens())).toEqual({ fov: 50, near: 0.1 })
 
   expect(consoleErrors).toEqual([])
 })

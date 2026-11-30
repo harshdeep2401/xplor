@@ -1,22 +1,36 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import type { WalkSession } from '../../editor/walk/walkSession'
+import * as THREE from 'three'
+import { WALK_LENS, type WalkSession } from '../../editor/walk/walkSession'
 
 // Walk mode's controls inside the Canvas (P3.2): the camera follows the
 // session's pose at eye height. Click the view to look with the mouse
 // (pointer lock; Esc releases it); where pointer lock is unavailable, dragging
 // looks around. WASD / arrows move, Shift runs (walkSession). Frames are drawn
-// only while the walker moves or turns. The orbit camera is put back on leave.
+// only while the walker moves or turns. The lens is walk mode's own (WALK_LENS,
+// P3.3); the orbit camera and its lens are put back on leave.
 export default function WalkControls({ session }: { session: WalkSession }) {
   const { gl, camera, invalidate } = useThree()
 
-  // Keep the orbit view to put back when walk mode ends.
+  // Walk mode's lens; the orbit view and lens are put back when it ends.
   useLayoutEffect(() => {
     const position = camera.position.clone()
     const quaternion = camera.quaternion.clone()
+    const perspective = camera instanceof THREE.PerspectiveCamera ? camera : null
+    const lens = perspective && { fov: perspective.fov, near: perspective.near }
+    if (perspective) {
+      perspective.fov = WALK_LENS.fov
+      perspective.near = WALK_LENS.near
+      perspective.updateProjectionMatrix()
+    }
     return () => {
       camera.position.copy(position)
       camera.quaternion.copy(quaternion)
+      if (perspective && lens) {
+        perspective.fov = lens.fov
+        perspective.near = lens.near
+        perspective.updateProjectionMatrix()
+      }
       invalidate()
     }
   }, [camera, invalidate])

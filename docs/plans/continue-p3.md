@@ -4,8 +4,8 @@ If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §2 and §P3, `docs/plans/continue-p2.md` (method, look decisions), then
 this file.
 
-**State: P3.0, P3.1 and P3.2 DONE 2026-11-30 (P3.2 = walk mode; waiting for review and commit).
-Next: P3.3 (walk-mode look), in a new chat.**
+**State: P3.0 to P3.3 DONE 2026-11-30 (P3.3 = walk-mode look; waiting for review and commit).
+Next: P3.4 (dollhouse), in a new chat.**
 
 Method (as in P1 / P2): measure first, change one thing, measure again, report with numbers and
 before / after screenshots, stop for review and commit after each step.
@@ -80,7 +80,7 @@ Stretch: guided tour, touch controls, WebXR later on the same walk mode.
 | P3.0 Place furniture in 2D | ✅ done 2026-11-30 (see "P3.0 results") | catalog in the 2D sidebar, click / drag to place, same rules as 3D |
 | P3.1 Walk logic (pure) + baseline at eye level | ✅ done 2026-11-30 (see "P3.1 results") | `@xplor/home` `walk.ts`; perf route through the doors |
 | P3.2 Walk mode (keyboard + mouse) | ✅ done 2026-11-30 (see "P3.2 results") | mode switch, controls, collision, room name, exit |
-| P3.3 Walk-mode look | planned | ceiling sun shadows in walk mode, near plane / fov |
+| P3.3 Walk-mode look | ✅ done 2026-11-30 (see "P3.3 results") | ceiling sun shadows in walk mode, near plane / fov |
 | P3.4 Dollhouse view | planned | ceilings hidden, camera-facing walls hidden (C), editable |
 | P3.5 "Walk through" button, performance, done | planned | budget per mode, full DoD, docs |
 | P3.6 (stretch) touch controls | not planned yet | joystick + drag to look |
@@ -259,6 +259,57 @@ idle frames 0, budget unchanged (96 / 67); `perf:3d` 2/2. Not run: `@xplor/home`
 checks (unchanged), `perf:stability` (the edit-mode picture didn't change; the two new walk
 baselines matched on a second run).
 
+## P3.3 results (2026-11-30)
+
+Built:
+- `HomeScene.setCeilingShadows(on)` (+ test): the merged ceiling mesh casts the sun's shadow only
+  while walking (answer 4), kept across a walls rebuild (undo while walking), bumps `version()` so
+  the shadow map is redrawn once. `Editor3D` switches it with the mode. Edit keeps today's light.
+- Walk mode's lens `WALK_LENS` (`editor/walk/walkSession.ts`): fov 60° (Edit 50°; ≈ 90° across a
+  16:9 view) and near plane 0.05 m (Edit 0.1). `WalkControls` sets it on entering and puts Edit's
+  back on leaving. Test hook `lens()`; the walk e2e checks 60 / 0.05 in Walk and 50 / 0.1 back in
+  Edit.
+- Measuring: `perf/walkLook.spec.ts` (project `walk-look` in `playwright.perf.config.ts`): walk
+  shots from 5 standing spots + 2 views aimed at the sun patches, mean brightness (luma 0..255) and
+  share of dark pixels (< 40), High and Low.
+- Ceiling glow NOT raised: walk mode didn't get too dark (numbers below).
+
+Brightness, mean luma (dark-pixel share), 1280×720 headless GPU; "shadows" = ceiling shadows with
+Edit's lens, "both" = what ships:
+
+| spot | High before | High shadows | High both | Low before | Low shadows | Low both |
+|---|---|---|---|---|---|---|
+| walk start (living) | 150.1 (0.4%) | 149.9 (0.4%) | 150.9 (1.6%) | 179.9 | 179.8 | 182.6 |
+| doorway d1 | 174.7 (0%) | 172.8 | 171.6 | 184.9 | 183.1 | 180.5 |
+| bedroom → east window | 170.1 (0.2%) | 167.3 | 162.3 (1.0%) | 186.9 | 184.4 | 184.5 |
+| kitchen → south window | 133.2 (3.4%) | 131.3 (3.4%) | 130.9 (2.8%) | 166.9 | 165.2 | 167.5 |
+| living → north window | 177.4 (0.7%) | 169.0 (1.0%) | 166.0 (0.9%) | 204.3 | 197.2 | 191.4 |
+| bedroom sun patch view | 156.8 (1.6%) | 147.8 (1.7%) | 150.5 | 185.7 | 177.6 | 177.5 |
+| kitchen sun patch view | 146.5 (2.1%) | 137.6 (2.1%) | 136.9 | 179.3 | 171.4 | 171.4 |
+
+(Low: 0% dark everywhere.) The ceiling shadows take 0–9 levels off; no view goes dark.
+Before / after shots: `client/perf/results/walk-look/{before,shadows,after}-{high,low}-*.png`
+(not committed).
+
+Look: before, the sun lit every room through the missing roof (a bright streak on the bedroom's
+north wall, sunlit bed and kitchen table). Now those are in shade and the sun lands only where it
+comes through a window (visible on the kitchen floor by the stove). At fov 60 the walk start shows
+the whole sofa wall with the corners, the doorway view shows more of the bedroom.
+
+Budget in walk mode (e2e, High): 34 → 35 draw calls, 795 → 819 triangles (the ceiling in the
+shadow pass); idle frames 0. Baselines `walk-living` / `walk-doorway` re-made on purpose;
+the Edit baselines (`look3d`) are untouched.
+
+Checks: client `npm run check` 298 tests / 45 files (P3.2: 297), coverage 99.29 / 94.18 / 99.24 /
+99.82 (P3.2: 99.28 / 94.15 / 99.24 / 99.81); `npm run build` OK, probe absent from `dist/`.
+`npm run e2e` 31/31 (6.4 min): Edit look baselines matched unchanged, walk baselines re-made
+on purpose (a separate `walk3d --update-snapshots` run before). `perf:3d` 2/2 (P6000, 1920×1080,
+median of 3; P3.2 in brackets): walk-mode High 1× 384 fps (386), Low 1× 1,010 (1,055), High 1.5×
+167 (166), Low 1.5× 1,014 (1,081); p95 ≤ 2.1 ms; overview High 1× 490 (492). Shadow maps are drawn
+only when the scene changes, so the ceiling's extra shadow draw costs nothing per walking frame.
+Not run: `@xplor/home` and server checks (unchanged), `perf:stability` (no new noise source: the
+walk baselines matched in the full e2e run after being made).
+
 ## Findings
 
 - **Walk-mode canvas didn't shrink back.** Returning to Edit, the canvas kept its walk-mode
@@ -286,3 +337,8 @@ baselines matched on a second run).
   later (labels' hit box sized to their text), not changed here.
 - `waitForSave` returns at once when the status still reads "Saved" before the 1.5 s autosave
   starts: assertions on the stored document after an edit must poll (`expect.poll`).
+
+- **Sun patches are faint (P3.3).** The sun (intensity 1.6) is weak next to the environment light
+  and AO, so a window's patch on the floor is a soft lift, not a bright pool; on the bedroom bed it
+  is a 0.2 m strip by the wall and hard to see. Making it stronger means a brighter sun in walk mode
+  (and darker shade) or lower ambient there: a look decision, not taken here.

@@ -13,10 +13,12 @@
 //                     in fixed 1/60 s steps (the same on any machine); the pose
 //   walker()          the walker's pose; placeWalker(pose) puts it somewhere
 //   cameraPosition()  where the camera is now
+//   lens()            the camera's field of view (degrees) and near plane (metres)
 // With frameloop "demand" nothing draws unless asked: the hook asks for frames
 // while it has work queued.
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import type * as THREE from 'three'
 import type { WalkerPose } from '@xplor/home'
 import type { HomeScene } from '../../editor/home3d/homeScene'
 import type { WalkSession } from '../../editor/walk/walkSession'
@@ -44,6 +46,7 @@ export interface Xplor3dProbe {
   walker: () => WalkerPose
   placeWalker: (pose: WalkerPose) => void
   cameraPosition: () => [number, number, number]
+  lens: () => { fov: number; near: number }
 }
 
 declare global {
@@ -149,6 +152,10 @@ export default function SceneProbe({
       walker: () => walk.pose(),
       placeWalker: (pose) => walk.reset(pose),
       cameraPosition: () => [camera.position.x, camera.position.y, camera.position.z],
+      lens: () => {
+        const { fov, near } = camera as THREE.PerspectiveCamera
+        return { fov, near }
+      },
       orbit: (path) =>
         new Promise((resolve) => {
           const times: number[] = []

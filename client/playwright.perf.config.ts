@@ -9,6 +9,8 @@
 //                           the screen's refresh rate)
 //   npm run perf:stability  is the 3D view's picture the same every time in
 //                           headless Chrome? (GPU and software rendering)
+//   npx playwright test -c playwright.perf.config.ts --project=walk-look
+//                           walk mode's shots and brightness (P3.3)
 import { defineConfig, devices } from '@playwright/test'
 import e2e from './playwright.config'
 
@@ -48,6 +50,12 @@ export default defineConfig({
     {
       name: 'stability-gpu',
       testMatch: 'stability.spec.ts',
+      use: { ...chrome, viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
+    },
+    {
+      // Walk mode's look at eye height (P3.3): shots and brightness.
+      name: 'walk-look',
+      testMatch: 'walkLook.spec.ts',
       use: { ...chrome, viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
     },
     {

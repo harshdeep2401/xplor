@@ -383,7 +383,7 @@ chore(deps): bump prisma to 6.4.1
     a few frames drawn), `stats()` (draw calls, triangles, textures of the last frame),
     `orbit(path)` / `walk(route)` (frame times), and for walk mode `setMode`, `walkKeys(codes, ms)`
     (held keys replayed in fixed 1/60 s steps, so positions are the same on any machine),
-    `walker()`, `placeWalker(pose)`, `cameraPosition()`. `e2e/look3d.spec.ts` compares each preset's canvas with a committed
+    `walker()`, `placeWalker(pose)`, `cameraPosition()`, `lens()`. `e2e/look3d.spec.ts` compares each preset's canvas with a committed
     baseline (`look3d.spec.ts-snapshots/`, `-chrome-win32` only until e2e runs in CI) and keeps the
     scene under a draw-call and triangle ceiling. A change to the look updates the baselines on
     purpose (`npx playwright test look3d --update-snapshots`) and shows the new pictures for review.
@@ -394,7 +394,9 @@ chore(deps): bump prisma to 6.4.1
     orbits and an eye-level walk from the living room through a door into the bedroom; headed
     Chrome, vsync and the frame cap off, 1× and 1.5× pixel ratio; the numbers are relative, compare
     before / after on the same PC); `npm run perf:stability` re-checks that the picture is the same
-    every time (run it twice; needed after any change that adds noise, e.g. AO). Results go to
+    every time (run it twice; needed after any change that adds noise, e.g. AO); `npx playwright
+    test -c playwright.perf.config.ts --project=walk-look` takes walk mode's shots from fixed spots
+    with their brightness (High / Low; `WALK_LOOK_LABEL` names the run). Results go to
     `perf/results/` (not committed). Never run them at the same time as the server's integration
     tests or the e2e (one test database).
 - **CI runs the full suite on every PR.** A feature is not "done" until its tests exist and pass.
@@ -627,7 +629,10 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     grid, and the page hides the toolbar and side panels (view-only; undo / redo still work, the
     other 3D shortcuts are off). The walk starts at `walkStart` each time; the room label is
     `roomAt` on the derived rooms. The canvas box needs `min-w-0`, or it keeps its walk-mode width
-    when the side panels come back.
+    when the side panels come back. Walk mode's look (P3.3): its own lens (`WALK_LENS`: fov 60°,
+    near plane 0.05 m, set and put back by `WalkControls`), and the ceilings cast the sun's shadow
+    (`HomeScene.setCeilingShadows`, on only while walking, kept across a rebuild), so sunlight
+    enters through the windows only; Edit keeps the roofless daylight.
   - **Surfaces (P2.3).** `@xplor/home` derives each floor's and wall face's material id
     (`surfaces.ts`: tiles in kitchens and bathrooms, wood elsewhere; the outside face of a wall on
     the home's outer boundary, found by probing both sides of the wall for rooms) and puts it in

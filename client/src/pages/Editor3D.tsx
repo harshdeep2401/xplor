@@ -87,6 +87,8 @@ export default function Editor3D({
   const rooms = useMemo(() => levelRooms(level), [level])
   const obstacles = useMemo(() => walkObstacles(level), [level])
   const [walk] = useState(() => new WalkSession([], { position: { x: 0, y: 0 }, heading: 0 }))
+  // Walking, the sun comes in through the windows only (P3.3).
+  useEffect(() => scene.setCeilingShadows(walking), [scene, walking])
   // An undo / redo while walking changes what blocks.
   useEffect(() => walk.setObstacles(obstacles), [walk, obstacles])
   const setMode = useCallback(

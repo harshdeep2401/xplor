@@ -63,6 +63,8 @@ type Entry = ItemEntry | LightEntry
 const LAMP_NAME = /lamp|light/i
 const LAMP_COLOR = 0xfff2cc
 const BULB_RADIUS_M = 0.15
+// The structure object holding every room's ceiling (buildFromSceneV1).
+const CEILINGS_ID = 'ceilings'
 const FAILED_COLOR = 0xd9534f
 
 function disposeTree(root: THREE.Object3D) {
@@ -140,6 +142,23 @@ export class HomeScene {
     }
   }
 
+  private ceilingShadows = false
+
+  // The ceilings cast the sun's shadow (P3.3): on in walk mode, so the sun
+  // comes in only through the windows; off elsewhere, so a view from above
+  // keeps its daylight.
+  setCeilingShadows(on: boolean): void {
+    if (on === this.ceilingShadows) return
+    this.ceilingShadows = on
+    this.applyCeilingShadows()
+    this.changed()
+  }
+
+  private applyCeilingShadows() {
+    const ceilings = this.structure.find((s) => s.id === CEILINGS_ID)?.object3d
+    if (ceilings) ceilings.castShadow = this.ceilingShadows
+  }
+
   // Models and textures still loading (0 = the view shows everything it will).
   loading(): number {
     return this.pending + (this.deps.surfaces?.loading() ?? 0)
@@ -181,6 +200,7 @@ export class HomeScene {
       )
       for (const s of this.structure) this.root.add(s.object3d)
       this.structureFor = key
+      this.applyCeilingShadows()
     }
 
     const present = new Set<string>()

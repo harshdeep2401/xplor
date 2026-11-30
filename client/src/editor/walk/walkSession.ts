@@ -33,6 +33,12 @@ export const MAX_PITCH = (80 * Math.PI) / 180
 // the background) the walker doesn't jump.
 export const MAX_STEP_SECONDS = 0.1
 
+// The camera's lens while walking (P3.3): a wider view than Edit's 50° (a
+// room's far wall no longer fills the picture; 60° vertical is about 90°
+// across a 16:9 screen) and a near plane close to the eye, so a wall or a door
+// frame the walker stands at isn't cut open. In degrees and metres.
+export const WALK_LENS = { fov: 60, near: 0.05 } as const
+
 export interface WalkCamera {
   position: [number, number, number]
   target: [number, number, number]

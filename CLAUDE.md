@@ -112,7 +112,8 @@ exterior faces, ceilings, doors and windows, GPU budget + screenshot baselines i
 frames and shadows): **`docs/plans/continue-p2.md`**; stretch (time-of-day, style materials) not
 started. **Next: P3 walkthrough** (`docs/plans/product-plan.md` §P3): plan agreed 2026-11-30,
 live handoff **`docs/plans/continue-p3.md`**; P3.0 (furniture in 2D), P3.1 (walk logic,
-`@xplor/home` `walk.ts`) and P3.2 (walk mode, Edit / Walk switch) done; next P3.3 (walk-mode look). The Progress table in
+`@xplor/home` `walk.ts`), P3.2 (walk mode, Edit / Walk switch) and P3.3 (walk-mode look: ceiling
+sun shadows, fov 60 / near 0.05) done; next P3.4 (dollhouse). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).

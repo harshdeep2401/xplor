@@ -318,6 +318,29 @@ test('placed lights cast shadows unless switched off (Low quality), new ones too
   expect(lightOf('bulb').castShadow).toBe(true)
 })
 
+test('ceilings cast the sun shadow only when asked (walk mode), also after a rebuild', () => {
+  const { scene } = setup()
+  scene.update(home())
+  const ceilings = () => scene.pickables().find((s) => s.id === 'ceilings')!.object3d
+  expect(ceilings().castShadow).toBe(false)
+  const v1 = scene.version()
+  scene.setCeilingShadows(true)
+  expect(ceilings().castShadow).toBe(true)
+  // The shadow maps are redrawn; asking again changes nothing.
+  const v2 = scene.version()
+  expect(v2).toBeGreaterThan(v1)
+  scene.setCeilingShadows(true)
+  expect(scene.version()).toBe(v2)
+  // Walls and ceilings rebuilt (an undo while walking): still casting.
+  scene.update(home({ wallHeight: 3 }))
+  expect(ceilings().castShadow).toBe(true)
+  scene.setCeilingShadows(false)
+  expect(ceilings().castShadow).toBe(false)
+  // No walls, no ceilings: nothing to switch.
+  scene.update(home({ walls: [] }))
+  expect(() => scene.setCeilingShadows(true)).not.toThrow()
+})
+
 test('surfaces: shared materials survive a wall rebuild; their loads count; the renderer is passed on', () => {
   const surfaces = new SurfaceLibrary()
   const attach = vi.spyOn(surfaces, 'attach').mockImplementation(() => {})
