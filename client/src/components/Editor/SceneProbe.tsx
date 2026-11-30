@@ -6,6 +6,9 @@
 //   whenReady(n)      resolves once nothing is loading and n frames have drawn
 //   stats()           the renderer's counters of the last whole frame (all passes)
 //   orbit(path)       turn the camera once around a point; frame times
+//   frames()          frames drawn so far (an idle view draws none: frameloop "demand")
+// With frameloop "demand" nothing draws unless asked: the hook asks for frames
+// while it has work queued.
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import type { HomeScene } from '../../editor/home3d/homeScene'
@@ -22,6 +25,7 @@ export interface Xplor3dProbe {
   whenReady: (frames?: number) => Promise<void>
   stats: () => RenderStats
   orbit: (path: OrbitPath) => Promise<number[]>
+  frames: () => number
 }
 
 declare global {
@@ -38,7 +42,8 @@ interface OrbitControlsLike {
 type FrameTask = (deltaMs: number) => boolean
 
 export default function SceneProbe({ scene }: { scene: HomeScene }) {
-  const { gl, camera, controls } = useThree()
+  const { gl, camera, controls, invalidate } = useThree()
+  const drawn = useRef(0)
   // Work done once per drawn frame; a task that returns true is finished.
   const tasks = useRef(new Set<FrameTask>())
   const last = useRef<number | null>(null)
@@ -54,11 +59,13 @@ export default function SceneProbe({ scene }: { scene: HomeScene }) {
   }, [gl])
 
   useFrame(() => {
+    drawn.current++
     gl.info.reset()
     const now = performance.now()
     const delta = last.current === null ? 0 : now - last.current
     last.current = now
     for (const task of [...tasks.current]) if (task(delta)) tasks.current.delete(task)
+    if (tasks.current.size > 0) invalidate()
   })
 
   useEffect(() => {
@@ -71,8 +78,12 @@ export default function SceneProbe({ scene }: { scene: HomeScene }) {
       } else {
         camera.lookAt(...target)
       }
+      invalidate()
     }
-    const everyFrame = (task: FrameTask) => tasks.current.add(task)
+    const everyFrame = (task: FrameTask) => {
+      tasks.current.add(task)
+      invalidate()
+    }
 
     window.__xplor3d = {
       setCamera: look,
@@ -87,6 +98,7 @@ export default function SceneProbe({ scene }: { scene: HomeScene }) {
           })
         }),
       stats: () => renderStats(gl.info),
+      frames: () => drawn.current,
       orbit: (path) =>
         new Promise((resolve) => {
           const times: number[] = []
@@ -104,7 +116,7 @@ export default function SceneProbe({ scene }: { scene: HomeScene }) {
     return () => {
       delete window.__xplor3d
     }
-  }, [gl, camera, controls, scene])
+  }, [gl, camera, controls, scene, invalidate])
 
   return null
 }

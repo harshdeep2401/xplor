@@ -41,6 +41,14 @@ test('the realism scene looks as it did, within the GPU budget', async ({
   expect(stats.drawCalls).toBeLessThanOrEqual(BUDGET.drawCalls)
   expect(stats.triangles).toBeLessThanOrEqual(BUDGET.triangles)
 
+  // An idle view draws nothing (frameloop "demand"): no GPU work, no battery
+  // drain on a laptop, while nobody moves anything.
+  const before = await page.evaluate(() => window.__xplor3d!.frames())
+  await page.waitForTimeout(1000)
+  const idle = (await page.evaluate(() => window.__xplor3d!.frames())) - before
+  console.log('3D frames drawn while idle for 1 s:', idle)
+  expect(idle).toBe(0)
+
   // Low quality (for slower computers): same light, no ambient occlusion,
   // smaller shadows; cheaper, and still the same scene.
   await page.getByRole('group', { name: 'Quality' }).getByRole('button', { name: 'Low' }).click()

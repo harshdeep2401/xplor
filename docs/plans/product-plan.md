@@ -138,6 +138,13 @@ all import paths produce valid canvas-v2.
 
 ### P2 — Realism (real-time)
 
+**Status: minimum DONE (2026-11-30).** Progress, decisions, numbers and findings:
+[`continue-p2.md`](continue-p2.md). Environment light + soft sun shadows + AO (High / Low quality),
+PBR floors by room type, painted walls with a separate exterior face, ceilings, door and window
+parts, a GPU budget and screenshot baselines in e2e, frames and shadows drawn only on change.
+Measured on the user's PC only (no laptop): budget = draw-call / triangle ceilings + Low quality.
+Stretch (time-of-day, style material sets) not started.
+
 **Goal.** The 3D view looks like a home, not a game.
 
 **Start here (written 2026-11-29, after F9 and P1).** What the 3D view is today:

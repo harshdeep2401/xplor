@@ -48,7 +48,7 @@ export default function EditorCanvas({
   onHandlesEnd,
   floorPickRef,
 }: EditorCanvasProps) {
-  const { gl, camera } = useThree()
+  const { gl, camera, invalidate } = useThree()
   const { centre, width, length, height } = area
 
   // Reconcile the objects before each paint, in this (the canvas's) render:
@@ -57,6 +57,10 @@ export default function EditorCanvas({
   const [revision, setRevision] = useState(0)
   useLayoutEffect(() => () => scene.dispose(), [scene])
   useEffect(() => scene.attachRenderer(gl), [scene, gl])
+  // Frames are drawn on demand (Editor3D frameloop): a change to the scene
+  // (a model or texture arriving too) asks for one; orbiting and the handles
+  // ask for their own.
+  useEffect(() => scene.onChange(invalidate), [scene, invalidate])
 
   // Shadow maps are redrawn only when the scene changed, not every frame:
   // orbiting the camera never changes a shadow.

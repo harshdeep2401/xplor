@@ -3,7 +3,7 @@
 If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §2 and §P2 (and its "Start here" note), then this file.
 
-**State: P2.4 DONE 2026-11-30 (waiting for review and commit). Next: P2.5 performance pass and P2 done.**
+**State: P2 MINIMUM DONE 2026-11-30 (P2.1–P2.5; waiting for review and commit). Stretch (P2.6 time-of-day, P2.7 style material sets) not started. Next workstream: P3 walkthrough (`product-plan.md` §P3).**
 
 ## Answers (user, 2026-11-29)
 
@@ -57,7 +57,7 @@ before/after screenshots, stop for review and commit after each step.
 | P2.2 Renderer and light: environment, exposure, sun shadows, AO + quality toggle | ✅ done 2026-11-30 (client check 238 tests, coverage 99.14 / 93.35 / 99.17 / 99.8; build: new lazy chunk `SceneLighting` 277 kB / 123 kB gzip, 3D only; probe absent from `dist/`; e2e 29/29) | `frameloop="demand"` moved to P2.5 (measure there) |
 | P2.3 PBR materials: floors by room type, painted walls, exterior faces, shared materials, KTX2 | ✅ done 2026-11-30 (client check 252 tests, coverage 99.23 / 93.69 / 99.17 / 99.8; `@xplor/home` check 86 tests; server check 253 + 5 skipped; build (Editor3D chunk 267 → 331 kB, KTX2 loader + merge utils); e2e 29/29; stability 0 px) | see "P2.3 results"; wall merge and on-demand shadows pulled forward from P2.5 |
 | P2.4 Ceilings, window glass, door and window models | ✅ done 2026-11-30 (client check 259 tests, coverage 99.23 / 93.69 / 99.17 / 99.8; server check 253 + 5 skipped; build; e2e 29/29; stability 0 px twice) | see "P2.4 results" |
-| P2.5 Performance pass against the budget; full DoD; docs | proposed | |
+| P2.5 Performance pass against the budget; full DoD; docs | ✅ done 2026-11-30 (client check 259 tests, coverage 99.23 / 93.82 / 99.18 / 99.8; build; e2e 29/29; stability 0 px twice; server and `@xplor/home` unchanged since their P2.4 runs) | see "P2.5 results" |
 | P2.6 (stretch) time-of-day slider | not planned yet | |
 | P2.7 (stretch) per-style material sets (feeds P5) | not planned yet | |
 
@@ -301,6 +301,43 @@ Look decisions taken (shown to the user in the report, easy to change):
 Draw calls (steady frame, overview): High 96, Low 67 (P2.3: 91 / 62): all openings add 4 meshes,
 ceilings 1. Frame rate (median, 1920×1080): High overview 594 / inside 576 fps at 1×, 378 / 238
 at 1.5×; Low 1025 / 1411 at 1×. Same as P2.3 within noise.
+
+## P2.5 results (2026-11-30)
+
+Done earlier, pulled forward when the budget test caught them: wall pieces merged (P2.3), shadow
+maps redrawn only on change (P2.3), door / window parts and ceilings merged (P2.4).
+
+This step: Canvas `frameloop="demand"`. `HomeScene.onChange` (listeners; every change and every
+model / texture arrival, the surface library now calls back instead of being polled) →
+`invalidate()` in `EditorCanvas`; the test hook asks for frames while it has work and counts
+frames (`frames()`). Measured: an idle view drew **63 frames per second before, 0 after** (e2e
+now asserts 0 in an idle second). The pictures did not change (baselines matched without
+updating).
+
+### Against the budget (minimum item 4, fixed 3-room scene, overview, steady frame)
+
+| | ceiling | P2.1 (start) | P2 done, High | P2 done, Low |
+|---|---|---|---|---|
+| draw calls | 300 | 68 | 96 | 67 |
+| triangles | 500,000 | 3,451 | 4,061 | 3,794 |
+| idle frames / s | 0 (asserted) | 63 | 0 | 0 |
+
+The "30 fps on a typical laptop" could not be measured: no laptop (user, answer 5). What stands in
+for it: the scene sits far under the draw-call / triangle ceilings for integrated GPUs, a frame on
+a P6000 takes ~1.7–4 ms at High, the costliest part (AO + shadows) scales with pixels and goes
+away at Low, and nothing is drawn while idle. A real laptop measurement remains open.
+
+Frame rate while moving (median, 1920×1080, vsync off), after `frameloop="demand"`:
+
+| path | High 1× | Low 1× | High 1.5× | Low 1.5× |
+|---|---|---|---|---|
+| overview | 474 (P2.4: 594) | 785 (1025) | 377 (378) | 781 (992) |
+| inside | 576 (576) | 991 (1411) | 239 (238) | 975 (1381) |
+
+The uncapped maximum fell where frames are cheapest (Low, High overview at 1×) with identical
+draw calls and triangles: at 1–2 ms per frame the on-demand scheduling (one `invalidate` per
+frame from the orbit) shows; where rendering dominates (High at 1.5×, inside) nothing changed. A
+screen caps at 60 Hz, so this costs nothing in use; idle drops from 63 frames/s to 0.
 
 ## Findings
 

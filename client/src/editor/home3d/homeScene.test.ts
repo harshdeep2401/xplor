@@ -332,7 +332,7 @@ test('surfaces: shared materials survive a wall rebuild; their loads count; the 
   expect(scene.loading()).toBe(2)
   const renderer = {} as THREE.WebGLRenderer
   scene.attachRenderer(renderer)
-  expect(attach).toHaveBeenCalledWith(renderer)
+  expect(attach).toHaveBeenCalledWith(renderer, undefined, expect.any(Function))
   // Closing the view frees them.
   scene.dispose()
   expect(dispose).toHaveBeenCalled()
@@ -352,11 +352,22 @@ test('version() moves whenever the picture may change (so shadows are redrawn)',
   expect(v2).toBeGreaterThan(v1)
   scene.setLightShadows(false)
   expect(scene.version()).toBeGreaterThan(v2)
-  // A surface texture arriving counts too.
+  // A surface texture arriving counts too, and every change is announced.
+  const announced = vi.fn()
+  const stop = scene.onChange(announced)
+  const attach = surfaces.attach.bind(surfaces)
+  vi.spyOn(surfaces, 'attach').mockImplementation((renderer, _load, onLoaded) =>
+    attach(renderer, async () => new THREE.Texture(), onLoaded),
+  )
   const v3 = scene.version()
-  surfaces.attach({} as THREE.WebGLRenderer, async () => new THREE.Texture())
+  scene.attachRenderer({} as THREE.WebGLRenderer)
   await flush()
   expect(scene.version()).toBeGreaterThan(v3)
+  expect(announced).toHaveBeenCalled()
+  stop()
+  announced.mockClear()
+  scene.setLightShadows(true)
+  expect(announced).not.toHaveBeenCalled()
   // Nothing happening: no change.
   const v4 = scene.version()
   expect(scene.version()).toBe(v4)

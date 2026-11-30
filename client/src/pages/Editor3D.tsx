@@ -199,8 +199,11 @@ export default function Editor3D({
               </p>
             )
           )}
-          {/* PCF: three r184's soft shadow (PCFSoftShadowMap is deprecated). */}
+          {/* PCF: three r184's soft shadow (PCFSoftShadowMap is deprecated).
+              frameloop "demand": a frame is drawn only when something changed
+              (the scene, the camera, the handles), never while idle. */}
           <Canvas
+            frameloop="demand"
             shadows="percentage"
             dpr={QUALITY[quality].dpr}
             camera={{ position: [10, 10, 10], fov: 50 }}

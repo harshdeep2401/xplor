@@ -30,8 +30,7 @@ export interface HomeSceneDeps {
   // An item whose model couldn't be loaded (shown as a box instead).
   onLoadError: (name: string) => void
   // Shared, textured wall and floor materials (plain colours without).
-  surfaces?: Pick<SurfaceLibrary, 'material' | 'loading' | 'attach' | 'dispose'> &
-    Partial<Pick<SurfaceLibrary, 'loaded'>>
+  surfaces?: Pick<SurfaceLibrary, 'material' | 'loading' | 'attach' | 'dispose'>
 }
 
 export type ThingKind = 'item' | 'light' | 'structure'
@@ -110,19 +109,31 @@ export class HomeScene {
   private level: Level | null = null
   private pending = 0
   private changes = 0
+  private listeners = new Set<() => void>()
 
   // Bumped whenever what the scene shows may have changed (an update, a model
   // or texture arriving, shadows switched): the canvas re-renders shadow maps
   // only when it moves, not every frame.
   version(): number {
-    return this.changes + (this.deps.surfaces?.loaded?.() ?? 0)
+    return this.changes
+  }
+
+  // Called after each change (the canvas draws a frame: frameloop "demand").
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  private changed() {
+    this.changes++
+    for (const listener of this.listeners) listener()
   }
   private lightShadows = true
 
   // Placed lights cast shadows (each point light renders 6 shadow maps): off
   // at Low quality.
   setLightShadows(on: boolean): void {
-    this.changes++
+    this.changed()
     this.lightShadows = on
     for (const entry of this.entries.values()) {
       if (entry.kind === 'light') entry.light.castShadow = on
@@ -136,7 +147,7 @@ export class HomeScene {
 
   // The canvas's renderer is ready: surface textures can load.
   attachRenderer(renderer: THREE.WebGLRenderer): void {
-    this.deps.surfaces?.attach(renderer)
+    this.deps.surfaces?.attach(renderer, undefined, () => this.changed())
   }
 
   private track<T>(load: Promise<T>): Promise<T> {
@@ -154,7 +165,7 @@ export class HomeScene {
 
   // Make the 3D view show `levelId` of `home` (the first level by default).
   update(home: HomeV1, levelId = home.levels[0].id): void {
-    this.changes++
+    this.changed()
     const level = home.levels.find((l) => l.id === levelId) ?? home.levels[0]
     this.level = level
 
@@ -302,7 +313,7 @@ export class HomeScene {
     content: THREE.Object3D,
     animations: THREE.AnimationClip[],
   ) {
-    this.changes++
+    this.changed()
     entry.content = content
     entry.animations = animations
     entry.object.add(content)
@@ -342,7 +353,7 @@ export class HomeScene {
       }
       this.track(this.deps.loadTexture(url)).then(
         (texture) => {
-          this.changes++
+          this.changed()
           if (entry.textureUrl === url && entry.content === content) textureObject(content, texture)
           else texture.dispose()
         },

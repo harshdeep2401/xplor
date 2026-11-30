@@ -593,7 +593,12 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     PCF is soft through `shadow.radius`. **Shadow maps are redrawn only when the scene changes**
     (`gl.shadowMap.autoUpdate = false`; `EditorCanvas` sets `needsUpdate` when
     `HomeScene.version()` moves: any update, a model or texture arriving, shadows switched). Anything
-    new that changes what casts a shadow must bump that version.
+    new that changes what casts a shadow must bump that version. **Frames are drawn on demand**
+    (Canvas `frameloop="demand"`, P2.5): an idle view draws nothing (e2e checks 0 frames in an idle
+    second). R3F redraws on prop changes, drei's orbit controls and handles ask for their own frames,
+    and `EditorCanvas` subscribes to `HomeScene.onChange` (every change, a model or a texture
+    arriving included). Anything new that moves on its own (an animation, a fade) must call
+    `invalidate()` each frame while it runs, or it will freeze.
   - **Surfaces (P2.3).** `@xplor/home` derives each floor's and wall face's material id
     (`surfaces.ts`: tiles in kitchens and bathrooms, wood elsewhere; the outside face of a wall on
     the home's outer boundary, found by probing both sides of the wall for rooms) and puts it in

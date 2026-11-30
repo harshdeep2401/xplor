@@ -54,17 +54,14 @@ export class SurfaceLibrary implements StructureSurfaces {
     return material
   }
 
-  // Textures still loading / arrived so far (the look changes with each).
+  // Textures still loading.
   loading(): number {
     return this.pending
   }
 
-  loaded(): number {
-    return this.textures.length
-  }
-
-  // Start loading every surface's textures with this renderer (once).
-  attach(renderer: THREE.WebGLRenderer, load?: TextureLoad): void {
+  // Start loading every surface's textures with this renderer (once);
+  // `onLoaded` after each one arrives (the look changed: draw a frame).
+  attach(renderer: THREE.WebGLRenderer, load?: TextureLoad, onLoaded?: () => void): void {
     if (this.attached) return
     this.attached = true
     let loadTexture = load
@@ -78,7 +75,9 @@ export class SurfaceLibrary implements StructureSurfaces {
     }
     for (const [id, spec] of Object.entries(SURFACES)) {
       const material = this.material(id, spec.color)
-      for (const map of spec.maps) this.loadMap(material, spec, map, loadTexture, anisotropy)
+      for (const map of spec.maps) {
+        this.loadMap(material, spec, map, loadTexture, anisotropy, onLoaded)
+      }
     }
   }
 
@@ -88,6 +87,7 @@ export class SurfaceLibrary implements StructureSurfaces {
     map: TextureMap,
     load: TextureLoad,
     anisotropy: number,
+    onLoaded?: () => void,
   ) {
     this.pending++
     load(textureUrl(spec.set, map, this.base)).then(
@@ -106,6 +106,7 @@ export class SurfaceLibrary implements StructureSurfaces {
         }
         if (map === 'roughness') material.roughnessMap = texture
         material.needsUpdate = true
+        onLoaded?.()
       },
       () => {
         // The surface keeps its plain colour; nothing else depends on it.
