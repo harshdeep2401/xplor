@@ -121,7 +121,8 @@ export default defineConfig({
     {
       command: `npx vite --port ${APP_PORT} --strictPort`,
       url: `http://localhost:${APP_PORT}`,
-      env: { VITE_API_URL: API_URL },
+      // VITE_E2E: the 3D view's test hook (camera, "loaded", renderer counters).
+      env: { VITE_API_URL: API_URL, VITE_E2E: '1' },
       reuseExistingServer: false,
       timeout: 120_000,
     },

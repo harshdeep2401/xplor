@@ -3,6 +3,8 @@
 // what was saved.
 import { expect, type Page } from '@playwright/test'
 import type { Api } from './fixtures'
+import { cameraPresets, realismScene, type CameraPreset } from './realismScene'
+import type { CameraView } from '../src/editor/scene/probe'
 
 export async function openPlanIn3D(page: Page, api: Api) {
   const projectId = await api.createProject({ name: 'Two rooms' })
@@ -21,3 +23,37 @@ export async function openPlanIn3D(page: Page, api: Api) {
 
 // The furniture as saved in the home document.
 export const savedItems = async (api: Api, projectId: string) => (await api.level(projectId)).items
+
+// The fixed realism scene (e2e/realismScene.ts) in the 3D view, with the test
+// hook (VITE_E2E) ready: every model loaded and a few frames drawn.
+export async function openRealismScene(page: Page, api: Api) {
+  const projectId = await api.createProject({ name: 'Realism scene' })
+  await api.editDocument(projectId, (doc) => ({
+    ...doc,
+    levels: [{ ...doc.levels[0], ...realismScene }],
+  }))
+  await api.setView(projectId, '3d')
+  await page.goto(`/editor/${projectId}`)
+  await expect(page.locator('canvas')).toBeVisible()
+  await page.waitForFunction(() => window.__xplor3d !== undefined)
+  await page.evaluate(() => window.__xplor3d!.whenReady())
+  return projectId
+}
+
+// Put the camera at a preset and wait until that view has drawn.
+export async function lookFrom(page: Page, preset: CameraPreset) {
+  await page.evaluate(
+    (view) => {
+      window.__xplor3d!.setCamera(view)
+      return window.__xplor3d!.whenReady(5)
+    },
+    cameraPresets[preset] as unknown as CameraView,
+  )
+}
+
+// The 3D canvas only: the hints and buttons drawn over it are hidden.
+export const canvasShot = (page: Page) =>
+  page.locator('[data-testid="scene-3d"] canvas').screenshot({
+    animations: 'disabled',
+    style: '[data-testid="scene-3d"] > :not(:has(canvas)) { visibility: hidden !important; }',
+  })

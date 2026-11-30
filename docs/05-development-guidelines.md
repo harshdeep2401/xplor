@@ -376,6 +376,24 @@ chore(deps): bump prisma to 6.4.1
   - Users are `e2e-*@example.test` and are deleted after the run (with their projects).
   - `npm run e2e` (headless), `npm run e2e:headed` (watch it), `npm run e2e:report` (last report;
     failures keep a trace and screenshot).
+  - **The 3D look is checked by pixels, on one fixed scene** (`e2e/realismScene.ts`: three rooms,
+    doors, windows, catalog furniture, a light; with its camera presets). The e2e app is built with
+    `VITE_E2E=1`, which mounts a test hook in the 3D canvas (`components/Editor/SceneProbe.tsx`,
+    left out of other builds): `window.__xplor3d.setCamera(view)`, `whenReady()` (nothing loading,
+    a few frames drawn), `stats()` (draw calls, triangles, textures of the last frame) and
+    `orbit(path)` (frame times). `e2e/look3d.spec.ts` compares each preset's canvas with a committed
+    baseline (`look3d.spec.ts-snapshots/`, `-chrome-win32` only until e2e runs in CI) and keeps the
+    scene under a draw-call and triangle ceiling. A change to the look updates the baselines on
+    purpose (`npx playwright test look3d --update-snapshots`) and shows the new pictures for review.
+    Headless Chrome drew identical pixels every time (same page, reload, new browser; GPU and
+    SwiftShader, measured 2026-11-30), so the tolerance is small (0.2% of pixels).
+  - **3D measurements** (`playwright.perf.config.ts`, `perf/`, not part of `npm run e2e`):
+    `npm run perf:3d` measures the frame rate of the fixed scene on this machine's GPU (headed
+    Chrome, vsync and the frame cap off, 1× and 1.5× pixel ratio; the numbers are relative, compare
+    before / after on the same PC); `npm run perf:stability` re-checks that the picture is the same
+    every time (run it twice; needed after any change that adds noise, e.g. AO). Results go to
+    `perf/results/` (not committed). Never run them at the same time as the server's integration
+    tests or the e2e (one test database).
 - **CI runs the full suite on every PR.** A feature is not "done" until its tests exist and pass.
 - Don't claim something is tested if it isn't — say what's covered and what isn't.
 
@@ -560,6 +578,19 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     the properties panel and the keyboard each dispatch commands; new furniture goes to the free
     spot nearest where it was asked for (`freeSpotNear`). World coordinates are the plan's: plan
     (x, y) = world (x, z), no recentring.
+  - **The 3D look (P2).** Light is set in `components/Editor/SceneLighting.tsx` from pure values in
+    `editor/scene/lighting.ts` (tested): three's procedural `RoomEnvironment` as the environment
+    light (no files; its strength is the document's ambient intensity × `ENVIRONMENT_PER_AMBIENT`,
+    so the default 0.6 gives 0.4; the ambient colour is no longer used), one sun from scene-v1's
+    `SUN` direction whose soft PCF shadow is fitted to the editing area (`sunRig`), and at High
+    quality ambient occlusion (`@react-three/postprocessing` `N8AO`) followed by ACES tone mapping
+    (tone mapping must be the composer's last effect: three only tone-maps when drawing to the
+    screen). Walls and floors cast and receive shadows. **Render quality** High / Low
+    (`QUALITY`): Low drops AO and placed lights' shadows, halves the sun's shadow map and keeps the
+    pixel ratio at 1. It is a per-browser setting (`pages/editor3d/useRenderQuality`, localStorage
+    `xplor.renderQuality`), never stored in the project; the toggle sits over the canvas
+    (`QualityToggle`). Canvas `shadows="percentage"`: three r184 deprecates PCFSoftShadowMap, and its
+    PCF is soft through `shadow.radius`.
   - Cross-cutting server services: `services/errorTracking/` (Sentry, `reportError`),
     `services/rateLimitStore.ts` (memory or Redis counts for the limiters in `middleware/security.ts`),
     `services/audit.ts` (security events into `AuditLog`). `server/instrument.ts` is imported first by

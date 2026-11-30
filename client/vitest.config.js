@@ -47,6 +47,10 @@ export default mergeConfig(
         exclude: [
           '**/*.test.*',
           'src/components/Editor/EditorCanvas.tsx',
+          // The 3D test hook (e2e/perf builds only); its logic is editor/scene/probe.ts.
+          'src/components/Editor/SceneProbe.tsx',
+          // The 3D light and post-processing (WebGL); its values are editor/scene/lighting.ts.
+          'src/components/Editor/SceneLighting.tsx',
           // Konva (2D canvas): covered by the Playwright journeys in e2e/.
           'src/components/Editor2D/PlanStage.tsx',
           'src/components/Editor2D/shapes/**',

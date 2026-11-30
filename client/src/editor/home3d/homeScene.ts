@@ -103,6 +103,31 @@ export class HomeScene {
   private structureFor: string | null = null
   private entries = new Map<string, Entry>()
   private level: Level | null = null
+  private pending = 0
+  private lightShadows = true
+
+  // Placed lights cast shadows (each point light renders 6 shadow maps): off
+  // at Low quality.
+  setLightShadows(on: boolean): void {
+    this.lightShadows = on
+    for (const entry of this.entries.values()) {
+      if (entry.kind === 'light') entry.light.castShadow = on
+    }
+  }
+
+  // Models and textures still loading (0 = the view shows everything it will).
+  loading(): number {
+    return this.pending
+  }
+
+  private track<T>(load: Promise<T>): Promise<T> {
+    this.pending++
+    const done = () => {
+      this.pending--
+    }
+    load.then(done, done)
+    return load
+  }
 
   constructor(private deps: HomeSceneDeps) {
     this.root.name = 'home'
@@ -228,7 +253,7 @@ export class HomeScene {
         ? this.level?.items.find((i) => i.id === item.id)
         : undefined
 
-    this.deps.loadContent(item).then(
+    this.track(this.deps.loadContent(item)).then(
       ({ content, animations }) => {
         const now = current()
         if (!now) {
@@ -290,7 +315,7 @@ export class HomeScene {
         textureObject(content, null)
         return
       }
-      this.deps.loadTexture(url).then(
+      this.track(this.deps.loadTexture(url)).then(
         (texture) => {
           if (entry.textureUrl === url && entry.content === content) textureObject(content, texture)
           else texture.dispose()
@@ -342,7 +367,7 @@ export class HomeScene {
       light.type === 'spot'
         ? new THREE.SpotLight(light.color, light.intensity, 12, Math.PI / 5, 0.4, 2)
         : new THREE.PointLight(light.color, light.intensity, 10, 2)
-    three.castShadow = true
+    three.castShadow = this.lightShadows
     three.shadow.bias = -0.0015
     three.shadow.normalBias = 0.04
     object.add(three)

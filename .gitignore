@@ -69,3 +69,5 @@ playwright-report/
 test-results/
 
 new_folder/
+# 3D measurements (client/perf, npm run perf:*): local results, not committed.
+client/perf/results/

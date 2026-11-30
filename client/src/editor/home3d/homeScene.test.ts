@@ -279,3 +279,40 @@ test('dispose empties the scene; an update afterwards builds it again', () => {
   expect(scene.objectOf('sofa')).not.toBeNull()
   expect(scene.pickables().length).toBeGreaterThan(1)
 })
+
+test('counts the models and textures still loading, failed ones included', async () => {
+  let finish: (c: { content: THREE.Object3D }) => void = () => {}
+  const { scene } = setup({
+    loadContent: vi.fn(
+      () =>
+        new Promise<{ content: THREE.Object3D }>((resolve) => {
+          finish = resolve
+        }),
+    ),
+    loadTexture: vi.fn(async () => {
+      throw new Error('404')
+    }),
+  })
+  expect(scene.loading()).toBe(0)
+  scene.update(home({ items: [{ ...sofa, textureUrl: '/t.png' }] }))
+  expect(scene.loading()).toBe(1)
+  finish({ content: box() })
+  await flush()
+  // The model is in; its texture load started and failed.
+  await flush()
+  expect(scene.loading()).toBe(0)
+})
+
+test('placed lights cast shadows unless switched off (Low quality), new ones too', () => {
+  const { scene } = setup()
+  scene.update(home({ lights: [bulb] }))
+  const lightOf = (id: string) =>
+    scene.objectOf(id)!.children.find((c) => (c as THREE.Light).isLight) as THREE.PointLight
+  expect(lightOf('bulb').castShadow).toBe(true)
+  scene.setLightShadows(false)
+  expect(lightOf('bulb').castShadow).toBe(false)
+  scene.update(home({ lights: [bulb, { ...bulb, id: 'bulb2' }] }))
+  expect(lightOf('bulb2').castShadow).toBe(false)
+  scene.setLightShadows(true)
+  expect(lightOf('bulb').castShadow).toBe(true)
+})

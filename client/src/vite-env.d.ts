@@ -11,6 +11,8 @@ interface ImportMetaEnv {
   // Error reporting (src/services/errorReporting): off when unset.
   readonly VITE_SENTRY_DSN?: string
   readonly VITE_SENTRY_ENVIRONMENT?: string
+  // '1' in e2e and perf runs: the 3D view's test hook (components/Editor/SceneProbe).
+  readonly VITE_E2E?: string
 }
 
 interface ImportMeta {

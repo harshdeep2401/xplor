@@ -329,7 +329,8 @@ VR/WebXR preview (keep the stub), template-based generation, AI copilot. Revisit
    errors; model work is outside P1). P1.4–P1.5 (2026-11-29): CAD plans import exactly from ASCII DXF
    (Import Floor Plan → pick what each layer holds and the units → the plan at its real scale, walls
    as thick as drawn, doors / windows / room names from their layers); tested on hand-written DXFs
-   only, no real CAD export yet. P1 minimum is complete; OCR (stretch) is the user's call.
+   only, no real CAD export yet. P1 is closed; OCR (stretch) deferred by the user. **Next: P2
+   Realism** (`docs/plans/product-plan.md` §P2, "Start here").
 1. Run the root `docker-compose.yml` stack (server + AI) end to end; deploy the server and point it at the
    tunnel; get a domain for a permanent (named) tunnel.
 2. Later: real-world test images (3b.6); tune the vectorizer where the evaluation shows losses (rooms that

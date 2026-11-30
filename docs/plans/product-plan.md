@@ -75,8 +75,10 @@ and move P6/P8/P4 after launch. Launch must not slip behind the AI editor or pho
 
 ### P1 — Accurate plan import
 
-**Progress, decisions and findings:** [`continue-p1.md`](continue-p1.md) (started 2026-11-29; the
-user approved the step plan P1.1–P1.7 and every recommended decision).
+**Status: minimum DONE (2026-11-29).** Progress, decisions and findings:
+[`continue-p1.md`](continue-p1.md). Image import measured and cleaned up (count target accepted at
+63%: the rest is model errors); DXF import exact (server + client). OCR (stretch) deferred by the
+user; DWG not in the beta.
 
 **Goal.** An uploaded plan becomes the right walls, at the right scale, first time: ~10 walls when the
 plan has ~10, standard thickness, doors and windows on walls, rooms named.
@@ -137,6 +139,27 @@ all import paths produce valid canvas-v2.
 ### P2 — Realism (real-time)
 
 **Goal.** The 3D view looks like a home, not a game.
+
+**Start here (written 2026-11-29, after F9 and P1).** What the 3D view is today:
+- `client/src/pages/Editor3D.tsx`: one R3F `<Canvas shadows camera=…>` with two ambient lights and
+  one directional "sun" (from `homeToSceneV1`'s lighting in `@xplor/home`). No tone mapping set
+  beyond R3F's defaults, no HDRI, no AO, no post-processing: the client depends only on `three`,
+  `@react-three/fiber` and `@react-three/drei`.
+- Walls and floors: `editor/scene/buildFromSceneV1.ts` from scene-v1 (derived by `homeToSceneV1`):
+  plain `MeshStandardMaterial` colours; `wallPieces.ts` carves door / window HOLES (no door or
+  window models, no glass, no ceilings). Items and lights: `editor/home3d/homeScene.ts`
+  (reconciled from the home document); item colour / texture in `editor/scene/appearance.ts`.
+- Rooms and their types are DERIVED (`@xplor/home` `describeHome`), never stored: floor materials
+  by room type must come from there. Room types of image imports are weak (P1: 23% right, typed by
+  area at an uncalibrated scale); DXF imports and hand-drawn plans name rooms through labels.
+- A wall's exterior / interior class exists only in detection-v1 (P1.2b), not in home-v1: if P2
+  wants exterior wall materials, derive "exterior" in `@xplor/home` (outer boundary), don't store it.
+- Default wall height is 2.7 m (F1). Furniture is the Kenney kit in `server/public` (P5 replaces it).
+- Playwright e2e runs the installed Chrome headless against the test DB; screenshot baselines
+  (minimum item 5) need a fixed camera and a check that WebGL output is stable across runs there.
+- Likely **ASK USER** at the start: where HDRI / texture files live (repo vs R2 / CDN: repo size,
+  like P5 item 4); new client dependencies (post-processing / AO library, KTX2 tooling); which
+  machine is the "typical laptop" for the 30 fps budget.
 
 **Minimum.**
 1. Renderer: physically based lighting, **ACES filmic tone mapping**, sRGB output, an **HDRI

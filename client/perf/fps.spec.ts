@@ -1,0 +1,49 @@
+// Frame rate of the fixed realism scene (e2e/realismScene.ts) on THIS
+// machine's GPU: the camera turns once around the whole home (overview) and
+// once inside the living room (inside), 3 runs each after a warm-up turn, at
+// High and Low render quality.
+// Headed Chrome with vsync and the frame cap off (playwright.perf.config.ts).
+// The numbers are relative: compare before / after a change on the same PC.
+import { test } from '../e2e/fixtures'
+import { openRealismScene } from '../e2e/scene3d'
+import { summarizeFrames, type OrbitPath } from '../src/editor/scene/probe'
+import { QUALITY_KEY } from '../src/pages/editor3d/useRenderQuality'
+import { gpuName, writeResult } from './measure'
+
+const PATHS: Record<string, OrbitPath> = {
+  overview: { target: [4.3, 0, 3.25], radius: 15, height: 9.5, seconds: 10 },
+  inside: { target: [2.5, 1.2, 3.25], radius: 1.5, height: 1.6, seconds: 10 },
+}
+const RUNS = 3
+
+test('frame rate of the realism scene', async ({ page, api, user: _user }, info) => {
+  test.setTimeout(300_000)
+  const projectId = await openRealismScene(page, api)
+  const gpu = await gpuName(page)
+  const viewport = page.viewportSize()
+  const dpr = await page.evaluate(() => window.devicePixelRatio)
+
+  const results: Record<string, unknown> = {}
+  for (const quality of ['high', 'low']) {
+    await page.evaluate(([key, value]) => localStorage.setItem(key, value), [QUALITY_KEY, quality])
+    await page.goto(`/editor/${projectId}`)
+    await page.waitForFunction(() => window.__xplor3d !== undefined)
+    await page.evaluate(() => window.__xplor3d!.whenReady())
+    for (const [name, path] of Object.entries(PATHS)) {
+      await page.evaluate((p) => window.__xplor3d!.orbit({ ...p, seconds: 3 }), path)
+      const runs = []
+      for (let i = 0; i < RUNS; i++) {
+        const times = await page.evaluate((p) => window.__xplor3d!.orbit(p), path)
+        runs.push(summarizeFrames(times))
+      }
+      const stats = await page.evaluate(() => window.__xplor3d!.stats())
+      const fps = runs.map((r) => r.fps).sort((a, b) => a - b)
+      results[`${quality} ${name}`] = { medianFps: fps[Math.floor(fps.length / 2)], runs, stats }
+    }
+  }
+
+  const data = { project: info.project.name, gpu, viewport, dpr, results }
+  const file = writeResult(`fps-${info.project.name}-${Date.now()}.json`, data)
+  console.log(`${gpu}, ${viewport?.width}×${viewport?.height} @${dpr} → ${file}`)
+  console.log(JSON.stringify(results, null, 1))
+})

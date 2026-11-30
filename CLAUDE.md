@@ -106,7 +106,8 @@ Playwright e2e. Details in `docs/05`.
 **Foundations F1–F9 are done** (code committed through F9 H5). **P1 (accurate plan import,
 `docs/plans/product-plan.md` §P1): minimum done 2026-11-29** (eval on stored plans, wall clean-up,
 even thickness, openings fitted, DXF import server + client). Plan, decisions, results and findings:
-**`docs/plans/continue-p1.md`**. Open: OCR stretch (user's call), then P2. The Progress table in
+**`docs/plans/continue-p1.md`**. OCR (stretch) deferred by the user. **Next: P2 Realism**
+(`docs/plans/product-plan.md` §P2, read its "Start here" note), in progress: see **`docs/plans/continue-p2.md`** (P2.1 measuring and P2.2 light done 2026-11-30). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).

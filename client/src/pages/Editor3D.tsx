@@ -6,9 +6,9 @@
 //                       things, keyboard, suggestions, exports)
 //   rendering           components/Editor/* (navbar, toolbar, canvas, panels)
 //   pure logic          editor/home3d (scene reconciler, placement) and @xplor/home
-import { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { DEFAULT_AMBIENT, SUN, editingArea, type HomeCommand } from '@xplor/home'
+import { DEFAULT_AMBIENT, editingArea, type HomeCommand } from '@xplor/home'
 // Type only (erased at build), so the canvas itself stays lazily loaded.
 import type { FloorPicker } from '../components/Editor/EditorCanvas'
 import Navbar from '../components/Editor/Navbar'
@@ -18,6 +18,7 @@ import PropertiesPanel from '../components/Editor/PropertiesPanel'
 import SuggestionsPanel from '../components/Editor/SuggestionsPanel'
 import TransformModeBar from '../components/Editor/TransformModeBar'
 import ExportGlbModal from '../components/Editor/ExportGlbModal'
+import QualityToggle from '../components/Editor/QualityToggle'
 import { toast } from '../components/toast/toast'
 import apiClient from '../services/apiClient'
 import { transformCommand } from '../editor/home3d/placement'
@@ -26,12 +27,17 @@ import { useSuggestions } from './editor3d/useSuggestions'
 import { usePlacement } from './editor3d/usePlacement'
 import { useSceneShortcuts } from './editor3d/useSceneShortcuts'
 import { useSceneExports } from './editor3d/useSceneExports'
+import { useRenderQuality } from './editor3d/useRenderQuality'
+import { QUALITY } from '../editor/scene/lighting'
 import type { EditorViewProps } from './EditorPage'
 
 const EditorCanvas = lazy(() => import('../components/Editor/EditorCanvas'))
-
-// A light fills the room evenly on top of the document's ambient light.
-const FILL_LIGHT = 0.7
+// Light, shadows and ambient occlusion (with the post-processing library).
+const SceneLighting = lazy(() => import('../components/Editor/SceneLighting'))
+// The test hook (camera, "everything loaded", renderer counters) for e2e and
+// perf runs only: with VITE_E2E unset the import is dropped from the build.
+const SceneProbe =
+  import.meta.env.VITE_E2E === '1' ? lazy(() => import('../components/Editor/SceneProbe')) : null
 
 export default function Editor3D({
   projectId,
@@ -49,6 +55,8 @@ export default function Editor3D({
   const level = editor.doc.levels[0]
   const area = useMemo(() => editingArea(level), [level])
   const scene = useHomeScene()
+  const [quality, setQuality] = useRenderQuality()
+  useEffect(() => scene.setLightShadows(QUALITY[quality].lightShadows), [scene, quality])
 
   const [selected, setSelected] = useState<string | null>(null)
   // Something selected that's gone (undone, deleted) is no longer selected.
@@ -136,7 +144,6 @@ export default function Editor3D({
   }
 
   const ambient = editor.doc.environment?.ambient ?? DEFAULT_AMBIENT
-  const sun = SUN.position ?? { x: 5, y: 10, z: 5 }
   const transformMode = handlesKind === 'light' ? 'translate' : keys.transformMode
   const hasContent = level.items.length > 0 || level.lights.length > 0
 
@@ -171,10 +178,12 @@ export default function Editor3D({
 
         <div
           className="flex-1 relative"
+          data-testid="scene-3d"
           onDragOver={(e) => e.preventDefault()}
           onDrop={place.dropAsset}
         >
           <TransformModeBar mode={keys.transformMode} onChange={keys.setTransformMode} />
+          <QualityToggle quality={quality} onChange={setQuality} />
           {editor.previewRejection ? (
             <p
               role="status"
@@ -190,11 +199,14 @@ export default function Editor3D({
               </p>
             )
           )}
-          <Canvas shadows camera={{ position: [10, 10, 10], fov: 50 }}>
-            <ambientLight intensity={FILL_LIGHT} />
-            <ambientLight color={ambient.color} intensity={ambient.intensity} />
-            <directionalLight position={[sun.x, sun.y, sun.z]} intensity={1.5} />
+          {/* PCF: three r184's soft shadow (PCFSoftShadowMap is deprecated). */}
+          <Canvas
+            shadows="percentage"
+            dpr={QUALITY[quality].dpr}
+            camera={{ position: [10, 10, 10], fov: 50 }}
+          >
             <Suspense fallback={null}>
+              <SceneLighting area={area} ambientIntensity={ambient.intensity} quality={quality} />
               <EditorCanvas
                 scene={scene}
                 home={editor.shown}
@@ -207,6 +219,7 @@ export default function Editor3D({
                 onHandlesEnd={onHandlesEnd}
                 floorPickRef={floorPickRef}
               />
+              {SceneProbe && <SceneProbe scene={scene} />}
             </Suspense>
           </Canvas>
         </div>

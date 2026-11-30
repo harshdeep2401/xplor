@@ -57,6 +57,8 @@ export function buildSceneObjectsFromSceneV1(scene: unknown): SceneObject[] {
       const boxH = p.yTop - p.yBottom
       if (boxLen <= 0 || boxH <= 0) continue
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(boxLen, boxH, wall.thickness), material)
+      mesh.castShadow = true
+      mesh.receiveShadow = true
       // Local: along-length midpoint, vertical midpoint, centred across thickness.
       mesh.position.set((p.uStart + p.uEnd) / 2, (p.yBottom + p.yTop) / 2, 0)
       group.add(mesh)
@@ -134,6 +136,8 @@ function buildCurvedWallGroup(
     if (segLen < 1e-6) continue
 
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(segLen, h, t), material)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
     // Centre of segment, at half wall height
     mesh.position.set((a.x + b.x) / 2, h / 2, (a.z + b.z) / 2)
     // Rotate each box to align with the segment direction in XZ
@@ -162,6 +166,7 @@ function buildFloor(room: SceneV1Room, centre: { x: number; z: number }): SceneO
     side: THREE.DoubleSide,
   })
   const mesh = new THREE.Mesh(geometry, material)
+  mesh.receiveShadow = true
   // Rotate the XY shape down onto the XZ floor plane: (x, y) → (x, 0, y).
   mesh.rotation.x = Math.PI / 2
   mesh.position.y = FLOOR_Y
