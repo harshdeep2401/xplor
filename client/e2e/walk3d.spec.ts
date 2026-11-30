@@ -132,5 +132,17 @@ test('walk through the home at eye height, then back to editing', async ({
   for (let i = 0; i < 3; i++) expect(orbitAgain[i]).toBeCloseTo(orbitCamera[i], 3)
   expect(await page.evaluate(() => window.__xplor3d!.lens())).toEqual({ fov: 50, near: 0.1 })
 
+  // The navbar's "Walk through" (P3.5) enters walk mode at the walk start.
+  await page.getByRole('button', { name: 'Walk through' }).click()
+  await expect(modes.getByRole('button', { name: 'Walk' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(objects).toBeHidden()
+  await expect(room).toHaveText('Living room')
+  const again = await page.evaluate(() => window.__xplor3d!.walker())
+  expect(again.position.x).toBeCloseTo(start.position.x, 5)
+  expect(again.position.y).toBeCloseTo(start.position.y, 5)
+  expect(again.heading).toBeCloseTo(start.heading, 5)
+  await modes.getByRole('button', { name: 'Edit' }).click()
+  await expect(objects).toBeVisible()
+
   expect(consoleErrors).toEqual([])
 })

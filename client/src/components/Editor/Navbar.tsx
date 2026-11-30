@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Undo, Redo, Save, Eye, Box, ArrowLeft } from 'lucide-react' // icons
+import { Undo, Redo, Save, Footprints, Box, ArrowLeft } from 'lucide-react' // icons
 import Button from '../ui/Button'
 
 type NavbarProps = {
@@ -9,7 +9,8 @@ type NavbarProps = {
   onRedo: () => void
   canUndo?: boolean
   canRedo?: boolean
-  onVrPreview: () => void
+  // Enters walk mode at the home's walk start (P3.5; was "VR Preview").
+  onWalkThrough: () => void
   onBack?: () => void
   // "Saved", "Saving...", "Error saving", "Not saved" (pages/home/useProjectHome).
   saveStatus?: string
@@ -23,7 +24,7 @@ export default function Navbar({
   onSave,
   onUndo,
   onRedo,
-  onVrPreview,
+  onWalkThrough,
   canUndo = true,
   canRedo = true,
   onBack,
@@ -94,8 +95,13 @@ export default function Navbar({
         >
           Save
         </Button>
-        <Button size="sm" onClick={onVrPreview} icon={<Eye className="h-4 w-4" />}>
-          VR Preview
+        <Button
+          size="sm"
+          onClick={onWalkThrough}
+          title="Walk through the home at eye height"
+          icon={<Footprints className="h-4 w-4" />}
+        >
+          Walk through
         </Button>
       </div>
     </nav>

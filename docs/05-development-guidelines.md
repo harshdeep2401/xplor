@@ -392,7 +392,8 @@ chore(deps): bump prisma to 6.4.1
     SwiftShader, measured 2026-11-30), so the tolerance is small (0.2% of pixels).
   - **3D measurements** (`playwright.perf.config.ts`, `perf/`, not part of `npm run e2e`):
     `npm run perf:3d` measures the frame rate of the fixed scene on this machine's GPU (two camera
-    orbits and an eye-level walk from the living room through a door into the bedroom; headed
+    orbits and an eye-level walk from the living room through a door into the bedroom, the walk
+    again in walk mode and the overview orbit in the dollhouse, at High and Low; headed
     Chrome, vsync and the frame cap off, 1× and 1.5× pixel ratio; the numbers are relative, compare
     before / after on the same PC); `npm run perf:stability` re-checks that the picture is the same
     every time (run it twice; needed after any change that adds noise, e.g. AO); `npx playwright
@@ -620,8 +621,9 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     and `EditorCanvas` subscribes to `HomeScene.onChange` (every change, a model or a texture
     arriving included). Anything new that moves on its own (an animation, a fade) must call
     `invalidate()` each frame while it runs, or it will freeze.
-  - **View modes (P3).** Over the canvas, Edit / Walk (`SceneModeToggle`; not stored, a project
-    always opens in Edit). Walk mode's state is `editor/walk/walkSession.ts` (pure: held keys by
+  - **View modes (P3).** Over the canvas, Edit / Walk / Dollhouse (`SceneModeToggle`; not stored,
+    a project always opens in Edit). The 3D navbar's "Walk through" button (P3.5, was "VR
+    Preview") enters walk mode the same way. Walk mode's state is `editor/walk/walkSession.ts` (pure: held keys by
     `KeyboardEvent.code`, so WASD works on any layout; mouse look; `step(seconds)` moves with
     `@xplor/home` `moveWalker`, a frame counts at most 0.1 s); `components/Editor/WalkControls.tsx`
     feeds it keys, pointer-lock mouse moves (drag to look where pointer lock is refused) and frame
@@ -645,7 +647,8 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     `version()`, so the shadow maps are redrawn) only when the hidden set changes and keeps it
     across a rebuild. Editing is as in Edit; picking skips hidden objects, so a click goes through
     a cut wall to the room. Exports set each object visible (three's exporter skips hidden ones),
-    so a GLB made in the dollhouse still holds every wall. Hidden walls cast no shadow either.
+    so a GLB made in the dollhouse still holds every wall. Hidden walls cast no shadow either (the
+    user's choice, 2026-11-30).
   - **Surfaces (P2.3).** `@xplor/home` derives each floor's and wall face's material id
     (`surfaces.ts`: tiles in kitchens and bathrooms, wood elsewhere; the outside face of a wall on
     the home's outer boundary, found by probing both sides of the wall for rooms) and puts it in

@@ -4,8 +4,8 @@ If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §2 and §P3, `docs/plans/continue-p2.md` (method, look decisions), then
 this file.
 
-**State: P3.0 to P3.4 DONE 2026-11-30 (P3.4 = dollhouse; waiting for review and commit).
-Next: P3.5 ("Walk through" button, budget per mode, done), in a new chat.**
+**State: P3 minimum DONE 2026-11-30 (P3.0 to P3.5) and closed by the user. Stretch (P3.6
+touch, P3.7 guided tour) not planned. Next: P5, live handoff `docs/plans/continue-p5.md`.**
 
 Method (as in P1 / P2): measure first, change one thing, measure again, report with numbers and
 before / after screenshots, stop for review and commit after each step.
@@ -82,7 +82,7 @@ Stretch: guided tour, touch controls, WebXR later on the same walk mode.
 | P3.2 Walk mode (keyboard + mouse) | ✅ done 2026-11-30 (see "P3.2 results") | mode switch, controls, collision, room name, exit |
 | P3.3 Walk-mode look | ✅ done 2026-11-30 (see "P3.3 results") | ceiling sun shadows in walk mode, near plane / fov |
 | P3.4 Dollhouse view | ✅ done 2026-11-30 (see "P3.4 results") | ceilings hidden, camera-facing walls hidden (C), editable |
-| P3.5 "Walk through" button, performance, done | planned | budget per mode, full DoD, docs |
+| P3.5 "Walk through" button, performance, done | ✅ done 2026-11-30 (see "P3.5 results") | budget per mode, full DoD, docs |
 | P3.6 (stretch) touch controls | not planned yet | joystick + drag to look |
 | P3.7 (stretch) guided tour | not planned yet | door graph in `@xplor/home` |
 
@@ -349,12 +349,47 @@ dollhouse baselines are new. Not run: `@xplor/home` and server checks (unchanged
 (left for P3.5's budget table per mode), `perf:stability` (the dollhouse baselines matched in
 the full run after being made in a separate run).
 
+## P3.5 results (2026-11-30)
+
+Built:
+- `components/Editor/Navbar.tsx`: "VR Preview" (a "coming later" toast) is now **"Walk
+  through"** (footprints icon, prop `onWalkThrough`); `Editor3D` wires it to `setMode('walk')`,
+  which starts at `walkStart` each time, from Edit or Dollhouse. Navbar test updated.
+- e2e `walk3d.spec.ts`: back in Edit, "Walk through" enters Walk (toggle pressed, panels gone,
+  "Living room", walker exactly at the walk start), then Edit again.
+- `perf/fps.spec.ts`: the overview orbit also in the dollhouse (`dollhouse`), so `perf:3d`
+  covers every mode.
+
+Budget per mode (`perf:3d`, P6000, 1920×1080, median of 3; draw calls / triangles at the path's
+end; p95 = worst run's 95th-percentile frame time):
+
+| mode (path) | High 1× | Low 1× | High 1.5× | Low 1.5× | draw calls High / Low | triangles High / Low |
+|---|---|---|---|---|---|---|
+| Edit (overview orbit) | 475 fps (p95 2.6 ms) | 733 (1.7) | 376 (2.9) | 750 (1.7) | 104 / 75 | 4,061 / 3,794 |
+| Edit (inside orbit) | 576 (2.0) | 968 (1.4) | 241 (4.2) | 967 (1.4) | 35 / 16 | 757 / 674 |
+| Walk (walk mode, d1 route) | 397 (2.1) | 1,008 (1.3) | 169 (1.9) | 1,032 (1.2) | 59 / 40 | 2,021 / 1,874 |
+| Dollhouse (overview orbit) | 492 (2.4) | 755 (1.8) | 372 (2.8) | 759 (1.6) | 93 / 68 | 3,874 / 3,667 |
+
+(The same route walked in Edit's layout: High 1× 591, Low 1× 930, 61 / 40 draw calls.) Every
+mode is far above 60 fps with p95 ≤ 4.2 ms, and far under the e2e ceiling of 300 draw calls /
+500k triangles. The dollhouse orbit is as fast as Edit's although the cut walls change (and the
+shadow maps are redrawn) at each 45° sector. e2e budget (High, end of each spec): Edit overview
+104 / 4,061 (Low 75), Walk 36 / 639, Dollhouse 83 / 3,694; unchanged from P3.4.
+
+Checks: client `npm run check` 310 tests / 47 files, coverage 99.3 / 94.28 / 99.25 / 99.82
+(unchanged from P3.4: a renamed prop only); `npm run build` OK, probe absent from `dist/`;
+`npm run e2e` 32/32 (8.0 min), all look, walk and dollhouse baselines matched unchanged;
+`@xplor/home` `npm run check` 110 tests, coverage 98.8 / 93.21 / 100 / 99.75; server `npm run
+check` 253 passed + 5 skipped (39 files); `perf:3d` 2/2; `perf:stability` twice, 2/2 each (GPU
+and SwiftShader, 15.2 min each).
+Not checked by hand: Esc releasing pointer lock in a real browser (headless can't).
+
 ## Findings
 
 - **Cut walls cast no shadow (P3.4).** A hidden wall is not drawn in the shadow pass either, so
   from the north-west the sun floods the living room floor where the north and west walls would
-  shade it (see `dollhouse-north-west`). Keeping their shadow (a shadow-only copy) is possible;
-  a look decision, not taken here.
+  shade it (see `dollhouse-north-west`). **Decided by the user (2026-11-30): hidden walls cast
+  no shadow** (as built; no shadow-only copy).
 - Interior walls never hide in the dollhouse (they divide the rooms; from ≥ 25° above they hide
   little). A camera low over a long interior wall still sees it in the way.
 

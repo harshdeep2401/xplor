@@ -212,7 +212,7 @@ export default function Editor3D({
         canUndo={editor.canUndo}
         canRedo={editor.canRedo}
         viewToggle={viewToggle}
-        onVrPreview={() => toast.info('VR preview is coming in a later version.')}
+        onWalkThrough={() => setMode('walk')}
       />
 
       <div className="flex flex-1 min-h-0">

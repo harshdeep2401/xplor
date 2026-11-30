@@ -3,8 +3,8 @@
 // once inside the living room (inside), 3 runs each after a warm-up turn, and
 // it walks at eye height from the living room through door d1 into the
 // bedroom (walk, P3; 3 runs after a warm-up walk), and the same walk in walk
-// mode (walk-mode, P3.2: side panels hidden, so a wider canvas; no grid), at
-// High and Low quality.
+// mode (walk-mode, P3.2: side panels hidden, so a wider canvas; no grid), and
+// the overview turn in the dollhouse (dollhouse, P3.5), at High and Low quality.
 // Headed Chrome with vsync and the frame cap off (playwright.perf.config.ts).
 // The numbers are relative: compare before / after a change on the same PC.
 import { test } from '../e2e/fixtures'
@@ -70,6 +70,23 @@ test('frame rate of the realism scene', async ({ page, api, user: _user }, info)
       .click()
     await page.evaluate(() => window.__xplor3d!.whenReady())
     await walks('-mode')
+    // The overview turn in the dollhouse (P3.4/P3.5): the cut walls change
+    // as the camera goes round (a shadow redraw at each sector change).
+    await page
+      .getByRole('group', { name: 'View mode' })
+      .getByRole('button', { name: 'Dollhouse' })
+      .click()
+    await page.evaluate(() => window.__xplor3d!.whenReady())
+    const path = PATHS.overview
+    await page.evaluate((p) => window.__xplor3d!.orbit({ ...p, seconds: 3 }), path)
+    const runs = []
+    for (let i = 0; i < RUNS; i++) {
+      const times = await page.evaluate((p) => window.__xplor3d!.orbit(p), path)
+      runs.push(summarizeFrames(times))
+    }
+    const stats = await page.evaluate(() => window.__xplor3d!.stats())
+    const fps = runs.map((r) => r.fps).sort((a, b) => a - b)
+    results[`${quality} dollhouse`] = { medianFps: fps[Math.floor(fps.length / 2)], runs, stats }
   }
 
   const data = { project: info.project.name, gpu, viewport, dpr, results }

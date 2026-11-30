@@ -8,7 +8,7 @@ function renderNavbar(props: Partial<Parameters<typeof Navbar>[0]> = {}) {
     onSave: vi.fn(),
     onUndo: vi.fn(),
     onRedo: vi.fn(),
-    onVrPreview: vi.fn(),
+    onWalkThrough: vi.fn(),
     onBack: vi.fn(),
   }
   render(<Navbar projectName="Flat 2B" {...handlers} {...props} />)
@@ -25,7 +25,7 @@ describe('editor Navbar', () => {
       ['Undo', h.onUndo],
       ['Redo', h.onRedo],
       ['Save', h.onSave],
-      ['VR Preview', h.onVrPreview],
+      ['Walk through', h.onWalkThrough],
     ] as const) {
       await userEvent.click(screen.getByRole('button', { name }))
       expect(fn).toHaveBeenCalledOnce()
@@ -46,7 +46,7 @@ describe('editor Navbar', () => {
         onSave={vi.fn()}
         onUndo={vi.fn()}
         onRedo={vi.fn()}
-        onVrPreview={vi.fn()}
+        onWalkThrough={vi.fn()}
         saveStatus="Saving..."
       />,
     )
@@ -60,7 +60,7 @@ describe('editor Navbar', () => {
         onSave={vi.fn()}
         onUndo={vi.fn()}
         onRedo={vi.fn()}
-        onVrPreview={vi.fn()}
+        onWalkThrough={vi.fn()}
         saveStatus="Error saving"
       />,
     )

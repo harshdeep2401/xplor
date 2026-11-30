@@ -101,7 +101,7 @@ Pure logic lives in `client/src/editor/`, hooks in `client/src/pages/<area>/`, r
 `client/src/components/`. Tests: Vitest unit + integration (server, Supertest), RTL + MSW (client),
 Playwright e2e. Details in `docs/05`.
 
-## State (as of 2026-11-29)
+## State (as of 2026-11-30)
 
 **Foundations F1–F9 are done** (code committed through F9 H5). **P1 (accurate plan import,
 `docs/plans/product-plan.md` §P1): minimum done 2026-11-29** (eval on stored plans, wall clean-up,
@@ -110,11 +110,12 @@ even thickness, openings fitted, DXF import server + client). Plan, decisions, r
 §P2): minimum done 2026-11-30** (light, AO and High / Low quality, PBR floors and walls with
 exterior faces, ceilings, doors and windows, GPU budget + screenshot baselines in e2e, on-demand
 frames and shadows): **`docs/plans/continue-p2.md`**; stretch (time-of-day, style materials) not
-started. **Next: P3 walkthrough** (`docs/plans/product-plan.md` §P3): plan agreed 2026-11-30,
-live handoff **`docs/plans/continue-p3.md`**; P3.0 (furniture in 2D), P3.1 (walk logic,
-`@xplor/home` `walk.ts`), P3.2 (walk mode, Edit / Walk switch), P3.3 (walk-mode look: ceiling
-sun shadows, fov 60 / near 0.05) and P3.4 (dollhouse: camera-facing outside walls cut away) done;
-next P3.5 ("Walk through" button, budget per mode, P3 done). The Progress table in
+started. **P3 (walkthrough, §P3): minimum done 2026-11-30** (furniture placed in 2D, walk
+logic in `@xplor/home` `walk.ts`, Edit / Walk / Dollhouse switch, walk-mode look, dollhouse
+cutaway, navbar "Walk through"): **`docs/plans/continue-p3.md`**; stretch (touch controls,
+guided tour) not planned. **Next: P5 catalog / styles** (§P5): live handoff
+**`docs/plans/continue-p5.md`** (state of the catalog, questions for the user, proposed steps;
+ask the questions first). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).
@@ -153,7 +154,9 @@ next P3.5 ("Walk through" button, budget per mode, P3 done). The Progress table 
 - Known editor limits after F9: shapes, lights and model files are added in 3D only (furniture
   from the library can be added in both views since P3.0); windows on curved walls are drawn
   straight in 2D and not cut into curved walls in 3D; the handles' mouse drag on the WebGL canvas
-  is not covered by e2e.
+  is not covered by e2e. After P3: boundaries (walking and conflicts) are boxes, not the model's
+  shape; curved walls block whole when walking (no door drawn there); cut walls in the dollhouse
+  cast no shadow (the user's choice); interior walls never hide; no touch controls (desktop keyboard + mouse only).
 
 ## Definition of done for a workstream
 

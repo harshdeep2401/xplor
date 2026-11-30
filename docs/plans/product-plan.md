@@ -189,10 +189,11 @@ soft glow); per-style material sets (feeds P5).
 
 ### P3 — 3D walkthrough (replaces "VR Preview")
 
-**Status: plan agreed 2026-11-30; P3.0 (place furniture in the 2D view, added by the user),
+**Status: minimum done 2026-11-30**: P3.0 (place furniture in the 2D view, added by the user),
 P3.1 (walk logic in `@xplor/home`, eye-level perf baseline), P3.2 (walk mode), P3.3 (walk-mode
-look) and P3.4 (dollhouse) done 2026-11-30.** Steps, answers, numbers and findings:
-[`continue-p3.md`](continue-p3.md). Next: P3.5 ("Walk through" button, budget per mode, done).
+look), P3.4 (dollhouse) and P3.5 (navbar "Walk through", budget per mode). Steps, answers,
+numbers and findings: [`continue-p3.md`](continue-p3.md). Stretch (touch controls, guided tour)
+not started.
 
 **Minimum.**
 1. **View modes** in the 3D editor: Edit (today's orbit), **Walk** (first person: WASD + mouse via
@@ -207,6 +208,9 @@ its name and area, ending in the dollhouse view; touch controls for tablets/phon
 same walk mode.
 
 ### P5 — Catalog & styles (do before P6)
+
+**Status: next (2026-11-30), not started.** Live handoff with what exists today, the questions
+for the user and the proposed steps: [`continue-p5.md`](continue-p5.md).
 
 **Goal.** Realistic furniture that fits the homeowner's taste, at real size, fast to load.
 
