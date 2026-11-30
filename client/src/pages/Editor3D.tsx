@@ -6,9 +6,26 @@
 //                       things, keyboard, suggestions, exports)
 //   rendering           components/Editor/* (navbar, toolbar, canvas, panels)
 //   pure logic          editor/home3d (scene reconciler, placement) and @xplor/home
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { Canvas } from '@react-three/fiber'
-import { DEFAULT_AMBIENT, editingArea, type HomeCommand } from '@xplor/home'
+import {
+  DEFAULT_AMBIENT,
+  editingArea,
+  levelRooms,
+  roomAt,
+  walkObstacles,
+  walkStart,
+  type HomeCommand,
+} from '@xplor/home'
 // Type only (erased at build), so the canvas itself stays lazily loaded.
 import type { FloorPicker } from '../components/Editor/EditorCanvas'
 import Navbar from '../components/Editor/Navbar'
@@ -19,6 +36,7 @@ import SuggestionsPanel from '../components/Editor/SuggestionsPanel'
 import TransformModeBar from '../components/Editor/TransformModeBar'
 import ExportGlbModal from '../components/Editor/ExportGlbModal'
 import QualityToggle from '../components/Editor/QualityToggle'
+import SceneModeToggle, { type SceneMode } from '../components/Editor/SceneModeToggle'
 import { toast } from '../components/toast/toast'
 import apiClient from '../services/apiClient'
 import { transformCommand } from '../editor/home3d/placement'
@@ -29,6 +47,8 @@ import { useSceneShortcuts } from './editor3d/useSceneShortcuts'
 import { useSceneExports } from './editor3d/useSceneExports'
 import { useRenderQuality } from './editor3d/useRenderQuality'
 import { QUALITY } from '../editor/scene/lighting'
+import { WalkSession } from '../editor/walk/walkSession'
+import { roomTypeName } from '../services/suggestions'
 import type { EditorViewProps } from './EditorPage'
 
 const EditorCanvas = lazy(() => import('../components/Editor/EditorCanvas'))
@@ -59,6 +79,34 @@ export default function Editor3D({
   useEffect(() => scene.setLightShadows(QUALITY[quality].lightShadows), [scene, quality])
 
   const [selected, setSelected] = useState<string | null>(null)
+
+  // Edit or Walk (P3.2). Walk starts at walkStart (a front door, else the
+  // largest room) each time; the mode isn't stored.
+  const [mode, setModeState] = useState<SceneMode>('edit')
+  const walking = mode === 'walk'
+  const rooms = useMemo(() => levelRooms(level), [level])
+  const obstacles = useMemo(() => walkObstacles(level), [level])
+  const [walk] = useState(() => new WalkSession([], { position: { x: 0, y: 0 }, heading: 0 }))
+  // An undo / redo while walking changes what blocks.
+  useEffect(() => walk.setObstacles(obstacles), [walk, obstacles])
+  const setMode = useCallback(
+    (next: SceneMode) => {
+      if (next === 'walk') {
+        walk.setObstacles(obstacles)
+        walk.reset(walkStart(level, rooms))
+        setSelected(null)
+      }
+      setModeState(next)
+    },
+    [walk, obstacles, level, rooms],
+  )
+  // The room the walker is in, for the label over the view.
+  const subscribeWalk = useCallback((changed: () => void) => walk.onChange(changed), [walk])
+  const walkRoom = useSyncExternalStore(subscribeWalk, () => {
+    if (!walking) return null
+    const room = roomAt(rooms, walk.pose().position)
+    return room ? (room.name ?? roomTypeName(room.type)) : null
+  })
   // Something selected that's gone (undone, deleted) is no longer selected.
   const exists = (id: string | null) =>
     id !== null &&
@@ -98,6 +146,7 @@ export default function Editor3D({
     run,
     undo,
     redo,
+    walking,
   })
   const exports = useSceneExports(() => scene.pickables())
 
@@ -164,27 +213,49 @@ export default function Editor3D({
       />
 
       <div className="flex flex-1 min-h-0">
-        <Toolbar
-          addCube={() => place.addPrimitive('cube')}
-          addSphere={() => place.addPrimitive('sphere')}
-          addLight={place.addLight}
-          handleFile={place.importFile}
-          deleteSelected={keys.deleteSelected}
-          exportGLTF={exports.exportGltf}
-          exportGLB={exports.glb.show}
-          saveToBackend={() => void save()}
-          selectedId={handlesKind ? selectedId : null}
-        />
+        {!walking && (
+          <Toolbar
+            addCube={() => place.addPrimitive('cube')}
+            addSphere={() => place.addPrimitive('sphere')}
+            addLight={place.addLight}
+            handleFile={place.importFile}
+            deleteSelected={keys.deleteSelected}
+            exportGLTF={exports.exportGltf}
+            exportGLB={exports.glb.show}
+            saveToBackend={() => void save()}
+            selectedId={handlesKind ? selectedId : null}
+          />
+        )}
 
         <div
-          className="flex-1 relative"
+          // min-w-0: the canvas shrinks back when the side panels return (Walk → Edit).
+          className="relative min-w-0 flex-1"
           data-testid="scene-3d"
           onDragOver={(e) => e.preventDefault()}
-          onDrop={place.dropAsset}
+          onDrop={walking ? undefined : place.dropAsset}
         >
-          <TransformModeBar mode={keys.transformMode} onChange={keys.setTransformMode} />
+          {!walking && (
+            <TransformModeBar mode={keys.transformMode} onChange={keys.setTransformMode} />
+          )}
+          <SceneModeToggle mode={mode} onChange={setMode} />
           <QualityToggle quality={quality} onChange={setQuality} />
-          {editor.previewRejection ? (
+          {walking ? (
+            <>
+              {walkRoom && (
+                <p
+                  role="status"
+                  aria-label="Room"
+                  className="pointer-events-none absolute left-3 top-3 z-10 rounded-lg bg-surface/80 px-3 py-1.5 text-sm font-semibold text-ink"
+                >
+                  {walkRoom}
+                </p>
+              )}
+              <p className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-surface/80 px-3 py-1.5 text-xs text-muted">
+                Click the view, then move the mouse to look around (Esc frees the mouse). WASD or
+                arrows to walk, Shift to go faster.
+              </p>
+            </>
+          ) : editor.previewRejection ? (
             <p
               role="status"
               className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-danger/90 px-3 py-1.5 text-xs text-white"
@@ -221,32 +292,35 @@ export default function Editor3D({
                 onHandlesChange={onHandlesChange}
                 onHandlesEnd={onHandlesEnd}
                 floorPickRef={floorPickRef}
+                walk={walking ? walk : null}
               />
-              {SceneProbe && <SceneProbe scene={scene} />}
+              {SceneProbe && <SceneProbe scene={scene} walk={walk} setMode={setMode} />}
             </Suspense>
           </Canvas>
         </div>
 
-        <div className="w-80 bg-surface border-0 border-l border-solid border-line p-4 overflow-y-auto">
-          <SuggestionsPanel
-            rooms={suggestions.rooms}
-            loading={suggestions.loading}
-            error={suggestions.error}
-            roomId={suggestions.roomId}
-            onRoomChange={suggestions.setRoomId}
-            onAdd={(s) => void place.addSuggestion(s)}
-            onRefresh={suggestions.refresh}
-          />
-          <SceneList level={level} selectedId={selectedId} onSelect={setSelected} />
-          <PropertiesPanel
-            level={level}
-            selectedId={selectedId}
-            structureName={selectedId && !handlesKind ? scene.structureName(selectedId) : null}
-            run={run}
-            onTexture={(id, file) => void place.setTexture(id, file)}
-            onEditIn2D={onEditIn2D}
-          />
-        </div>
+        {!walking && (
+          <div className="w-80 bg-surface border-0 border-l border-solid border-line p-4 overflow-y-auto">
+            <SuggestionsPanel
+              rooms={suggestions.rooms}
+              loading={suggestions.loading}
+              error={suggestions.error}
+              roomId={suggestions.roomId}
+              onRoomChange={suggestions.setRoomId}
+              onAdd={(s) => void place.addSuggestion(s)}
+              onRefresh={suggestions.refresh}
+            />
+            <SceneList level={level} selectedId={selectedId} onSelect={setSelected} />
+            <PropertiesPanel
+              level={level}
+              selectedId={selectedId}
+              structureName={selectedId && !handlesKind ? scene.structureName(selectedId) : null}
+              run={run}
+              onTexture={(id, file) => void place.setTexture(id, file)}
+              onEditIn2D={onEditIn2D}
+            />
+          </div>
+        )}
       </div>
 
       <ExportGlbModal

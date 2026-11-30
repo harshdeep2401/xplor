@@ -2,7 +2,9 @@
 // machine's GPU: the camera turns once around the whole home (overview) and
 // once inside the living room (inside), 3 runs each after a warm-up turn, and
 // it walks at eye height from the living room through door d1 into the
-// bedroom (walk, P3; 3 runs after a warm-up walk), at High and Low quality.
+// bedroom (walk, P3; 3 runs after a warm-up walk), and the same walk in walk
+// mode (walk-mode, P3.2: side panels hidden, so a wider canvas; no grid), at
+// High and Low quality.
 // Headed Chrome with vsync and the frame cap off (playwright.perf.config.ts).
 // The numbers are relative: compare before / after a change on the same PC.
 import { test } from '../e2e/fixtures'
@@ -46,17 +48,28 @@ test('frame rate of the realism scene', async ({ page, api, user: _user }, info)
       const fps = runs.map((r) => r.fps).sort((a, b) => a - b)
       results[`${quality} ${name}`] = { medianFps: fps[Math.floor(fps.length / 2)], runs, stats }
     }
-    for (const [name, route] of Object.entries(WALKS)) {
-      await page.evaluate((r) => window.__xplor3d!.walk(r), route)
-      const runs = []
-      for (let i = 0; i < RUNS; i++) {
-        const times = await page.evaluate((r) => window.__xplor3d!.walk(r), route)
-        runs.push(summarizeFrames(times))
+    const walks = async (suffix: string) => {
+      for (const [name, route] of Object.entries(WALKS)) {
+        await page.evaluate((r) => window.__xplor3d!.walk(r), route)
+        const runs = []
+        for (let i = 0; i < RUNS; i++) {
+          const times = await page.evaluate((r) => window.__xplor3d!.walk(r), route)
+          runs.push(summarizeFrames(times))
+        }
+        const stats = await page.evaluate(() => window.__xplor3d!.stats())
+        const fps = runs.map((r) => r.fps).sort((a, b) => a - b)
+        const median = fps[Math.floor(fps.length / 2)]
+        results[`${quality} ${name}${suffix}`] = { medianFps: median, runs, stats }
       }
-      const stats = await page.evaluate(() => window.__xplor3d!.stats())
-      const fps = runs.map((r) => r.fps).sort((a, b) => a - b)
-      results[`${quality} ${name}`] = { medianFps: fps[Math.floor(fps.length / 2)], runs, stats }
     }
+    await walks('')
+    // The same walks in walk mode (P3.2).
+    await page
+      .getByRole('group', { name: 'View mode' })
+      .getByRole('button', { name: 'Walk' })
+      .click()
+    await page.evaluate(() => window.__xplor3d!.whenReady())
+    await walks('-mode')
   }
 
   const data = { project: info.project.name, gpu, viewport, dpr, results }

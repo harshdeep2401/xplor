@@ -18,6 +18,8 @@ interface ShortcutDeps {
   run: (command: HomeCommand) => boolean
   undo: () => void
   redo: () => void
+  // Walk mode is view-only: only undo / redo answer (WASD and arrows walk).
+  walking?: boolean
 }
 
 // The 3D view's keyboard, each edit one command: undo/redo, delete, copy and
@@ -119,7 +121,7 @@ export function useSceneShortcuts(deps: ShortcutDeps) {
       if (el.isContentEditable) return
       const ctrl = e.ctrlKey || e.metaKey
       const key = e.key.toLowerCase()
-      const { undo, redo, setSelectedId } = latest.current
+      const { undo, redo, setSelectedId, walking } = latest.current
 
       if (ctrl && key === 'z') {
         e.preventDefault()
@@ -128,6 +130,8 @@ export function useSceneShortcuts(deps: ShortcutDeps) {
       } else if (ctrl && key === 'y') {
         e.preventDefault()
         redo()
+      } else if (walking) {
+        return
       } else if (ctrl && key === 'c') {
         copy()
       } else if (ctrl && key === 'v') {

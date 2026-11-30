@@ -27,9 +27,12 @@ const TYPE_NAMES: Record<string, string> = {
   other: 'Room',
 }
 
+// A room's kind in words ("Bedroom"), for a room without a name.
+export const roomTypeName = (type: string): string => TYPE_NAMES[type] ?? 'Room'
+
 // "Kitchen · 12 m²", or "Bedroom (room 2) · 12 m²" for an unnamed room.
 export function roomLabel(room: RoomSuggestions, index: number): string {
   const area = `${Math.round(room.area * 10) / 10} m²`
   if (room.name) return `${room.name} · ${area}`
-  return `${TYPE_NAMES[room.type] ?? 'Room'} (room ${index + 1}) · ${area}`
+  return `${roomTypeName(room.type)} (room ${index + 1}) · ${area}`
 }

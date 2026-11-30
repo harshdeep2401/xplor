@@ -8,11 +8,19 @@
 //   orbit(path)       turn the camera once around a point; frame times
 //   walk(route)       walk the camera along a route at eye height; frame times
 //   frames()          frames drawn so far (an idle view draws none: frameloop "demand")
+//   setMode(mode)     Edit or Walk (P3.2), as the switch over the view does
+//   walkKeys(codes, ms) hold walk keys (KeyboardEvent.code) for ms of walking,
+//                     in fixed 1/60 s steps (the same on any machine); the pose
+//   walker()          the walker's pose; placeWalker(pose) puts it somewhere
+//   cameraPosition()  where the camera is now
 // With frameloop "demand" nothing draws unless asked: the hook asks for frames
 // while it has work queued.
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import type { WalkerPose } from '@xplor/home'
 import type { HomeScene } from '../../editor/home3d/homeScene'
+import type { WalkSession } from '../../editor/walk/walkSession'
+import type { SceneMode } from './SceneModeToggle'
 import {
   orbitView,
   renderStats,
@@ -31,6 +39,11 @@ export interface Xplor3dProbe {
   orbit: (path: OrbitPath) => Promise<number[]>
   walk: (route: WalkRoute) => Promise<number[]>
   frames: () => number
+  setMode: (mode: SceneMode) => Promise<void>
+  walkKeys: (codes: string[], ms: number) => WalkerPose
+  walker: () => WalkerPose
+  placeWalker: (pose: WalkerPose) => void
+  cameraPosition: () => [number, number, number]
 }
 
 declare global {
@@ -40,14 +53,31 @@ declare global {
 }
 
 interface OrbitControlsLike {
+  enabled: boolean
   target: { set: (x: number, y: number, z: number) => void }
   update: () => void
 }
 
 type FrameTask = (deltaMs: number) => boolean
 
-export default function SceneProbe({ scene }: { scene: HomeScene }) {
+// Walk mode's walking steps for walkKeys: 1/60 s, as a 60 Hz screen would.
+const WALK_STEP_S = 1 / 60
+
+export default function SceneProbe({
+  scene,
+  walk,
+  setMode,
+}: {
+  scene: HomeScene
+  walk: WalkSession
+  setMode: (mode: SceneMode) => void
+}) {
   const { gl, camera, controls, invalidate } = useThree()
+  // The page's latest setMode (it changes with the level).
+  const setModeRef = useRef(setMode)
+  useEffect(() => {
+    setModeRef.current = setMode
+  })
   const drawn = useRef(0)
   // Work done once per drawn frame; a task that returns true is finished.
   const tasks = useRef(new Set<FrameTask>())
@@ -77,7 +107,7 @@ export default function SceneProbe({ scene }: { scene: HomeScene }) {
     const look = ({ position, target }: CameraView) => {
       camera.position.set(...position)
       const orbit = controls as unknown as OrbitControlsLike | null
-      if (orbit) {
+      if (orbit?.enabled) {
         orbit.target.set(...target)
         orbit.update()
       } else {
@@ -104,6 +134,21 @@ export default function SceneProbe({ scene }: { scene: HomeScene }) {
         }),
       stats: () => renderStats(gl.info),
       frames: () => drawn.current,
+      setMode: async (mode) => {
+        setModeRef.current(mode)
+        // React applies the switch on its next render.
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      },
+      walkKeys: (codes, ms) => {
+        for (const code of codes) walk.press(code)
+        for (let t = 0; t < ms / 1000 - 1e-9; t += WALK_STEP_S) walk.step(WALK_STEP_S)
+        walk.releaseAll()
+        invalidate()
+        return walk.pose()
+      },
+      walker: () => walk.pose(),
+      placeWalker: (pose) => walk.reset(pose),
+      cameraPosition: () => [camera.position.x, camera.position.y, camera.position.z],
       orbit: (path) =>
         new Promise((resolve) => {
           const times: number[] = []
@@ -135,7 +180,7 @@ export default function SceneProbe({ scene }: { scene: HomeScene }) {
     return () => {
       delete window.__xplor3d
     }
-  }, [gl, camera, controls, scene, invalidate])
+  }, [gl, camera, controls, scene, walk, invalidate])
 
   return null
 }

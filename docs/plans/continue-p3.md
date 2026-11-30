@@ -4,8 +4,8 @@ If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §2 and §P3, `docs/plans/continue-p2.md` (method, look decisions), then
 this file.
 
-**State: P3.0 and P3.1 DONE 2026-11-30 (P3.1 = walk logic + eye-level baseline; waiting for
-review and commit). Next: P3.2 (walk mode), in a new chat.**
+**State: P3.0, P3.1 and P3.2 DONE 2026-11-30 (P3.2 = walk mode; waiting for review and commit).
+Next: P3.3 (walk-mode look), in a new chat.**
 
 Method (as in P1 / P2): measure first, change one thing, measure again, report with numbers and
 before / after screenshots, stop for review and commit after each step.
@@ -79,7 +79,7 @@ Stretch: guided tour, touch controls, WebXR later on the same walk mode.
 |---|---|---|
 | P3.0 Place furniture in 2D | ✅ done 2026-11-30 (see "P3.0 results") | catalog in the 2D sidebar, click / drag to place, same rules as 3D |
 | P3.1 Walk logic (pure) + baseline at eye level | ✅ done 2026-11-30 (see "P3.1 results") | `@xplor/home` `walk.ts`; perf route through the doors |
-| P3.2 Walk mode (keyboard + mouse) | planned | mode switch, controls, collision, room name, exit |
+| P3.2 Walk mode (keyboard + mouse) | ✅ done 2026-11-30 (see "P3.2 results") | mode switch, controls, collision, room name, exit |
 | P3.3 Walk-mode look | planned | ceiling sun shadows in walk mode, near plane / fov |
 | P3.4 Dollhouse view | planned | ceilings hidden, camera-facing walls hidden (C), editable |
 | P3.5 "Walk through" button, performance, done | planned | budget per mode, full DoD, docs |
@@ -211,8 +211,63 @@ client `npm run check` 283 tests / 43 files (P3.0: 278 / 42), coverage 99.24 / 9
 frames 0, budget unchanged (96 / 67 draw calls); server `npm run check` 253 passed + 5 skipped;
 `perf:3d` 2/2. Not run: `perf:stability` (the picture didn't change).
 
+## P3.2 results (2026-11-30)
+
+Built:
+- `client/src/editor/walk/walkSession.ts` (+ 13 tests): walk mode's state, no three.js / DOM.
+  Held keys by `KeyboardEvent.code` (WASD + arrows, Shift runs; any keyboard layout), mouse look
+  (right turns right, up looks up, pitch ±80°), `step(seconds)` moves with `moveWalker` (frame
+  capped at 0.1 s, diagonals not faster), `camera()` at `EYE_HEIGHT`, `onChange` / `version`.
+- `components/Editor/WalkControls.tsx` (in the Canvas): keys on `window` (ignored in inputs and
+  with Ctrl / Cmd / Alt), click → pointer lock (Esc releases), drag to look where it is refused;
+  frames only while a move key is held or the view turns; restores the orbit camera on leave.
+  Written by hand rather than drei `PointerLockControls`: the session owns heading / pitch, so
+  the pose, the collision and the test hook share one state.
+- `components/Editor/SceneModeToggle.tsx` (+ test): Edit / Walk, top centre over the canvas.
+  Dollhouse joins it in P3.4.
+- `EditorCanvas` `walk` prop: no orbiting, picking, handles or grid in walk mode.
+  `pages/Editor3D.tsx`: mode state (not stored), walk starts at `walkStart` each time, selection
+  cleared, toolbar and side panels hidden (view-only), drops off, room label top left
+  (`roomAt`, a room's name or its kind via `services/suggestions` `roomTypeName`), a hint at the
+  bottom. `useSceneShortcuts` `walking`: only undo / redo answer.
+- Test hook: `setMode`, `walkKeys(codes, ms)` (fixed 1/60 s steps), `walker`, `placeWalker`,
+  `cameraPosition`; the hook's `setCamera` no longer drives the orbit controls while they're off.
+- e2e `walk3d.spec.ts`: switch to Walk (panels gone, "Living room", eye at 1.6 m), baselines
+  `walk-living` / `walk-doorway` (new), budget 34 draw calls / 795 triangles, 0 frames standing
+  still for 1 s, through d1 to the bedroom (x 4.2 → 5.6, label "Bedroom") and back, Shift +
+  ArrowUp into the north wall stops at y 0.375 (face 0.125 + radius), real keyboard W for 0.4 s
+  moves forward and frames stop after, a mouse drag turns right, Ctrl+Z while walking undoes a
+  delete (stored items 12 → 13), back to Edit: panels back, camera exactly where it was.
+- `perf/fps.spec.ts`: the same walk route in walk mode (`walk-mode`).
+
+Perf (P6000, 1920×1080, median of 3):
+
+| path | High 1× | Low 1× | High 1.5× | Low 1.5× | draw calls High / Low |
+|---|---|---|---|---|---|
+| walk, Edit layout (P3.1) | 550 fps (591) | 953 (918) | 250 (251) | 934 (925) | 60 / 39 |
+| walk-mode (new) | 386 (p95 1.8 ms) | 1,055 (1.3) | 166 (1.8) | 1,081 (1.2) | 58 / 39 |
+| overview | 492 (498) | 763 (762) | 373 (378) | 754 (771) | 96 / 67 |
+
+Walk mode at High is slower per frame because its canvas is ~1.46× wider (side panels hidden:
+1,920 vs ~1,312 px) and AO costs per pixel (550 / 1.46 ≈ 376); at Low it is faster (no grid).
+All far above 60 fps; p95 ≤ 1.8 ms.
+
+Checks: client `npm run check` 297 tests / 45 files (P3.1: 283 / 43), coverage 99.28 / 94.15 /
+99.24 / 99.81 (P3.1: 99.24 / 93.89 / 99.18 / 99.8; branch floor raised 93 → 94); `npm run build`
+OK, probe absent from `dist/`; `npm run e2e` 31/31 (6.4 min), look baselines matched unchanged,
+idle frames 0, budget unchanged (96 / 67); `perf:3d` 2/2. Not run: `@xplor/home` and server
+checks (unchanged), `perf:stability` (the edit-mode picture didn't change; the two new walk
+baselines matched on a second run).
+
 ## Findings
 
+- **Walk-mode canvas didn't shrink back.** Returning to Edit, the canvas kept its walk-mode
+  width (a flex child's min-width is its content) and pushed the right panel off screen. Fixed with
+  `min-w-0` on the canvas box; the e2e checks the panels and the camera after leaving.
+- **Walk mode at eye height looks flat** (walk-living baseline: the room's far wall fills the view
+  at fov 50, no sun through the windows yet): P3.3's job (ceiling shadows, fov / near plane).
+- Pointer lock in headless Chrome: the e2e drags to look and frees the mouse from the page
+  (`document.exitPointerLock`); Esc releasing it is browser behaviour, not checked (try it by hand).
 - **Curved walls block whole when walking.** The 3D view doesn't cut openings into curved walls
   (known F9 limit) and draws no door there, so `walkObstacles` ignores openings on curved walls:
   walking matches what is seen. If curved-wall openings are ever cut in 3D, drop that rule.

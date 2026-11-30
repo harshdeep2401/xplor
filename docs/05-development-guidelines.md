@@ -380,8 +380,10 @@ chore(deps): bump prisma to 6.4.1
     doors, windows, catalog furniture, a light; with its camera presets). The e2e app is built with
     `VITE_E2E=1`, which mounts a test hook in the 3D canvas (`components/Editor/SceneProbe.tsx`,
     left out of other builds): `window.__xplor3d.setCamera(view)`, `whenReady()` (nothing loading,
-    a few frames drawn), `stats()` (draw calls, triangles, textures of the last frame) and
-    `orbit(path)` (frame times). `e2e/look3d.spec.ts` compares each preset's canvas with a committed
+    a few frames drawn), `stats()` (draw calls, triangles, textures of the last frame),
+    `orbit(path)` / `walk(route)` (frame times), and for walk mode `setMode`, `walkKeys(codes, ms)`
+    (held keys replayed in fixed 1/60 s steps, so positions are the same on any machine),
+    `walker()`, `placeWalker(pose)`, `cameraPosition()`. `e2e/look3d.spec.ts` compares each preset's canvas with a committed
     baseline (`look3d.spec.ts-snapshots/`, `-chrome-win32` only until e2e runs in CI) and keeps the
     scene under a draw-call and triangle ceiling. A change to the look updates the baselines on
     purpose (`npx playwright test look3d --update-snapshots`) and shows the new pictures for review.
@@ -615,6 +617,17 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     and `EditorCanvas` subscribes to `HomeScene.onChange` (every change, a model or a texture
     arriving included). Anything new that moves on its own (an animation, a fade) must call
     `invalidate()` each frame while it runs, or it will freeze.
+  - **View modes (P3).** Over the canvas, Edit / Walk (`SceneModeToggle`; not stored, a project
+    always opens in Edit). Walk mode's state is `editor/walk/walkSession.ts` (pure: held keys by
+    `KeyboardEvent.code`, so WASD works on any layout; mouse look; `step(seconds)` moves with
+    `@xplor/home` `moveWalker`, a frame counts at most 0.1 s); `components/Editor/WalkControls.tsx`
+    feeds it keys, pointer-lock mouse moves (drag to look where pointer lock is refused) and frame
+    times, draws frames only while a move key is held or the view turns, and puts the orbit camera
+    back on leaving. In walk mode `EditorCanvas` turns off orbiting, picking, the handles and the
+    grid, and the page hides the toolbar and side panels (view-only; undo / redo still work, the
+    other 3D shortcuts are off). The walk starts at `walkStart` each time; the room label is
+    `roomAt` on the derived rooms. The canvas box needs `min-w-0`, or it keeps its walk-mode width
+    when the side panels come back.
   - **Surfaces (P2.3).** `@xplor/home` derives each floor's and wall face's material id
     (`surfaces.ts`: tiles in kitchens and bathrooms, wood elsewhere; the outside face of a wall on
     the home's outer boundary, found by probing both sides of the wall for rooms) and puts it in

@@ -37,6 +37,8 @@ export default mergeConfig(
           'src/pages/home/**/*.ts',
           // The 3D view's reconciler and placement (three.js objects, no WebGL).
           'src/editor/home3d/**/*.ts',
+          // Walk mode's state: keys, looking, moving with collision (P3.2).
+          'src/editor/walk/**/*.ts',
           // The 2D editor's pure tools, and its hooks that hold no Konva.
           'src/editor/plan2d/**/*.ts',
           'src/pages/editor2d/useSelection.ts',
@@ -47,6 +49,8 @@ export default mergeConfig(
         exclude: [
           '**/*.test.*',
           'src/components/Editor/EditorCanvas.tsx',
+          // Walk mode's controls in the Canvas; its logic is editor/walk/walkSession.ts.
+          'src/components/Editor/WalkControls.tsx',
           // The 3D test hook (e2e/perf builds only); its logic is editor/scene/probe.ts.
           'src/components/Editor/SceneProbe.tsx',
           // The 3D light and post-processing (WebGL); its values are editor/scene/lighting.ts.
@@ -57,7 +61,7 @@ export default mergeConfig(
         ],
         reporter: ['text-summary', 'text', 'html'],
         // Floors where H4 left them; raise them as tests are added, never lower them.
-        thresholds: { statements: 99, branches: 93, functions: 99, lines: 99 },
+        thresholds: { statements: 99, branches: 94, functions: 99, lines: 99 },
       },
     },
   }),

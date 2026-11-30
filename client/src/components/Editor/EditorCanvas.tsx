@@ -6,6 +6,8 @@ import type { EditingArea, HomeV1, Point } from '@xplor/home'
 import type { HomeScene } from '../../editor/home3d/homeScene'
 import { createRectGridCenterLinesGeometry, createRectGridGeometry } from '../../editor/scene/grid'
 import { floorPoint, pickObject } from '../../editor/scene/pick'
+import type { WalkSession } from '../../editor/walk/walkSession'
+import WalkControls from './WalkControls'
 
 export type FloorPicker = (clientX: number, clientY: number) => Point | null
 
@@ -28,6 +30,9 @@ interface EditorCanvasProps {
   // Filled in by the canvas: screen point → plan point on the floor under it,
   // or null when the pointer isn't over the floor.
   floorPickRef?: React.MutableRefObject<FloorPicker | null>
+  // Walk mode (P3.2): the walker's session drives the camera; orbiting,
+  // picking, the handles and the floor grid are off. Null in Edit.
+  walk?: WalkSession | null
 }
 
 // Rotation handles turn in 15° steps, so objects line up with walls easily.
@@ -47,7 +52,9 @@ export default function EditorCanvas({
   onHandlesChange,
   onHandlesEnd,
   floorPickRef,
+  walk = null,
 }: EditorCanvasProps) {
+  const walking = walk !== null
   const { gl, camera, invalidate } = useThree()
   const { centre, width, length, height } = area
 
@@ -131,6 +138,7 @@ export default function EditorCanvas({
   const gizmoRef = useRef<{ axis: string | null; dragging: boolean } | null>(null)
 
   useEffect(() => {
+    if (walking) return
     const handlePointerDown = (e: PointerEvent) => {
       const gizmo = gizmoRef.current
       if (gizmo && (gizmo.axis || gizmo.dragging)) return
@@ -145,11 +153,11 @@ export default function EditorCanvas({
     }
     gl.domElement.addEventListener('pointerdown', handlePointerDown)
     return () => gl.domElement.removeEventListener('pointerdown', handlePointerDown)
-  }, [gl, camera, scene, onSelect])
+  }, [gl, camera, scene, onSelect, walking])
 
   return (
     <>
-      <group position={[centre.x, 0.001, centre.y]}>
+      <group position={[centre.x, 0.001, centre.y]} visible={!walking}>
         <lineSegments geometry={gridGeometry}>
           <lineBasicMaterial color={0xffffff} transparent opacity={hasWalls ? 0.45 : 0.7} />
         </lineSegments>
@@ -162,11 +170,12 @@ export default function EditorCanvas({
         </lineSegments>
       </group>
 
-      <OrbitControls makeDefault enabled={!isTransforming} target={target} />
+      <OrbitControls makeDefault enabled={!isTransforming && !walking} target={target} />
+      {walk && <WalkControls session={walk} />}
 
       <primitive object={scene.root} />
 
-      {handlesOn && (
+      {handlesOn && !walking && (
         <TransformControls
           ref={gizmoRef as never}
           object={handlesOn}
