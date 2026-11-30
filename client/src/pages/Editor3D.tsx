@@ -80,8 +80,9 @@ export default function Editor3D({
 
   const [selected, setSelected] = useState<string | null>(null)
 
-  // Edit or Walk (P3.2). Walk starts at walkStart (a front door, else the
-  // largest room) each time; the mode isn't stored.
+  // Edit, Walk (P3.2) or Dollhouse (P3.4, edits as Edit does). Walk starts at
+  // walkStart (a front door, else the largest room) each time; the mode isn't
+  // stored.
   const [mode, setModeState] = useState<SceneMode>('edit')
   const walking = mode === 'walk'
   const rooms = useMemo(() => levelRooms(level), [level])
@@ -295,6 +296,7 @@ export default function Editor3D({
                 onHandlesEnd={onHandlesEnd}
                 floorPickRef={floorPickRef}
                 walk={walking ? walk : null}
+                dollhouse={mode === 'dollhouse'}
               />
               {SceneProbe && <SceneProbe scene={scene} walk={walk} setMode={setMode} />}
             </Suspense>

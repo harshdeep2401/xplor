@@ -6,6 +6,7 @@ import type { EditingArea, HomeV1, Point } from '@xplor/home'
 import type { HomeScene } from '../../editor/home3d/homeScene'
 import { createRectGridCenterLinesGeometry, createRectGridGeometry } from '../../editor/scene/grid'
 import { floorPoint, pickObject } from '../../editor/scene/pick'
+import { viewSector } from '../../editor/scene/cutaway'
 import type { WalkSession } from '../../editor/walk/walkSession'
 import WalkControls from './WalkControls'
 
@@ -33,10 +34,15 @@ interface EditorCanvasProps {
   // Walk mode (P3.2): the walker's session drives the camera; orbiting,
   // picking, the handles and the floor grid are off. Null in Edit.
   walk?: WalkSession | null
+  // Dollhouse (P3.4): orbit from above with the ceilings and the walls in
+  // front cut away; editing works as in Edit.
+  dollhouse?: boolean
 }
 
 // Rotation handles turn in 15° steps, so objects line up with walls easily.
 const ROTATION_SNAP = THREE.MathUtils.degToRad(15)
+// The dollhouse orbits from above: at least 25° over the horizon.
+const DOLLHOUSE_MAX_POLAR = THREE.MathUtils.degToRad(65)
 
 // The 3D view inside the Canvas: the home's objects, the floor grid of its
 // editing area, orbiting, click-to-select and the handles on the selection.
@@ -53,6 +59,7 @@ export default function EditorCanvas({
   onHandlesEnd,
   floorPickRef,
   walk = null,
+  dollhouse = false,
 }: EditorCanvasProps) {
   const walking = walk !== null
   const { gl, camera, invalidate } = useThree()
@@ -78,8 +85,21 @@ export default function EditorCanvas({
       gl.shadowMap.autoUpdate = true
     }
   }, [gl])
+  // The dollhouse's cut follows the camera's direction (one of eight sectors:
+  // walls change only when it crosses into another). Before the shadow check,
+  // so a cut that changed is in this frame's shadow maps.
+  useEffect(() => {
+    if (!dollhouse) return
+    invalidate()
+    return () => scene.setDollhouse(false)
+  }, [scene, dollhouse, invalidate])
+  const forward = useMemo(() => new THREE.Vector3(), [])
   const shadowsFor = useRef(-1)
   useFrame(() => {
+    if (dollhouse) {
+      camera.getWorldDirection(forward)
+      scene.setDollhouse(true, viewSector({ x: forward.x, z: forward.z }))
+    }
     const version = scene.version()
     if (version === shadowsFor.current) return
     shadowsFor.current = version
@@ -147,7 +167,8 @@ export default function EditorCanvas({
         gl.domElement.getBoundingClientRect(),
         e.clientX,
         e.clientY,
-        scene.pickables().filter((o) => !o.decor),
+        // Not what the dollhouse cut away: a click goes through to the room.
+        scene.pickables().filter((o) => !o.decor && o.object3d.visible),
       )
       onSelect(hit ? hit.id : null)
     }
@@ -170,7 +191,12 @@ export default function EditorCanvas({
         </lineSegments>
       </group>
 
-      <OrbitControls makeDefault enabled={!isTransforming && !walking} target={target} />
+      <OrbitControls
+        makeDefault
+        enabled={!isTransforming && !walking}
+        target={target}
+        maxPolarAngle={dollhouse ? DOLLHOUSE_MAX_POLAR : Math.PI}
+      />
       {walk && <WalkControls session={walk} />}
 
       <primitive object={scene.root} />

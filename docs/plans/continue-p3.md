@@ -4,8 +4,8 @@ If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §2 and §P3, `docs/plans/continue-p2.md` (method, look decisions), then
 this file.
 
-**State: P3.0 to P3.3 DONE 2026-11-30 (P3.3 = walk-mode look; waiting for review and commit).
-Next: P3.4 (dollhouse), in a new chat.**
+**State: P3.0 to P3.4 DONE 2026-11-30 (P3.4 = dollhouse; waiting for review and commit).
+Next: P3.5 ("Walk through" button, budget per mode, done), in a new chat.**
 
 Method (as in P1 / P2): measure first, change one thing, measure again, report with numbers and
 before / after screenshots, stop for review and commit after each step.
@@ -81,7 +81,7 @@ Stretch: guided tour, touch controls, WebXR later on the same walk mode.
 | P3.1 Walk logic (pure) + baseline at eye level | ✅ done 2026-11-30 (see "P3.1 results") | `@xplor/home` `walk.ts`; perf route through the doors |
 | P3.2 Walk mode (keyboard + mouse) | ✅ done 2026-11-30 (see "P3.2 results") | mode switch, controls, collision, room name, exit |
 | P3.3 Walk-mode look | ✅ done 2026-11-30 (see "P3.3 results") | ceiling sun shadows in walk mode, near plane / fov |
-| P3.4 Dollhouse view | planned | ceilings hidden, camera-facing walls hidden (C), editable |
+| P3.4 Dollhouse view | ✅ done 2026-11-30 (see "P3.4 results") | ceilings hidden, camera-facing walls hidden (C), editable |
 | P3.5 "Walk through" button, performance, done | planned | budget per mode, full DoD, docs |
 | P3.6 (stretch) touch controls | not planned yet | joystick + drag to look |
 | P3.7 (stretch) guided tour | not planned yet | door graph in `@xplor/home` |
@@ -310,7 +310,53 @@ only when the scene changes, so the ceiling's extra shadow draw costs nothing pe
 Not run: `@xplor/home` and server checks (unchanged), `perf:stability` (no new noise source: the
 walk baselines matched in the full e2e run after being made).
 
+## P3.4 results (2026-11-30)
+
+Built:
+- `client/src/editor/scene/cutaway.ts` (+ 10 tests): the rule. Each wall's outward direction
+  from its outside face (`exteriorSide` in scene-v1; walls inside the home never hide; a plan
+  with no outside faces at all uses "away from the middle of the walls"); `viewSector` = the
+  camera's viewing direction in 8 sectors of 45°; `hiddenWallIds` = walls whose outside turns
+  toward the sector by more than `FACING_MIN` 0.3. Straight in front of a side hides that side;
+  over a corner, both sides.
+- Doors and windows grouped by wall (`buildFromSceneV1`, `fixturesId(wallId)`): one decor object
+  per wall with openings (each still merged by part), so a hidden wall takes its doors and windows
+  with it.
+- `HomeScene.setDollhouse(on, sector)` / `hiddenWalls()` (+ test): ceilings hidden, cut walls and
+  their fixtures hidden; `version()` moves (shadow maps redrawn) only when the hidden set
+  changes; kept across a rebuild (undo); everything back on leaving.
+- `SceneModeToggle`: Edit / Walk / **Dollhouse**. `EditorCanvas` `dollhouse` prop: the sector is
+  computed each drawn frame (before the shadow check); the orbit stays at least 25° over the
+  horizon (`maxPolarAngle` 65°); editing as in Edit (panels, handles, keys); picking skips hidden
+  objects, so a click goes through a cut wall to the room.
+- Exports: each exported object is made visible (three's exporter skips hidden objects), so a GLB
+  saved while in the dollhouse still holds the cut walls (`exportGLB.test.ts`).
+- Test hook: `hiddenWalls()`, `screenPoint(p)`. e2e `dollhouse3d.spec.ts`: in Edit, a click on the
+  sofa hits wall s1; in Dollhouse from overview's corner e1 / e2 / s1 / s2 are cut, from the
+  north-west n1 / n2 / w (baselines `dollhouse-south-east`, `dollhouse-north-west`), budget, 0
+  idle frames, the same click selects the sofa and two ArrowLeft move it 0.1 m (stored), a camera
+  1 m high is lifted to ≥ 25°, back in Edit nothing is cut.
+
+GPU (e2e, High unless noted; P3.3 in brackets): dollhouse 83 draw calls / 3,694 triangles;
+overview 104 (96) / 4,061 (4,061), Low 75 (67); walk 36 (35) / 639 (819). The +8 in Edit is the
+fixtures per wall (12 meshes instead of 4, with their shadow passes); walk has fewer triangles
+because a wall's fixtures behind the walker are now culled. All far under the 300 ceiling.
+
+Checks: client `npm run check` 310 tests / 47 files (P3.3: 298 / 45), coverage 99.3 / 94.28 /
+99.25 / 99.82 (P3.3: 99.29 / 94.18 / 99.24 / 99.82); `npm run build` OK, probe absent from
+`dist/`; `npm run e2e` 32/32 (6.8 min): Edit and Walk baselines matched unchanged, the two
+dollhouse baselines are new. Not run: `@xplor/home` and server checks (unchanged), `perf:3d`
+(left for P3.5's budget table per mode), `perf:stability` (the dollhouse baselines matched in
+the full run after being made in a separate run).
+
 ## Findings
+
+- **Cut walls cast no shadow (P3.4).** A hidden wall is not drawn in the shadow pass either, so
+  from the north-west the sun floods the living room floor where the north and west walls would
+  shade it (see `dollhouse-north-west`). Keeping their shadow (a shadow-only copy) is possible;
+  a look decision, not taken here.
+- Interior walls never hide in the dollhouse (they divide the rooms; from ≥ 25° above they hide
+  little). A camera low over a long interior wall still sees it in the way.
 
 - **Walk-mode canvas didn't shrink back.** Returning to Edit, the canvas kept its walk-mode
   width (a flex child's min-width is its content) and pushed the right panel off screen. Fixed with

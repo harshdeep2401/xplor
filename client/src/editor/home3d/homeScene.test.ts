@@ -341,6 +341,54 @@ test('ceilings cast the sun shadow only when asked (walk mode), also after a reb
   expect(() => scene.setCeilingShadows(true)).not.toThrow()
 })
 
+test('dollhouse: ceilings and the walls facing the camera hidden with their doors and windows', () => {
+  const { scene } = setup()
+  const door = { id: 'd', type: 'door' as const, wallId: 's', offset: 0.5, width: 0.9, height: 2.1 }
+  scene.update(home({ openings: [door] }))
+  const shown = () =>
+    scene
+      .pickables()
+      .filter((s) => s.object3d.visible)
+      .map((s) => s.id)
+  const everything = shown()
+  expect(everything).toEqual(expect.arrayContaining(['s', 'doors-windows:s', 'ceilings']))
+  expect(scene.hiddenWalls()).toEqual([])
+
+  // The camera on the +z side (sector 2: plan y grows to the south wall 's').
+  const v1 = scene.version()
+  scene.setDollhouse(true, 2)
+  expect(scene.hiddenWalls()).toEqual(['s'])
+  expect(shown()).not.toContain('s')
+  expect(shown()).not.toContain('doors-windows:s')
+  expect(shown()).not.toContain('ceilings')
+  expect(shown()).toContain('n')
+  const v2 = scene.version()
+  expect(v2).toBeGreaterThan(v1)
+  // Same sector, same set: nothing to redraw.
+  scene.setDollhouse(true, 2)
+  expect(scene.version()).toBe(v2)
+  // Over the south-east corner: two walls.
+  scene.setDollhouse(true, 1)
+  expect(scene.hiddenWalls().sort()).toEqual(['e', 's'])
+  // Looking straight down: ceilings still hidden, every wall back.
+  scene.setDollhouse(true, null)
+  expect(scene.hiddenWalls()).toEqual([])
+  expect(shown()).not.toContain('ceilings')
+
+  // A rebuild (an undo) keeps the cutaway for the same camera.
+  scene.setDollhouse(true, 2)
+  scene.update(home({ openings: [door], wallHeight: 3 }))
+  expect(scene.hiddenWalls()).toEqual(['s'])
+  expect(shown()).not.toContain('s')
+
+  // Leaving shows everything again; a rebuild after that too.
+  scene.setDollhouse(false)
+  expect(shown().sort()).toEqual([...everything].sort())
+  scene.update(home({ openings: [door], wallHeight: 2.8 }))
+  expect(scene.hiddenWalls()).toEqual([])
+  expect(shown().sort()).toEqual([...everything].sort())
+})
+
 test('surfaces: shared materials survive a wall rebuild; their loads count; the renderer is passed on', () => {
   const surfaces = new SurfaceLibrary()
   const attach = vi.spyOn(surfaces, 'attach').mockImplementation(() => {})

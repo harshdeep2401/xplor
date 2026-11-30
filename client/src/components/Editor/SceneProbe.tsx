@@ -8,17 +8,19 @@
 //   orbit(path)       turn the camera once around a point; frame times
 //   walk(route)       walk the camera along a route at eye height; frame times
 //   frames()          frames drawn so far (an idle view draws none: frameloop "demand")
-//   setMode(mode)     Edit or Walk (P3.2), as the switch over the view does
+//   setMode(mode)     Edit, Walk (P3.2) or Dollhouse (P3.4), as the switch does
 //   walkKeys(codes, ms) hold walk keys (KeyboardEvent.code) for ms of walking,
 //                     in fixed 1/60 s steps (the same on any machine); the pose
 //   walker()          the walker's pose; placeWalker(pose) puts it somewhere
 //   cameraPosition()  where the camera is now
 //   lens()            the camera's field of view (degrees) and near plane (metres)
+//   hiddenWalls()     the walls the dollhouse cuts away now
+//   screenPoint(p)    where a world point is drawn, in page pixels (to click it)
 // With frameloop "demand" nothing draws unless asked: the hook asks for frames
 // while it has work queued.
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import type { WalkerPose } from '@xplor/home'
 import type { HomeScene } from '../../editor/home3d/homeScene'
 import type { WalkSession } from '../../editor/walk/walkSession'
@@ -47,6 +49,8 @@ export interface Xplor3dProbe {
   placeWalker: (pose: WalkerPose) => void
   cameraPosition: () => [number, number, number]
   lens: () => { fov: number; near: number }
+  hiddenWalls: () => string[]
+  screenPoint: (p: [number, number, number]) => { x: number; y: number }
 }
 
 declare global {
@@ -155,6 +159,15 @@ export default function SceneProbe({
       lens: () => {
         const { fov, near } = camera as THREE.PerspectiveCamera
         return { fov, near }
+      },
+      hiddenWalls: () => scene.hiddenWalls(),
+      screenPoint: (p) => {
+        const ndc = new THREE.Vector3(...p).project(camera)
+        const rect = gl.domElement.getBoundingClientRect()
+        return {
+          x: rect.left + ((ndc.x + 1) / 2) * rect.width,
+          y: rect.top + ((1 - ndc.y) / 2) * rect.height,
+        }
       },
       orbit: (path) =>
         new Promise((resolve) => {

@@ -12,7 +12,8 @@
 import * as THREE from 'three'
 import { homeToSceneV1, type HomeV1, type Item, type Level, type Light } from '@xplor/home'
 import type { SceneObject } from '../../types/scene'
-import { buildSceneObjectsFromSceneV1 } from '../scene/buildFromSceneV1'
+import { buildSceneObjectsFromSceneV1, fixturesId } from '../scene/buildFromSceneV1'
+import { cutawayWalls, hiddenWallIds, type CutawayWall } from '../scene/cutaway'
 import type { SurfaceLibrary } from '../scene/surfaceLibrary'
 import { fitToSize, type PrimitiveShape } from '../scene/models'
 import { paintObject, textureObject } from '../scene/appearance'
@@ -159,6 +160,41 @@ export class HomeScene {
     if (ceilings) ceilings.castShadow = this.ceilingShadows
   }
 
+  // Dollhouse (P3.4): ceilings hidden, and the walls whose outside faces the
+  // camera hidden with their doors and windows (editor/scene/cutaway), for a
+  // camera looking from `sector`. Changes only when the hidden set does, so
+  // the shadow maps are redrawn only then.
+  private dollhouse = false
+  private sector: number | null = null
+  private cutaway: CutawayWall[] = []
+  private hidden: string[] = []
+
+  setDollhouse(on: boolean, sector: number | null = this.sector): void {
+    const hidden = on ? hiddenWallIds(this.cutaway, sector) : []
+    const same =
+      on === this.dollhouse &&
+      hidden.length === this.hidden.length &&
+      hidden.every((id, i) => id === this.hidden[i])
+    this.dollhouse = on
+    this.sector = sector
+    if (same) return
+    this.hidden = hidden
+    this.applyCutaway()
+    this.changed()
+  }
+
+  // The walls the dollhouse hides now (none outside it).
+  hiddenWalls(): string[] {
+    return [...this.hidden]
+  }
+
+  private applyCutaway() {
+    const hidden = new Set(this.hidden.flatMap((id) => [id, fixturesId(id)]))
+    for (const s of this.structure) {
+      s.object3d.visible = s.id === CEILINGS_ID ? !this.dollhouse : !hidden.has(s.id)
+    }
+  }
+
   // Models and textures still loading (0 = the view shows everything it will).
   loading(): number {
     return this.pending + (this.deps.surfaces?.loading() ?? 0)
@@ -194,12 +230,13 @@ export class HomeScene {
         this.root.remove(s.object3d)
         disposeTree(s.object3d)
       }
-      this.structure = buildSceneObjectsFromSceneV1(
-        homeToSceneV1(home, level.id),
-        this.deps.surfaces,
-      )
+      const sceneV1 = homeToSceneV1(home, level.id)
+      this.structure = buildSceneObjectsFromSceneV1(sceneV1, this.deps.surfaces)
       for (const s of this.structure) this.root.add(s.object3d)
       this.structureFor = key
+      this.cutaway = cutawayWalls(sceneV1.walls)
+      this.hidden = this.dollhouse ? hiddenWallIds(this.cutaway, this.sector) : []
+      this.applyCutaway()
       this.applyCeilingShadows()
     }
 

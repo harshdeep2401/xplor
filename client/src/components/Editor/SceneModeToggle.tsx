@@ -1,9 +1,10 @@
-import { Footprints, MousePointer2, type LucideIcon } from 'lucide-react'
+import { Footprints, House, MousePointer2, type LucideIcon } from 'lucide-react'
 
-// How the 3D view is looked at (P3): Edit (orbit, select and move things) or
-// Walk (first person at eye height, view-only). Not stored: a project always
-// opens in Edit. Dollhouse joins in P3.4.
-export type SceneMode = 'edit' | 'walk'
+// How the 3D view is looked at (P3): Edit (orbit, select and move things),
+// Walk (first person at eye height, view-only) or Dollhouse (orbit from above
+// with the ceilings and the walls in front cut away, editable as in Edit).
+// Not stored: a project always opens in Edit.
+export type SceneMode = 'edit' | 'walk' | 'dollhouse'
 
 const MODES: { mode: SceneMode; label: string; title: string; Icon: LucideIcon }[] = [
   { mode: 'edit', label: 'Edit', title: 'Orbit around the home and edit it', Icon: MousePointer2 },
@@ -12,6 +13,12 @@ const MODES: { mode: SceneMode; label: string; title: string; Icon: LucideIcon }
     label: 'Walk',
     title: 'Walk through at eye height: WASD or arrows to move, Shift to go faster',
     Icon: Footprints,
+  },
+  {
+    mode: 'dollhouse',
+    label: 'Dollhouse',
+    title: 'Look into the rooms from above: the ceilings and the walls in front are cut away',
+    Icon: House,
   },
 ]
 

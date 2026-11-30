@@ -383,7 +383,8 @@ chore(deps): bump prisma to 6.4.1
     a few frames drawn), `stats()` (draw calls, triangles, textures of the last frame),
     `orbit(path)` / `walk(route)` (frame times), and for walk mode `setMode`, `walkKeys(codes, ms)`
     (held keys replayed in fixed 1/60 s steps, so positions are the same on any machine),
-    `walker()`, `placeWalker(pose)`, `cameraPosition()`, `lens()`. `e2e/look3d.spec.ts` compares each preset's canvas with a committed
+    `walker()`, `placeWalker(pose)`, `cameraPosition()`, `lens()`, and for the dollhouse
+    `hiddenWalls()` and `screenPoint(p)` (a world point in page pixels, to click it). `e2e/look3d.spec.ts` compares each preset's canvas with a committed
     baseline (`look3d.spec.ts-snapshots/`, `-chrome-win32` only until e2e runs in CI) and keeps the
     scene under a draw-call and triangle ceiling. A change to the look updates the baselines on
     purpose (`npx playwright test look3d --update-snapshots`) and shows the new pictures for review.
@@ -633,6 +634,18 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     near plane 0.05 m, set and put back by `WalkControls`), and the ceilings cast the sun's shadow
     (`HomeScene.setCeilingShadows`, on only while walking, kept across a rebuild), so sunlight
     enters through the windows only; Edit keeps the roofless daylight.
+    **Dollhouse (P3.4):** an orbit from above (the orbit controls' `maxPolarAngle` 65°, so the
+    camera stays at least 25° over the horizon) with the ceilings hidden and the outside walls
+    facing the camera hidden with their doors and windows. The rule is `editor/scene/cutaway.ts`
+    (pure, tested): each wall's outward direction from its outside face (walls inside the home
+    never hide; a plan with no outside faces uses "away from the middle of the walls"), the
+    camera's viewing direction quantised to 8 sectors of 45°, a wall hidden when its outside turns
+    toward the sector by more than `FACING_MIN` (cos 0.3). `EditorCanvas` feeds the sector each
+    drawn frame to `HomeScene.setDollhouse(on, sector)`, which changes visibility (and
+    `version()`, so the shadow maps are redrawn) only when the hidden set changes and keeps it
+    across a rebuild. Editing is as in Edit; picking skips hidden objects, so a click goes through
+    a cut wall to the room. Exports set each object visible (three's exporter skips hidden ones),
+    so a GLB made in the dollhouse still holds every wall. Hidden walls cast no shadow either.
   - **Surfaces (P2.3).** `@xplor/home` derives each floor's and wall face's material id
     (`surfaces.ts`: tiles in kitchens and bathrooms, wood elsewhere; the outside face of a wall on
     the home's outer boundary, found by probing both sides of the wall for rooms) and puts it in
@@ -651,8 +664,9 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     `editor/scene/fixtures.ts` (pure, tested) gives each opening's parts as boxes in its wall's
     frame (window: frame, pane, a middle post when wider than 1.3 m; door: casing, the leaf open
     at 90° hinged on the wall's start side and standing out on its right, as the 2D plan draws
-    it, two handles). `buildFromSceneV1` merges all parts of the level by part (frame, glass, leaf,
-    handle: four draw calls whatever the number of openings) and all ceilings into one mesh at the
+    it, two handles). `buildFromSceneV1` merges each wall's parts by part (frame, glass, leaf,
+    handle: at most four draw calls per wall with openings; one decor object per wall,
+    `fixturesId(wallId)`, so the dollhouse hides them with their wall) and all ceilings into one mesh at the
     tallest wall's height, facing down (invisible from above). They are `decor` scene objects:
     exported, never picked (`EditorCanvas` filters them). Their plain materials are `FIXTURES` in
     `editor/scene/surfaces.ts`: glass is an opaque, softly glowing daylight pane (real

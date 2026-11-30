@@ -17,6 +17,8 @@ export function exportGLTF(
 
   objects.forEach((o) => {
     const cloned = o.object3d.clone(true)
+    // The whole home, whatever the view hides (the dollhouse's cut walls).
+    cloned.visible = true
     scene.add(cloned)
 
     if (o.animations?.length) {

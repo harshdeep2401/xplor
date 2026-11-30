@@ -40,14 +40,10 @@ export function buildSceneObjectsFromSceneV1(
   // World coordinates are the plan's own (plan x, y = world x, z): no recentring.
   const centre = { x: 0, z: 0 }
 
-  // Door and window parts of every wall, in world coordinates, by part; merged
-  // into one mesh per material after the walls.
-  const fixtureParts: Record<FixturePart, THREE.BufferGeometry[]> = {
-    frame: [],
-    glass: [],
-    leaf: [],
-    handle: [],
-  }
+  // Door and window parts of each wall, in world coordinates, by part; merged
+  // into one mesh per material for each wall after the walls (the dollhouse
+  // hides a wall with its doors and windows).
+  const fixtureParts = new Map<string, Record<FixturePart, THREE.BufferGeometry[]>>()
 
   const wallObjects: SceneObject[] = walls.map((wall) => {
     const material = materialOf(wall.materialId, FALLBACK_WALL_COLOR)
@@ -74,14 +70,21 @@ export function buildSceneObjectsFromSceneV1(
     group.position.set(wall.start.x - centre.x, 0, wall.start.z - centre.z)
     group.rotation.y = -Math.atan2(dz, dx)
     group.updateMatrix()
+    const parts: Record<FixturePart, THREE.BufferGeometry[]> = {
+      frame: [],
+      glass: [],
+      leaf: [],
+      handle: [],
+    }
     for (const o of wall.openings ?? []) {
       for (const box of fixtureBoxes(o, length, wall.thickness)) {
         const geometry = new THREE.BoxGeometry(...box.size)
         geometry.translate(...box.at)
         geometry.applyMatrix4(group.matrix)
-        fixtureParts[box.part].push(geometry)
+        parts[box.part].push(geometry)
       }
     }
+    fixtureParts.set(wall.id, parts)
 
     const pieces = computeWallPieces({
       length,
@@ -128,10 +131,17 @@ export function buildSceneObjectsFromSceneV1(
     .filter((o): o is SceneObject => o !== null)
 
   const decor: SceneObject[] = []
-  const fixtures = buildFixtures(fixtureParts, (id) => materialOf(id, '#ffffff'))
-  if (fixtures)
-    decor.push({ id: 'doors-windows', name: 'Doors and windows', object3d: fixtures, decor: true })
-  // Ceilings at the walls' height (P3's dollhouse hides them).
+  for (const [wallId, parts] of fixtureParts) {
+    const fixtures = buildFixtures(parts, (id) => materialOf(id, '#ffffff'))
+    if (fixtures)
+      decor.push({
+        id: fixturesId(wallId),
+        name: `Doors and windows of wall ${wallId}`,
+        object3d: fixtures,
+        decor: true,
+      })
+  }
+  // Ceilings at the walls' height (the dollhouse hides them).
   const ceilingHeight = walls.length ? Math.max(...walls.map((w) => w.height)) : 0
   const ceilings = buildCeilings(
     s.rooms ?? [],
@@ -144,6 +154,9 @@ export function buildSceneObjectsFromSceneV1(
   return [...wallObjects, ...floorObjects, ...decor]
 }
 
+// The decor object holding the doors and windows of a wall.
+export const fixturesId = (wallId: string) => `doors-windows:${wallId}`
+
 // Which parts cast shadows: glass lets the sun through.
 const FIXTURE_LOOK: Record<FixturePart, { material: string; castShadow: boolean }> = {
   frame: { material: FIXTURE_MATERIALS.paint, castShadow: true },
@@ -152,8 +165,8 @@ const FIXTURE_LOOK: Record<FixturePart, { material: string; castShadow: boolean 
   handle: { material: FIXTURE_MATERIALS.metal, castShadow: true },
 }
 
-// All door and window parts as one mesh per part: four draw calls for the
-// whole level, whatever the number of openings.
+// A wall's door and window parts as one mesh per part: at most four draw
+// calls per wall with openings, whatever their number.
 function buildFixtures(
   parts: Record<FixturePart, THREE.BufferGeometry[]>,
   materialOf: (id: string) => THREE.Material,

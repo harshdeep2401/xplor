@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { SURFACE_MATERIALS } from '@xplor/home'
 import { SURFACES, mergeWallParts, metreUvs, outsideFaceParts, textureUrl } from './surfaces'
 import { SurfaceLibrary } from './surfaceLibrary'
-import { buildSceneObjectsFromSceneV1 } from './buildFromSceneV1'
+import { buildSceneObjectsFromSceneV1, fixturesId } from './buildFromSceneV1'
 
 const client = path.resolve(import.meta.dirname, '../../..')
 
@@ -242,7 +242,11 @@ test('doors, windows and ceilings: merged per material, not selectable, glass ca
     },
     lib,
   )
-  const fixtures = objects.find((o) => o.id === 'doors-windows')!
+  // One decor object per wall with openings (the dollhouse hides them with it).
+  expect(objects.filter((o) => o.id.startsWith('doors-windows')).map((o) => o.id)).toEqual([
+    fixturesId('w'),
+  ])
+  const fixtures = objects.find((o) => o.id === fixturesId('w'))!
   expect(fixtures.decor).toBe(true)
   const parts = Object.fromEntries(fixtures.object3d.children.map((c) => [c.name, c as THREE.Mesh]))
   expect(Object.keys(parts).sort()).toEqual(['frame', 'glass', 'handle', 'leaf'])
