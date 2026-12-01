@@ -13,3 +13,6 @@ Encoded to KTX2 by `client/scripts/encode-textures.mjs` from these sources (1K J
 `client/public/basis/` holds three.js's Basis Universal transcoder (`basis_transcoder.js` /
 `.wasm`, Apache-2.0, from `three/examples/jsm/libs/basis/`), which decodes these files in the
 browser.
+`client/public/draco/` holds three.js's Draco decoder for glTF (`draco_decoder.wasm` /
+`draco_wasm_wrapper.js`, Apache-2.0, from `three/examples/jsm/libs/draco/gltf/`), which decodes
+compressed furniture models (P5). The furniture's own credits are on the app's `/credits` page.

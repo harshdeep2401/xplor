@@ -3,7 +3,7 @@
 import fs from 'fs'
 import { PrismaClient } from '@prisma/client'
 import type { TestProject } from 'vitest/node'
-import { readCatalog, seedCatalog } from '../../services/catalogSeed'
+import { catalogInStep, readCatalog, seedCatalog } from '../../services/catalogSeed'
 
 export default async function setup(project: TestProject) {
   const { DATABASE_URL, UPLOAD_DIR } = project.config.env as Record<string, string>
@@ -12,15 +12,7 @@ export default async function setup(project: TestProject) {
     // Suggestions and the asset list need the real furniture catalog. Seed it
     // only when it's out of step (seeding is ~120 round trips).
     const catalog = readCatalog()
-    const rows = await prisma.asset.findMany({
-      where: { id: { startsWith: `${catalog.source}-` } },
-      select: { id: true, name: true },
-    })
-    const names = new Map(rows.map((r) => [r.id, r.name]))
-    const inStep =
-      rows.length === catalog.items.length &&
-      catalog.items.every((i) => names.get(`${catalog.source}-${i.slug}`) === i.name)
-    if (!inStep) await seedCatalog(prisma, catalog)
+    if (!(await catalogInStep(prisma, catalog))) await seedCatalog(prisma, catalog)
   } finally {
     await prisma.$disconnect()
   }

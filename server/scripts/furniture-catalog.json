@@ -1,6 +1,12 @@
 {
   "source": "kenney",
-  "license": "CC0 1.0 (Kenney Furniture Kit 2.0, www.kenney.nl)",
+  "credit": {
+    "title": "Furniture Kit 2.0",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "url": "https://kenney.nl/assets/furniture-kit"
+  },
+  "styles": ["simple"],
   "items": [
     {
       "slug": "bathroomCabinet",

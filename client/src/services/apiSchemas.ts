@@ -22,10 +22,38 @@ export const catalogAssetSchema = z.object({
   roomTypes: z.array(z.string()),
   tags: z.array(z.string()),
   placement: z.enum(['floor', 'wall', 'surface', 'ceiling']),
+  // Furniture styles (P5): 'simple' (the Kenney kit), 'modern', 'scandinavian'.
+  styles: z.array(z.string()),
+  // Who made the model and under which licence (null for rows seeded before P5.1).
+  credit: z
+    .object({
+      title: z.string().optional(),
+      author: z.string(),
+      license: z.string(),
+      url: z.string(),
+    })
+    .nullable(),
 })
 export type CatalogAsset = z.infer<typeof catalogAssetSchema>
 
 export const assetsResponse = z.object({ assets: z.array(catalogAssetSchema) })
+
+// GET /api/assets/credits. Mirrors server/services/catalog.ts (CreditLine).
+export const creditsResponse = z.object({
+  credits: z.array(
+    z.object({
+      title: z.string().optional(),
+      author: z.string(),
+      license: z.string(),
+      licenseName: z.string(),
+      licenseUrl: z.string(),
+      url: z.string(),
+      // Names of the catalog items made from this work.
+      items: z.array(z.string()),
+    }),
+  ),
+})
+export type CreditLine = z.infer<typeof creditsResponse>['credits'][number]
 
 // POST /api/projects/:id/suggestions. Mirrors server/services/recommender/types.ts.
 const vec3 = z.object({ x: z.number(), y: z.number(), z: z.number() }) satisfies z.ZodType<Vec3>

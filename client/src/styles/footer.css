@@ -102,6 +102,16 @@
   z-index: 2;
 }
 
+.footer-bottom a {
+  color: inherit;
+  margin-left: 12px;
+  text-decoration: underline;
+}
+
+.footer-bottom a:hover {
+  color: #fff;
+}
+
 @media (max-width: 800px) {
   .footer {
     padding: 60px 16px 30px;

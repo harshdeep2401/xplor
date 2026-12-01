@@ -7,7 +7,7 @@
 // Called by client/e2e/globalSetup.ts and globalTeardown.ts; refuses to run
 // without an explicit E2E=1 so it can't be pointed at a real database by accident.
 import { PrismaClient } from '@prisma/client'
-import { readCatalog, seedCatalog } from '../services/catalogSeed'
+import { catalogInStep, readCatalog, seedCatalog } from '../services/catalogSeed'
 
 // Every e2e user's email looks like this (client/e2e/fixtures.ts).
 const E2E_EMAIL = { startsWith: 'e2e-', endsWith: '@example.test' }
@@ -20,10 +20,7 @@ async function main() {
   try {
     if (command === 'prepare') {
       const catalog = readCatalog()
-      const count = await prisma.asset.count({
-        where: { id: { startsWith: `${catalog.source}-` } },
-      })
-      if (count !== catalog.items.length) await seedCatalog(prisma, catalog)
+      if (!(await catalogInStep(prisma, catalog))) await seedCatalog(prisma, catalog)
       // Leftovers from an interrupted run.
       await prisma.user.deleteMany({ where: { email: E2E_EMAIL } })
     } else if (command === 'cleanup') {

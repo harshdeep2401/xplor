@@ -35,6 +35,8 @@ const catalog: CatalogItem[] = raw.items.map((i) => ({
   roomTypes: i.roomTypes,
   tags: i.tags,
   placement: i.placement,
+  styles: [],
+  credit: null,
 }))
 const byId = new Map(catalog.map((c) => [c.id, c]))
 

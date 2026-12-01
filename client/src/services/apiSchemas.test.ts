@@ -17,6 +17,8 @@ const sofa = {
   roomTypes: ['living'],
   tags: [],
   placement: 'floor',
+  styles: ['simple'],
+  credit: null,
 }
 
 test('a well-formed furniture list passes through', () => {

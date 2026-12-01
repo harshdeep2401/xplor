@@ -113,9 +113,10 @@ frames and shadows): **`docs/plans/continue-p2.md`**; stretch (time-of-day, styl
 started. **P3 (walkthrough, §P3): minimum done 2026-11-30** (furniture placed in 2D, walk
 logic in `@xplor/home` `walk.ts`, Edit / Walk / Dollhouse switch, walk-mode look, dollhouse
 cutaway, navbar "Walk through"): **`docs/plans/continue-p3.md`**; stretch (touch controls,
-guided tour) not planned. **Next: P5 catalog / styles** (§P5): live handoff
-**`docs/plans/continue-p5.md`** (state of the catalog, questions for the user, proposed steps;
-ask the questions first). The Progress table in
+guided tour) not planned. **Now: P5 catalog / styles** (§P5): live handoff
+**`docs/plans/continue-p5.md`** (user's answers 2026-11-30: R2 storage, CC0 + CC-BY, project
+style + library filter, restyle in the minimum; P5.0 measure and P5.1 loader + credits done,
+next P5.2). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).

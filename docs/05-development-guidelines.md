@@ -583,6 +583,18 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     spots in a room (the rules flag a piece outside every room but don't refuse it; a click on
     empty board must not drop the piece there). No free spot within 4 m: nothing is added and
     the user is told.
+  - **Furniture catalog** (P5). `server/scripts/furniture-catalog.json` (Zod-checked in
+    `services/catalogSeed.ts`, seeded with `npm run seed:assets`) gives every item a **credit**
+    (author, licence as an SPDX id, https source page, optional title) and **styles**
+    (`simple` = the Kenney kit, `modern`, `scandinavian`), as file defaults or per item; both go
+    into `Asset.metadata` and the `/api/assets` items. Licences allowed: `LICENSES` in
+    `services/catalog.ts` (CC0 and CC-BY only: nothing that forbids commercial use or
+    redistribution); a catalog with an uncredited item is refused. CC-BY models are credited on
+    the public `/credits` page (`GET /api/assets/credits`, linked from the footer). Models load
+    through `editor/scene/modelLoader.ts`: Draco (decoder in `client/public/draco/`), meshopt and
+    KTX2 textures (Basis transcoder in `client/public/basis/`; both copies of three's own, kept
+    byte-equal by tests). `npm run catalog:report` (server) reports role coverage and each
+    model's size / triangles / textures.
   - **One editor page, two views** (H4). `/editor/:projectId` (`pages/EditorPage.tsx`) loads the
     document once (`useHomeDocument` + `useProjectHome`) and shows `pages/Editor2D` or
     `pages/Editor3D` with a 2D / 3D switch in the top bar (`components/Editor/ViewToggle`): one

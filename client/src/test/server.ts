@@ -18,5 +18,12 @@ export const catalogItem = (overrides: Record<string, unknown> = {}) => ({
   roomTypes: ['living'],
   tags: ['sofa', 'couch'],
   placement: 'floor',
+  styles: ['simple'],
+  credit: {
+    title: 'Furniture Kit 2.0',
+    author: 'Kenney',
+    license: 'CC0-1.0',
+    url: 'https://kenney.nl/assets/furniture-kit',
+  },
   ...overrides,
 })

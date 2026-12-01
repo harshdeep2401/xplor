@@ -1,6 +1,7 @@
 import * as THREE from 'three'
-import { GLTFLoader, type GLTF } from 'three-stdlib'
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { resolveServerUrl } from '../../services/serverUrl'
+import { modelLoader } from './modelLoader'
 import { DEFAULT_ASSET_SIZE_M, MAX_PLAUSIBLE_SIZE_M, MIN_PLAUSIBLE_SIZE_M } from '../utils/scale'
 import type { Size3 } from '@xplor/home'
 
@@ -20,7 +21,7 @@ const gltfCache = new Map<string, Promise<GLTF>>()
 function loadGltf(url: string): Promise<GLTF> {
   let pending = gltfCache.get(url)
   if (!pending) {
-    pending = new GLTFLoader().loadAsync(url)
+    pending = modelLoader().loadAsync(url)
     // A failed download shouldn't stay cached: let the next attempt retry.
     pending.catch(() => gltfCache.delete(url))
     gltfCache.set(url, pending)

@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import type { EditingArea, HomeV1, Point } from '@xplor/home'
 import type { HomeScene } from '../../editor/home3d/homeScene'
 import { createRectGridCenterLinesGeometry, createRectGridGeometry } from '../../editor/scene/grid'
+import { setModelRenderer } from '../../editor/scene/modelLoader'
 import { floorPoint, pickObject } from '../../editor/scene/pick'
 import { viewSector } from '../../editor/scene/cutaway'
 import type { WalkSession } from '../../editor/walk/walkSession'
@@ -71,6 +72,11 @@ export default function EditorCanvas({
   const [revision, setRevision] = useState(0)
   useLayoutEffect(() => () => scene.dispose(), [scene])
   useEffect(() => scene.attachRenderer(gl), [scene, gl])
+  // Compressed models' KTX2 textures pick their GPU format from this renderer.
+  useEffect(() => {
+    setModelRenderer(gl)
+    return () => setModelRenderer(null)
+  }, [gl])
   // Frames are drawn on demand (Editor3D frameloop): a change to the scene
   // (a model or texture arriving too) asks for one; orbiting and the handles
   // ask for their own.

@@ -3,9 +3,16 @@
 // which need the real catalog in the test database.
 import fs from 'fs'
 import path from 'path'
+import { isDeepStrictEqual } from 'util'
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { z } from 'zod'
-import { assetMetadataSchema, dimensionsSchema, type AssetMetadata } from './catalog'
+import {
+  STYLES,
+  assetMetadataSchema,
+  creditSchema,
+  dimensionsSchema,
+  type AssetMetadata,
+} from './catalog'
 
 const catalogItemSchema = z.object({
   slug: z.string().regex(/^[A-Za-z0-9-]+$/, 'slug must be letters, digits and dashes'),
@@ -18,11 +25,17 @@ const catalogItemSchema = z.object({
   roomTypes: assetMetadataSchema.shape.roomTypes.unwrap(),
   tags: z.array(z.string()).optional(),
   placement: assetMetadataSchema.shape.placement,
+  // Override the file's credit / styles for this item.
+  credit: creditSchema.optional(),
+  styles: z.array(z.enum(STYLES)).min(1).optional(),
 })
 
 const catalogSchema = z.object({
+  // Asset ids are "<source>-<slug>"; seeding owns every row of its source.
   source: z.string().regex(/^[a-z0-9-]+$/),
-  license: z.string().min(1),
+  // Defaults for every item (a kit from one author, in one style).
+  credit: creditSchema.optional(),
+  styles: z.array(z.enum(STYLES)).min(1),
   items: z.array(catalogItemSchema),
 })
 export type Catalog = z.infer<typeof catalogSchema>
@@ -42,13 +55,15 @@ export function readCatalog(file = CATALOG_FILE): Catalog {
   return parsed.data
 }
 
-// Checks the schema can't express: unique slugs, and that the files exist.
+// Checks the schema can't express: unique slugs, a credit for every item, and
+// that the files exist.
 export function catalogProblems(catalog: Catalog): string[] {
   const problems: string[] = []
   const slugs = new Set<string>()
   for (const item of catalog.items) {
     const where = `"${item.slug}"`
     if (slugs.has(item.slug)) problems.push(`${where}: duplicate slug`)
+    if (!item.credit && !catalog.credit) problems.push(`${where}: no credit (author, licence, url)`)
     slugs.add(item.slug)
     if (!fs.existsSync(path.join(FURNITURE_DIR, 'models', item.model))) {
       problems.push(`${where}: missing model file models/${item.model}`)
@@ -62,6 +77,39 @@ export function catalogProblems(catalog: Catalog): string[] {
 
 export const assetId = (catalog: Catalog, slug: string) => `${catalog.source}-${slug}`
 
+export interface AssetRow {
+  id: string
+  name: string
+  category: string
+  fileUrl: string
+  thumbnailUrl: string | null
+  metadata: AssetMetadata
+}
+
+// The Asset rows a catalog seeds (the item's credit and styles, else the file's).
+export function assetRows(catalog: Catalog): AssetRow[] {
+  return catalog.items.map((item) => {
+    const metadata: AssetMetadata = {
+      dimensions: item.dimensions,
+      roomTypes: item.roomTypes,
+      tags: item.tags ?? [],
+      placement: item.placement ?? 'floor',
+      source: catalog.source,
+      styles: item.styles ?? catalog.styles,
+    }
+    const credit = item.credit ?? catalog.credit
+    if (credit) metadata.credit = credit
+    return {
+      id: assetId(catalog, item.slug),
+      name: item.name,
+      category: item.category,
+      fileUrl: `/static/furniture/models/${item.model}`,
+      thumbnailUrl: item.preview ? `/static/furniture/previews/${item.preview}` : null,
+      metadata,
+    }
+  })
+}
+
 // Upsert every item under its stable id ("<source>-<slug>") and remove rows of
 // the same source that are no longer in the catalog. Idempotent.
 export async function seedCatalog(
@@ -69,28 +117,35 @@ export async function seedCatalog(
   catalog: Catalog,
 ): Promise<{ seeded: number; removed: number }> {
   const ids: string[] = []
-  for (const item of catalog.items) {
-    const id = assetId(catalog, item.slug)
+  for (const { id, metadata, ...rest } of assetRows(catalog)) {
     ids.push(id)
-    const metadata: AssetMetadata = {
-      dimensions: item.dimensions,
-      roomTypes: item.roomTypes,
-      tags: item.tags ?? [],
-      placement: item.placement ?? 'floor',
-      source: catalog.source,
-      license: catalog.license,
-    }
-    const data = {
-      name: item.name,
-      category: item.category,
-      fileUrl: `/static/furniture/models/${item.model}`,
-      thumbnailUrl: item.preview ? `/static/furniture/previews/${item.preview}` : null,
-      metadata: metadata as unknown as Prisma.InputJsonValue,
-    }
+    const data = { ...rest, metadata: metadata as unknown as Prisma.InputJsonValue }
     await prisma.asset.upsert({ where: { id }, create: { id, ...data }, update: data })
   }
   const removed = await prisma.asset.deleteMany({
     where: { id: { startsWith: `${catalog.source}-`, notIn: ids } },
   })
   return { seeded: ids.length, removed: removed.count }
+}
+
+// Does the database already hold exactly this catalog (rows, names, files and
+// metadata)? The test setups seed only when it doesn't (~120 round trips).
+export async function catalogInStep(prisma: PrismaClient, catalog: Catalog): Promise<boolean> {
+  const rows = await prisma.asset.findMany({
+    where: { id: { startsWith: `${catalog.source}-` } },
+    select: {
+      id: true,
+      name: true,
+      category: true,
+      fileUrl: true,
+      thumbnailUrl: true,
+      metadata: true,
+    },
+  })
+  const stored = new Map(rows.map((r) => [r.id, r]))
+  const wanted = assetRows(catalog)
+  // Deep equality: the database's JSON keeps its own key order.
+  return (
+    rows.length === wanted.length && wanted.every((w) => isDeepStrictEqual(stored.get(w.id), w))
+  )
 }

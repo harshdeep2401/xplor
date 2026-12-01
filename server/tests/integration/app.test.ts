@@ -30,6 +30,12 @@ describe('GET /api/assets', () => {
       placement: 'floor',
       roomTypes: expect.arrayContaining(['living']),
       dimensions: { x: expect.any(Number), y: expect.any(Number), z: expect.any(Number) },
+      styles: ['simple'],
+      credit: {
+        author: 'Kenney',
+        license: 'CC0-1.0',
+        url: 'https://kenney.nl/assets/furniture-kit',
+      },
     })
     // The model behind it is served.
     await api().get(sofa.fileUrl).expect(200)
@@ -37,6 +43,19 @@ describe('GET /api/assets', () => {
 
   test('needs a signed-in user', async () => {
     await api().get('/api/assets').expect(401)
+  })
+
+  test('credits are public: one line for the Kenney kit with every item', async () => {
+    const res = await api().get('/api/assets/credits').expect(200)
+    const kenney = res.body.credits.find((c: { author: string }) => c.author === 'Kenney')
+    expect(kenney).toMatchObject({
+      title: 'Furniture Kit 2.0',
+      license: 'CC0-1.0',
+      licenseName: 'CC0 1.0',
+      url: 'https://kenney.nl/assets/furniture-kit',
+    })
+    expect(kenney.items).toContain('Sofa')
+    expect(kenney.items.length).toBeGreaterThanOrEqual(100)
   })
 })
 

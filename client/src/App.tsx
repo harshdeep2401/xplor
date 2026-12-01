@@ -18,6 +18,7 @@ const Account = lazy(() => import('./pages/Account'))
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail'))
+const Credits = lazy(() => import('./pages/Credits'))
 
 function App() {
   // A crash on one page shows the error screen; navigating clears it.
@@ -46,6 +47,7 @@ function App() {
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/credits" element={<Credits />} />
           <Route
             path="/account"
             element={

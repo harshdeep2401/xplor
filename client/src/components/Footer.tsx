@@ -37,7 +37,9 @@ function Footer() {
       </div>
 
       <div className="footer-bottom">
-        <p>© 2026 XPLOR. All Rights Reserved.</p>
+        <p>
+          © 2026 XPLOR. All Rights Reserved. <Link to="/credits">Credits</Link>
+        </p>
       </div>
     </footer>
   )

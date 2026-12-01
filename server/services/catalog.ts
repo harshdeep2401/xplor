@@ -21,6 +21,44 @@ export const ROOM_TYPES = [
 const metres = z.number().positive().max(6)
 export const dimensionsSchema = z.object({ x: metres, y: metres, z: metres })
 
+// Furniture styles (P5): the Kenney kit is "simple".
+export const STYLES = ['simple', 'modern', 'scandinavian'] as const
+export type Style = (typeof STYLES)[number]
+
+// The licences catalog models may have (P5, the user's choice): CC0 first,
+// CC-BY with credit; nothing that forbids commercial use or redistribution.
+// SPDX ids; `credit` = the licence asks to name the author.
+export const LICENSES = {
+  'CC0-1.0': {
+    name: 'CC0 1.0',
+    url: 'https://creativecommons.org/publicdomain/zero/1.0/',
+    credit: false,
+  },
+  'CC-BY-4.0': {
+    name: 'CC BY 4.0',
+    url: 'https://creativecommons.org/licenses/by/4.0/',
+    credit: true,
+  },
+  'CC-BY-3.0': {
+    name: 'CC BY 3.0',
+    url: 'https://creativecommons.org/licenses/by/3.0/',
+    credit: true,
+  },
+} as const
+export type LicenseId = keyof typeof LICENSES
+const licenseIds = Object.keys(LICENSES) as [LicenseId, ...LicenseId[]]
+
+// Where a model comes from, as an attribution names it.
+export const creditSchema = z.object({
+  // The work's own title, if it differs from the item's name.
+  title: z.string().min(1).optional(),
+  author: z.string().min(1),
+  license: z.enum(licenseIds),
+  // The page it was downloaded from.
+  url: z.url({ protocol: /^https$/ }),
+})
+export type Credit = z.infer<typeof creditSchema>
+
 export const assetMetadataSchema = z.object({
   dimensions: dimensionsSchema.optional(),
   // Room kinds the item suits (scene-v1 roomType values).
@@ -30,7 +68,10 @@ export const assetMetadataSchema = z.object({
   // or hanging from the ceiling. Used when placing suggestions.
   placement: z.enum(['floor', 'wall', 'surface', 'ceiling']).optional(),
   source: z.string().optional(),
+  // Rows seeded before P5.1 hold a free-text licence; newer ones a credit.
   license: z.string().optional(),
+  credit: creditSchema.optional(),
+  styles: z.array(z.enum(STYLES)).optional(),
 })
 export type AssetMetadata = z.infer<typeof assetMetadataSchema>
 
@@ -63,9 +104,45 @@ export async function listCatalog(): Promise<CatalogItem[]> {
       roomTypes: meta.roomTypes ?? [],
       tags: meta.tags ?? [],
       placement: meta.placement ?? 'floor',
+      styles: meta.styles ?? [],
+      credit: meta.credit ?? null,
     }
     return [item]
   })
   cached = { at: Date.now(), items }
   return items
+}
+
+// One line of the attributions page: a work and the catalog items made from it
+// (a whole kit is one work, a single model another).
+export interface CreditLine extends Credit {
+  licenseName: string
+  licenseUrl: string
+  items: string[]
+}
+
+// The catalog's credits, one line per work, sorted by author then title. Items
+// seeded without a credit are left out.
+export function creditLines(items: CatalogItem[]): CreditLine[] {
+  const lines = new Map<string, CreditLine>()
+  for (const item of items) {
+    const c = item.credit
+    if (!c) continue
+    const key = JSON.stringify([c.url, c.title ?? '', c.author, c.license])
+    let line = lines.get(key)
+    if (!line) {
+      line = {
+        ...c,
+        licenseName: LICENSES[c.license].name,
+        licenseUrl: LICENSES[c.license].url,
+        items: [],
+      }
+      lines.set(key, line)
+    }
+    line.items.push(item.name)
+  }
+  const byText = (a: string, b: string) => a.localeCompare(b, 'en')
+  return [...lines.values()]
+    .map((l) => ({ ...l, items: [...new Set(l.items)].sort(byText) }))
+    .sort((a, b) => byText(a.author, b.author) || byText(a.title ?? '', b.title ?? ''))
 }

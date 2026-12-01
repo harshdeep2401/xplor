@@ -14,8 +14,9 @@ export default tseslint.config(
       'coverage',
       'playwright-report',
       'test-results',
-      // three's Basis transcoder, copied as is (see .prettierignore).
+      // three's Basis transcoder and Draco decoder, copied as is (see .prettierignore).
       'public/basis',
+      'public/draco',
     ],
   },
   js.configs.recommended,

@@ -1,4 +1,5 @@
 import type { RoomType, SceneV1, Vec3 } from '../converter/types'
+import type { Credit, Style } from '../catalog'
 
 // The recommender's view of the furniture catalog (one Asset row).
 export interface CatalogItem {
@@ -12,6 +13,10 @@ export interface CatalogItem {
   roomTypes: string[]
   tags: string[]
   placement: 'floor' | 'wall' | 'surface' | 'ceiling'
+  // Furniture styles it belongs to (P5; none for rows seeded before).
+  styles: Style[]
+  // Author, licence and source (null for rows seeded before P5.1).
+  credit: Credit | null
 }
 
 // Where to put a suggested item: absolute scene-v1 position of its bottom-centre

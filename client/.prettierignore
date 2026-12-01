@@ -6,3 +6,5 @@ test-results
 package-lock.json
 # Copied from three (examples/jsm/libs/basis); kept byte-equal by src/editor/scene/surfaces.test.ts.
 public/basis
+# Copied from three (examples/jsm/libs/draco/gltf); kept byte-equal by src/editor/scene/modelLoader.test.ts.
+public/draco
