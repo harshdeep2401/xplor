@@ -9,7 +9,7 @@ import type { SuggestionsBody } from '../schemas/projects'
 // POST /api/projects/:id/suggestions  Body: { home, roomId?, limit? }
 // Furniture suggestions for the home the 3D view is showing right now (sent in
 // the body, so unsaved edits count), per room of its first level, each with a
-// spot to place it. Nothing is stored. The body is checked by
+// spot to place it, items of the home's style first (P5.4). Nothing is stored. The body is checked by
 // schemas/projects.ts (suggestionsBody): home is a valid home-v1, limit 1–20.
 export const suggestFurniture = async (
   req: Request<IdParams, unknown, SuggestionsBody>,
@@ -21,6 +21,12 @@ export const suggestFurniture = async (
   const scene = homeToSceneV1(req.body.home)
 
   const recommender = getRecommender()
-  const rooms = recommender.recommend({ scene, catalog: await listCatalog(), roomId, limit })
+  const rooms = recommender.recommend({
+    scene,
+    catalog: await listCatalog(),
+    roomId,
+    limit,
+    style: req.body.home.style,
+  })
   res.status(200).json({ recommender: recommender.name, rooms })
 }

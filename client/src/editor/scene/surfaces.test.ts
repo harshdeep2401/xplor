@@ -2,7 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { describe, expect, test, vi } from 'vitest'
 import * as THREE from 'three'
-import { SURFACE_MATERIALS } from '@xplor/home'
+import { ALL_SURFACE_MATERIAL_IDS } from '@xplor/home'
 import { SURFACES, mergeWallParts, metreUvs, outsideFaceParts, textureUrl } from './surfaces'
 import { SurfaceLibrary } from './surfaceLibrary'
 import { buildSceneObjectsFromSceneV1, fixturesId } from './buildFromSceneV1'
@@ -10,8 +10,8 @@ import { buildSceneObjectsFromSceneV1, fixturesId } from './buildFromSceneV1'
 const client = path.resolve(import.meta.dirname, '../../..')
 
 describe('surface specs and their files', () => {
-  test('every surface material of @xplor/home has a surface', () => {
-    expect(Object.keys(SURFACES).sort()).toEqual(Object.values(SURFACE_MATERIALS).sort())
+  test('every surface material of @xplor/home (every style) has a surface', () => {
+    expect(Object.keys(SURFACES).sort()).toEqual([...ALL_SURFACE_MATERIAL_IDS].sort())
   })
 
   test('every texture a surface uses is in public/textures', () => {
@@ -110,7 +110,7 @@ describe('SurfaceLibrary', () => {
     expect(lib.material('other', '#123456')).toBe(odd)
   })
 
-  test('attaching loads each texture once, sized in metres; loading() counts them', async () => {
+  test('textures load once attached, only for surfaces in use, each file once', async () => {
     const lib = new SurfaceLibrary('/app/')
     const urls: string[] = []
     let finish: () => void = () => {}
@@ -120,28 +120,42 @@ describe('SurfaceLibrary', () => {
       await done
       return new THREE.Texture()
     })
+    // Asked for before a renderer: nothing loads yet.
+    const wood = lib.material('floor-wood', '#000')
+    expect(load).not.toHaveBeenCalled()
     lib.attach(renderer, load)
     lib.attach(renderer, load)
-    const expected = Object.values(SURFACES).reduce((n, s) => n + s.maps.length, 0)
-    expect(load).toHaveBeenCalledTimes(expected)
-    expect(urls).toContain('/app/textures/oak-floor/normal.ktx2')
-    expect(lib.loading()).toBe(expected)
+    expect(urls.sort()).toEqual([
+      '/app/textures/oak-floor/color.ktx2',
+      '/app/textures/oak-floor/normal.ktx2',
+      '/app/textures/oak-floor/roughness.ktx2',
+    ])
+    expect(lib.loading()).toBe(3)
+    // Asked for after: loads at once. Two walls of the same plaster share its files.
+    const paint = lib.material('wall-default', '#000')
+    const classic = lib.material('wall-classic', '#000')
+    lib.material('wall-classic', '#000')
+    expect(load).toHaveBeenCalledTimes(5)
+    expect(lib.loading()).toBe(7)
+    expect(urls).not.toContain('/app/textures/tile-floor/color.ktx2')
 
     finish()
     await vi.waitFor(() => expect(lib.loading()).toBe(0))
-    const wood = lib.material('floor-wood', '#000')
     expect(wood.map?.colorSpace).toBe(THREE.SRGBColorSpace)
     expect(wood.map?.repeat.x).toBeCloseTo(1 / SURFACES['floor-wood'].tileM)
     expect(wood.map?.wrapS).toBe(THREE.RepeatWrapping)
     expect(wood.normalMap).not.toBeNull()
     expect(wood.roughnessMap).not.toBeNull()
-    const paint = lib.material('wall-default', '#000')
     expect(paint.map).toBeNull()
     expect(paint.normalScale.x).toBe(SURFACES['wall-default'].normalScale)
+    expect(classic.normalMap).toBe(paint.normalMap)
+    expect(classic.color.getHexString()).not.toBe(paint.color.getHexString())
 
     lib.dispose()
-    // Fresh materials after a dispose (the canvas came back).
+    // Fresh materials after a dispose (the canvas came back), loading again once attached.
     expect(lib.material('floor-wood', '#000')).not.toBe(wood)
+    lib.attach(renderer, load)
+    expect(load).toHaveBeenCalledTimes(8)
   })
 
   test('a texture that fails to load leaves the plain colour', async () => {
@@ -149,8 +163,10 @@ describe('SurfaceLibrary', () => {
     lib.attach(renderer, async () => {
       throw new Error('404')
     })
+    const tile = lib.material('floor-tile', '#000')
+    expect(lib.loading()).toBe(3)
     await vi.waitFor(() => expect(lib.loading()).toBe(0))
-    expect(lib.material('floor-tile', '#000').map).toBeNull()
+    expect(tile.map).toBeNull()
   })
 })
 

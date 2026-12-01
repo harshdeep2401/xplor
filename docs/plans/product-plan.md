@@ -209,8 +209,9 @@ same walk mode.
 
 ### P5 — Catalog & styles (do before P6)
 
-**Status: next (2026-11-30), not started.** Live handoff with what exists today, the questions
-for the user and the proposed steps: [`continue-p5.md`](continue-p5.md).
+**Status: in progress (2026-12-01): P5.0–P5.4 done** (measure, loader + credits, pipeline,
+95 sourced items, styles); next P5.5 restyle, then P5.6 storage. Live handoff with the user's
+answers, results and findings: [`continue-p5.md`](continue-p5.md).
 
 **Goal.** Realistic furniture that fits the homeowner's taste, at real size, fast to load.
 

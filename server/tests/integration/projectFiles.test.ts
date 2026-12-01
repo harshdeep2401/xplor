@@ -152,6 +152,26 @@ describe('POST /api/projects/:id/suggestions', () => {
     expect(living.suggestions.map((s: { role: string }) => s.role)).not.toContain('sofa')
   })
 
+  test("a home's style is read (P5.4): no item in it, the simple kit fills in", async () => {
+    const user = await signUp()
+    const { projectId, home } = await planProject(user)
+    const res = await api()
+      .post(`/api/projects/${projectId}/suggestions`)
+      .set(user.auth)
+      .send({ home: { ...home, style: 'modern' } })
+      .expect(200)
+    const living = res.body.rooms.find((r: { type: string }) => r.type === 'living')
+    expect(living.suggestions[0]).toMatchObject({
+      role: 'sofa',
+      item: { id: expect.stringMatching(/^kenney-/), styles: ['simple'] },
+    })
+    await api()
+      .post(`/api/projects/${projectId}/suggestions`)
+      .set(user.auth)
+      .send({ home: { ...home, style: 'baroque' } })
+      .expect(400)
+  })
+
   test('validates the body (a home-v1, never the old scene-v1) and the owner', async () => {
     const owner = await signUp()
     const other = await signUp()

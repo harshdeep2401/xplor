@@ -4,12 +4,14 @@
 // view, GLB export and later renders agree.
 import { pointInPolygon } from './geometry'
 import type { RoomFact } from './describe'
+import { STYLES, type Style } from './styles'
 import type { Level, Point, RoomType, Wall } from './types'
 
 // Which side of a wall (walking from its start to its end) faces outside:
 // 'left' is the side of the normal (-dy, dx) on the plan.
 export type WallSide = 'left' | 'right'
 
+// The default set: a home without a style, or 'simple'.
 export const SURFACE_MATERIALS = {
   wall: 'wall-default',
   wallExterior: 'wall-exterior',
@@ -17,11 +19,39 @@ export const SURFACE_MATERIALS = {
   floorTile: 'floor-tile',
 } as const
 
+export interface SurfaceSet {
+  wall: string
+  wallExterior: string
+  floorWood: string
+  floorTile: string
+}
+
+// A style's material set (P5.4, the user's answer: floors + interior wall
+// paint): its own wall paint and wood floor; tiles and the outside render are
+// shared by every style.
+const STYLE_SURFACES: Record<Exclude<Style, 'simple'>, Pick<SurfaceSet, 'wall' | 'floorWood'>> = {
+  modern: { wall: 'wall-modern', floorWood: 'floor-wood-modern' },
+  scandinavian: { wall: 'wall-scandinavian', floorWood: 'floor-wood-scandinavian' },
+  classic: { wall: 'wall-classic', floorWood: 'floor-wood-classic' },
+}
+
+export function surfaceSet(style?: Style): SurfaceSet {
+  if (!style || style === 'simple') return SURFACE_MATERIALS
+  return { ...SURFACE_MATERIALS, ...STYLE_SURFACES[style] }
+}
+
+// Every surface material id any style uses (the 3D view must know each one).
+export const ALL_SURFACE_MATERIAL_IDS: string[] = [
+  ...new Set(STYLES.flatMap((s) => Object.values(surfaceSet(s)))),
+]
+
 // Wet rooms get tiles; every other room (unknown ones too) gets wood.
 const TILED: ReadonlySet<RoomType> = new Set(['kitchen', 'bathroom'])
 
-export const floorMaterialFor = (type: RoomType): string =>
-  TILED.has(type) ? SURFACE_MATERIALS.floorTile : SURFACE_MATERIALS.floorWood
+export const floorMaterialFor = (type: RoomType, style?: Style): string => {
+  const set = surfaceSet(style)
+  return TILED.has(type) ? set.floorTile : set.floorWood
+}
 
 // How far past a wall's face the probe points sit, in metres.
 const PROBE_PAST_FACE_M = 0.05

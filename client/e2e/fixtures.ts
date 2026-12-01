@@ -82,11 +82,16 @@ export class Api {
     }))
   }
 
-  // The first level of the project's home document (F9; metres).
-  async level(projectId: string): Promise<Level> {
+  // The project's stored home document (F9; metres).
+  async home(projectId: string): Promise<HomeV1> {
     const res = await this.request.get(`${API_URL}/projects/${projectId}/document`)
     expect(res.status()).toBe(200)
-    return ((await res.json()) as { document: HomeV1 }).document.levels[0]
+    return ((await res.json()) as { document: HomeV1 }).document
+  }
+
+  // Its first level.
+  async level(projectId: string): Promise<Level> {
+    return (await this.home(projectId)).levels[0]
   }
 
   // Save a change to the home document, against the version it has now.

@@ -234,7 +234,14 @@ function Editor2D({
 
       <div className="editor-main">
         <ToolPalette activeTool={activeTool} onSelect={selectTool}>
-          <FurniturePanel onPick={addAtViewCentre} />
+          <FurniturePanel
+            onPick={addAtViewCentre}
+            style={editor.doc.style}
+            onStyleChange={(style) => {
+              const result = dispatch({ type: 'setStyle', style })
+              if (!result.ok) toast.error(result.reason, { id: 'edit-rejected' })
+            }}
+          />
         </ToolPalette>
 
         <div

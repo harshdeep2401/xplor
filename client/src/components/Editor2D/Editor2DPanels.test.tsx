@@ -363,9 +363,10 @@ describe('Topbar2D, tools and import banner', () => {
     const sofa = catalogItem()
     server.use(http.get(`${API}/assets`, () => HttpResponse.json({ assets: [sofa, doubleBed] })))
     const onPick = vi.fn()
+    const onStyle = vi.fn()
     render(
       <ToolPalette activeTool="select" onSelect={vi.fn()}>
-        <FurniturePanel onPick={onPick} />
+        <FurniturePanel onPick={onPick} style={undefined} onStyleChange={onStyle} />
       </ToolPalette>,
     )
     expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toBeInTheDocument()
@@ -377,6 +378,9 @@ describe('Topbar2D, tools and import banner', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add Double bed' }))
     expect(onPick).toHaveBeenCalledWith(doubleBed)
     expect(panel).toHaveTextContent('Click to add, or drag onto the plan.')
+    // The project style sits above the library (P5.4).
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Project style' }), 'Modern')
+    expect(onStyle).toHaveBeenCalledWith('modern')
   })
 
   test('import banner: success and failure wording, and dismiss', async () => {

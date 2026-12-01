@@ -293,6 +293,11 @@ function applyRaw(home: HomeV1, command: HomeCommand): Applied<HomeV1> {
       }
       return { ok: true, doc: { ...home, environment: { ...home.environment, ambient } } }
     }
+    case 'setStyle': {
+      if ((command.style ?? undefined) === home.style) return reject(NOTHING)
+      const { style: _old, ...rest } = home
+      return { ok: true, doc: command.style ? { ...rest, style: command.style } : rest }
+    }
     case 'batch': {
       if (command.commands.length === 0) return reject('Nothing to do.')
       let current = home

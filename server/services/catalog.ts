@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { STYLES, type Style } from '@xplor/home'
 import { prisma } from '../config/db'
 import { logger } from '../config/logger'
 import type { CatalogItem } from './recommender/types'
@@ -22,9 +23,9 @@ const metres = z.number().positive().max(6)
 export const dimensionsSchema = z.object({ x: metres, y: metres, z: metres })
 
 // Furniture styles (P5): the Kenney kit is "simple"; "classic" (vintage and
-// traditional pieces) added by the user in P5.3.
-export const STYLES = ['simple', 'modern', 'scandinavian', 'classic'] as const
-export type Style = (typeof STYLES)[number]
+// traditional pieces) added by the user in P5.3. One list for the catalog and
+// the home document's `style` (P5.4), kept in @xplor/home.
+export { STYLES, type Style }
 
 // The licences catalog models may have (P5, the user's choice): CC0 first,
 // CC-BY with credit; nothing that forbids commercial use or redistribution.

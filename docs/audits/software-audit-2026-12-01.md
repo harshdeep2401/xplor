@@ -66,7 +66,7 @@ Documentation review is complete. No product-code changes have been made. Step 1
 |---|---|---|
 | 2026-12-01 | 0 | Completed the project Markdown review; recorded current-source decisions, known documentation drift, and existing audit leads above. |
 
-## Step 1 � repository and verification inventory
+## Step 1 — repository and verification inventory
 
 ### Verified structure
 
@@ -84,13 +84,13 @@ Documentation review is complete. No product-code changes have been made. Step 1
 
 ### Step 1 outcome
 
-Repository and check entry points are mapped, and test/database safeguards were inspected before verification. No test or database command has run yet. Step 1 is complete; Step 2 is in progress.
+Repository and check entry points are mapped, and test/database safeguards were inspected before verification. At that point, no test or database command had run. Step 1 was complete; Step 2 was next.
 
 | Date | Step | Result |
 |---|---|---|
 | 2026-12-01 | 1 | Confirmed package/test/CI layout, scripts, and separate Neon test endpoint; recorded that e2e is absent from CI. |
 
-\n## Step 2 � contracts and shared domain
+## Step 2 — contracts and shared domain
 
 ### Strengths verified
 
@@ -98,7 +98,7 @@ Repository and check entry points are mapped, and test/database safeguards were 
 - Edit commands use Zod schemas and a pure `applyHomeCommand` path. The implementation includes unique-id checks, attached-opening behavior, bounded command batch sizes, item placement/clamping, conflict rejection, undo/redo, and atomic batches. Integrity checks reject duplicate ids and orphan openings when an entire document is saved.
 - Ran `npm run check` in `shared/home/`: typecheck, lint, format check, and coverage suite all passed. Result: 13 test files, 110 tests passed; 98.8% statements, 93.21% branches, 100% functions, 99.75% lines.
 
-### Finding H-01 � document schema and client validator accept different documents (Medium)
+### Finding H-01 — document schema and client validator accept different documents (Medium)
 
 - `contracts/home-v1.schema.json` leaves string lengths unbounded for fields such as level/object ids, item names and sources, and label text. `shared/home/src/commands/commands.ts` imposes bounds (for example, ids max 200, names and label text max 200, item source max 2,000).
 - The save API validates `document` against the JSON Schema via Ajv (`server/schemas/projects.ts` and `server/services/converter/validate.ts`). The client validates a loaded API response with the stricter Zod `homeSchema` (`client/src/services/apiSchemas.ts`). Therefore a document accepted and stored by the server can be rejected by the client on the next load; direct API clients or older app versions can reach this case even though current editor commands limit many of these fields.
@@ -117,7 +117,7 @@ Step 2 is complete. The shared domain has strong pure-function coverage and stri
 |---|---|---|
 | 2026-12-01 | 2 | `@xplor/home` checks passed (110/110 tests); recorded the contract/Zod document-boundary mismatch as H-01. |
 
-## Step 3 � server, persistence, and security
+## Step 3 — server, persistence, and security
 
 ### Strengths verified
 
@@ -127,33 +127,33 @@ Step 2 is complete. The shared domain has strong pure-function coverage and stri
 - Uploads have route-specific size caps and byte-signature checks. Local files and R2 objects are private and served via expiring signed links. The job queue uses `FOR UPDATE SKIP LOCKED`, worker leases, bounded retries/backoff, and transactions for job completion plus import result.
 - Home saves use an atomic `documentVersion` compare-and-increment, providing a sound optimistic concurrency boundary for normal editor writes.
 
-### Finding H-02 � Firebase identity can link to a local account without verified email (High, conditional)
+### Finding H-02 — Firebase identity can link to a local account without verified email (High, conditional)
 
 - `googleLogin` links a Firebase identity to an existing XPLOR user by matching the email and issues a session even if Firebase's `email_verified` claim is absent/false. It also does not check the token's Firebase sign-in provider is `google.com`.
 - The integration test explicitly covers linking an existing account with no `email_verified` claim and expects a successful session. If the Firebase project allows an unverified or non-Google identity with an address matching an XPLOR local account, that identity can gain access to the account and its projects.
 - Evidence: `server/controllers/authController.ts` Google-login branch; `server/tests/integration/auth.test.ts` existing-account link test.
 - Suggested remediation: require a verified email and an allowed Google provider before linking; otherwise require a separately authenticated linking flow. Add tests for missing/false verification and non-Google provider claims. No change made in this audit.
 
-### Finding H-03 � signed-in users can directly mutate their job lifecycle (Medium)
+### Finding H-03 — signed-in users can directly mutate their job lifecycle (Medium)
 
 - `PATCH /api/jobs/:id/status` is mounted behind ordinary user authentication and only checks that the job belongs to that user. It permits changing a queue job to any valid state. The handler updates only `status` and optional fields; it does not establish or clear the worker lease fields.
 - A user can mark their own pending detection job completed/failed so the worker will not claim it, or mark it processing with a null lease so the worker will not reclaim it. This can strand an import. The current client does not call this route; its source comment describes it as a testing/manual transition.
 - Evidence: `server/routes/jobRoutes.ts`, `server/controllers/jobController.ts`, and `server/services/jobs/queue.ts` claim predicates. The integration tests exercise this state-changing endpoint as a normal user.
 - Suggested remediation: remove the route if obsolete, or restrict transitions to a trusted admin/internal worker and test the queue invariants. No change made in this audit.
 
-### Finding H-04 � deleting a project leaves its stored files behind (Medium)
+### Finding H-04 — deleting a project leaves its stored files behind (Medium)
 
 - `DELETE /api/projects/:id` deletes the project row and cascaded database rows but does not call storage cleanup. Floor-plan images use a user-scoped `floor-plans/` key; imported models/textures and GLB exports use project-scoped prefixes. The separate account-deletion path cleans these prefixes, but project deletion does not.
 - Result: deleted projects can leave inaccessible but retained files in local storage/R2, adding cost and retaining user data beyond the project's lifetime.
 - Evidence: `server/controllers/projectController.ts` `deleteProject`; `server/services/storage/keys.ts`; `server/services/accountDeletion.ts` cleanup implementation.
 - Suggested remediation: capture the project's file references/prefixes before deletion and clean storage with observable retry handling. No change made in this audit.
 
-### Finding H-05 � floor-plan job commit can race with a concurrent document save (Medium)
+### Finding H-05 — floor-plan job commit can race with a concurrent document save (Medium)
 
 - The worker checks that the project remains empty, then writes the imported document with an unconditional `tx.project.update`. Unlike the DXF import path, that update does not compare the document version it inspected. A user save that commits between the emptiness check and the update can be overwritten by the import result.
 - The race window is narrow, but the outcome is loss of user edits. Normal document saves and DXF import already use a version compare.
 - Evidence: `server/services/jobs/floorPlanJob.ts` commit callback; `server/services/home.ts` optimistic `updateMany`; `server/controllers/dxfController.ts` version-guarded update.
-- Suggested remediation: use a conditional update against the inspected `documentVersion` and turn a zero-row update into a permanent �project changed� job result. No change made in this audit.
+- Suggested remediation: use a conditional update against the inspected `documentVersion` and turn a zero-row update into a permanent "project changed" job result. No change made in this audit.
 
 ### Step 3 outcome
 
@@ -163,7 +163,7 @@ Server source review is complete. The main security/data-integrity strengths and
 |---|---|---|
 | 2026-12-01 | 3 | Reviewed auth, API ownership, validation, uploads/storage, database versioning, and queue worker; recorded H-02 through H-05. |
 
-## Step 4 � client, save lifecycle, and 3D
+## Step 4 — client, save lifecycle, and 3D
 
 ### Strengths verified
 
@@ -171,14 +171,14 @@ Server source review is complete. The main security/data-integrity strengths and
 - The 3D implementation has a deliberate quality/performance split, demand rendering, lazy scene code, measured draw-call/triangle/frame-rate budgets, PBR surfaces and lighting, and a model loader prepared for Draco, meshopt, and KTX2. Walk movement and wall/opening collision are derived from the shared document geometry.
 - Accessibility affordances, labels, keyboard controls, error/loading states, and the current editor flows have unit/component and Playwright coverage. The measured P6000 results and limitations are documented in the P2/P3 handoffs and the current project notes.
 
-### Finding H-06 � overlapping saves can create a false conflict and leave newer edits unsaved (Medium, timing-dependent)
+### Finding H-06 — overlapping saves can create a false conflict and leave newer edits unsaved (Medium, timing-dependent)
 
 - `useProjectHome.saveDocument` sends the current `versionRef.current` without serializing in-flight requests. Autosave is debounced by 1.5 seconds, while the Save button can also call the same function immediately. If one request remains in flight while a newer save starts, both can use the same document version. The server accepts one and returns a version conflict for the other; the hook treats any such 409 as an external-tab conflict and disables all later saves for that mounted hook.
 - This can leave the latest document unsaved and display the external-change warning even though the conflicting write came from this tab. Existing `useProjectHome` tests cover sequential saves and an external conflict, but do not delay/overlap two saves.
 - Evidence: `client/src/pages/home/useProjectHome.ts` (`saveDocument`, autosave effect, `saveNow`); `server/services/home.ts` version compare; `client/src/pages/home/useProjectHome.test.ts`.
 - Suggested remediation: serialize writes or coalesce pending edits behind the active write, and add a delayed-response test where edits/save overlap. No change made in this audit.
 
-### Finding H-07 � switching project IDs can briefly bind the old document to the new project (Medium, timing-dependent)
+### Finding H-07 — switching project IDs can briefly bind the old document to the new project (Medium, timing-dependent)
 
 - The same `/editor/:projectId` route renders `EditorPage`; `useProjectHome` starts a new load when the route parameter changes, but does not clear the old `project`/`loaded` state, reset its save refs, cancel old requests, or check that a response still belongs to the current project. Until the new load resolves, the old document can remain editable while callbacks now use the new `projectId`; the autosave effect can consequently submit the old document under the new project ID. A late response from the prior load can also reset editor state after navigation.
 - Existing hook tests mount only a fixed `p1` ID and do not cover navigation between IDs or out-of-order loads. No live repro was run; this is a source-level lifecycle risk.
@@ -197,7 +197,7 @@ Step 4 is complete. The architecture and existing quality controls are strong, w
 |---|---|---|
 | 2026-12-01 | 4 | Reviewed editor lifecycle, autosave, tests, accessibility signals, 3D architecture and measurements; recorded H-06 and H-07. |
 
-## Step 5 � AI service and imports
+## Step 5 — AI service and imports
 
 ### Strengths verified
 
@@ -224,7 +224,7 @@ No direct AI authentication or file-validation defect was established in this so
 |---|---|---|
 | 2026-12-01 | 5 | Reviewed AI authentication, decode limits, model lifecycle, evaluation evidence, and DXF handling; recorded licensing reproducibility and capacity risks. |
 
-## Step 6 � assets, licensing, and dependency hygiene
+## Step 6 — assets, licensing, and dependency hygiene
 
 ### Strengths verified
 
@@ -246,7 +246,7 @@ Asset crediting and lockfile discipline are in place. Model-data provenance and 
 |---|---|---|
 | 2026-12-01 | 6 | Reviewed furniture/texture/decoder credits, catalog validation, lockfiles, CI audits, env ignore rules, and AI weight handling. |
 
-## Step 7 � operations and scalability
+## Step 7 — operations and scalability
 
 ### Strengths verified
 
@@ -255,14 +255,14 @@ Asset crediting and lockfile discipline are in place. Model-data provenance and 
 - Private user uploads use a storage interface, expiring signed access, and local/R2 drivers. R2 is validated when selected. Rate limiting supports a shared Redis store with timeout and per-process fallback; production requires rate limiting to be on. CI serializes tests that share the DB.
 - Product-plan P7 already names the launch architecture: managed API/static client, production DB, R2, named AI tunnel, quotas, email verification, legal pages, confirmed backups/restore, error tracking, and uptime monitoring.
 
-### Finding H-08 � project and job lists are unpaginated (Medium)
+### Finding H-08 — project and job lists are unpaginated (Medium)
 
 - `GET /api/projects` fetches every project for the signed-in user, then signs every stored floor-plan URL before returning the response. `GET /api/jobs` likewise returns every matching job. Neither query has a limit/cursor, and both request schemas have no pagination fields.
 - Response size, database work, and URL-signing work grow with a user's full history. This is manageable for early use but creates avoidable latency/memory growth as accounts accumulate projects and jobs.
 - Evidence: `server/controllers/projectController.ts` `getProjects`; `server/controllers/jobController.ts` `getJobs`; `server/schemas/jobs.ts`; `Project`/`Job` indexes in `server/prisma/schema.prisma`.
 - Suggested remediation: add stable cursor pagination and client continuation/loading behavior; retain owner filters and order by an indexed stable key. No change made in this audit.
 
-### Finding H-09 � multi-instance production behavior is not enforced by configuration (Medium, deployment-dependent)
+### Finding H-09 — multi-instance production behavior is not enforced by configuration (Medium, deployment-dependent)
 
 - `RATE_LIMIT_STORE` defaults to `memory`, and production validation only requires `RATE_LIMIT=on`; multiple API instances can therefore each enforce an independent limit. The code supports Redis, but production startup does not require it for multi-instance deployments.
 - `STORAGE_DRIVER` defaults to `local` and production validation does not require R2. Local disk can be appropriate for a durable single host, but uploaded files are not shared between API instances and can disappear when an ephemeral host is replaced. The compose volume is for local parity, not an asserted production volume.
@@ -283,7 +283,7 @@ The code has useful single-service and worker reliability controls, but a produc
 |---|---|---|
 | 2026-12-01 | 7 | Reviewed deployment/runtime, worker/DB, storage/rate-limit scaling, monitoring/recovery, and list endpoint behavior; recorded H-08/H-09 and P7 readiness gaps. |
 
-### Finding H-10 � client dependency audit fails its high-severity gate (Medium; reachability-qualified)
+### Finding H-10 — client dependency audit fails its high-severity gate (Medium; reachability-qualified)
 
 - On 2026-12-01, `npm audit --omit=dev --audit-level=high` in `client/` exited 1 with three advisories: one critical `cross-spawn@7.0.6` (CVE-2026-137199) and two high advisories on `react-router@7.18.4` / `react-router-dom@7.18.4` (CVE-2026-139995 and CVE-2026-139996). Shared/home and server returned zero vulnerabilities under the same audit level.
 - `cross-spawn` is present under `@react-three/drei` via `cross-env` in the dependency tree; it is also present under dev tooling. The app source does not call `cross-spawn` or `cross-env`, and the deployed client is a BrowserRouter SPA with no Node server-side rendering. The command-injection advisory requires Windows batch-file execution with attacker-controlled arguments, so the audit did not establish an exploitable application path.
@@ -291,7 +291,7 @@ The code has useful single-service and worker reliability controls, but a produc
 - Evidence: `client/package-lock.json` resolves React Router 7.18.4 and cross-spawn 7.0.6; `client/src/main.tsx` uses `BrowserRouter`; `npm explain` traces the dependency paths. Primary advisories: [cross-spawn GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), [React Router GHSA-2rq8-3rm6-2w8f](https://github.com/advisories/GHSA-2rq8-3rm6-2w8f), and [React Router GHSA-qhgm-jj2j-75wj](https://github.com/advisories/GHSA-qhgm-jj2j-75wj).
 - Suggested remediation: update the lockfile to patched releases (React Router 7.18.5 or later; cross-spawn 7.1.0 or later if it remains in the tree), run client checks, and rerun the production dependency audit. No dependency or product code changes made in this audit.
 
-## Step 8 � developer quality and verification
+## Step 8 — developer quality and verification
 
 ### Results
 
@@ -316,7 +316,7 @@ Core package checks pass for shared/home, client, server type/lint/tests, and AI
 |---|---|---|
 | 2026-12-01 | 8 | Ran package checks, builds, coverage suites, and live Node dependency audits; recorded pass counts, advisories, formatting failure, and Node/tsx blockers. |
 
-## Step 9 � synthesis and remediation order
+## Step 9 — synthesis and remediation order
 
 ### Overall assessment
 
@@ -338,3 +338,20 @@ No product code, dependencies, schema, or configuration were changed. This audit
 | Date | Step | Result |
 |---|---|---|
 | 2026-12-01 | 9 | Consolidated findings and strengths into a prioritized beta/public-launch backlog; audit complete. |
+
+### Finding index
+
+| ID | Severity | Finding |
+|---|---|---|
+| H-01 | Medium | Contract JSON Schema and client Zod limits differ |
+| H-02 | High, conditional | Google/Firebase account linking does not require verified email/provider |
+| H-03 | Medium | Ordinary users can mutate their job lifecycle state |
+| H-04 | Medium | Project deletion leaves stored files behind |
+| H-05 | Medium | Floor-plan job commit can overwrite a concurrent document save |
+| H-06 | Medium, timing-dependent | Overlapping editor saves can cause false conflict and unsaved edits |
+| H-07 | Medium, timing-dependent | Route project switch can briefly save the prior document to the new project |
+| H-08 | Medium | Project and job list endpoints are unpaginated |
+| H-09 | Medium, deployment-dependent | Production permits per-instance limits and local-only file storage |
+| H-10 | Medium, reachability-qualified | Client dependency audit fails on reported advisories |
+
+No Critical finding was established in this repository audit. H-02 and H-10 merit prompt review because they concern identity security and dependency advisories, with the conditional reachability described in their evidence sections.

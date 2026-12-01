@@ -45,6 +45,11 @@ the shared package `@xplor/home` (`shared/home/`).
   stands in, conflicts, 3D geometry, the sun. `homeToSceneV1` gives the derived scene-v1.
 - `trace` says how the project's floor-plan image (`Project.floorPlanUrl`) lies under the plan
   (image px per metre, offset); the image URL itself stays on the project.
+- `style` (P5.4, optional: `simple` / `modern` / `scandinavian` / `classic`) is the home's
+  furniture style, set with the `setStyle` command: suggestions prefer it, the furniture library
+  starts filtered to it, and the derived scene-v1 gives walls and wood floors that style's
+  materials (`@xplor/home` `surfaceSet`). Added in place as an optional field (as scene-v1's
+  P2 surface fields were): every earlier document stays valid and keeps its look.
 - Since F9 (H5) it is the only stored form of a plan. A project saved before F9 (canvas-v2 +
   scene-v1, no document) is read through `legacyToHome` until its first save stores the document;
   `npm run home:migrate` (server) stores them all at once.

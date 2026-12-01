@@ -13,7 +13,9 @@ import {
   Pencil,
   FolderOpen,
 } from 'lucide-react'
+import type { Style } from '@xplor/home'
 import AssetList from './AssetList'
+import StylePicker from './StylePicker'
 import Button from '../ui/Button'
 import { buttonClass } from '../ui/buttonClass'
 import { inputClass } from '../ui/Field'
@@ -28,6 +30,9 @@ type ToolbarProps = {
   exportGLB: () => void
   saveToBackend: () => void
   selectedId: string | null
+  // The project's style (P5.4), above the furniture library.
+  style: Style | undefined
+  onStyleChange: (style: Style | null) => void
 }
 
 function Section({
@@ -59,6 +64,8 @@ const Toolbar: FC<ToolbarProps> = ({
   exportGLB,
   saveToBackend,
   selectedId,
+  style,
+  onStyleChange,
 }) => {
   // Filters the furniture list below.
   const [query, setQuery] = useState('')
@@ -135,8 +142,9 @@ const Toolbar: FC<ToolbarProps> = ({
         </Section>
 
         <Section title="Furniture" icon={<Armchair className="h-4 w-4" />}>
+          <StylePicker style={style} onChange={onStyleChange} />
           <p className="mb-2 text-xs text-muted">Drag an item into the scene.</p>
-          <AssetList query={query} />
+          <AssetList query={query} style={style} />
         </Section>
 
         <Section title="Edit" icon={<Pencil className="h-4 w-4" />}>

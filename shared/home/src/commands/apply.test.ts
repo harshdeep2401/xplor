@@ -364,6 +364,18 @@ describe('level settings, scale, trace, ambient', () => {
     )
   })
 
+  test('setStyle sets, changes and clears the style (P5.4)', () => {
+    let doc = ok(home(), { type: 'setStyle', style: 'modern' })
+    expect(doc.style).toBe('modern')
+    expect(no(doc, { type: 'setStyle', style: 'modern' })).toBe('Nothing changes.')
+    doc = ok(doc, { type: 'setStyle', style: 'classic' })
+    expect(doc.style).toBe('classic')
+    doc = ok(doc, { type: 'setStyle', style: null })
+    expect(doc).not.toHaveProperty('style')
+    expect(no(doc, { type: 'setStyle', style: null })).toBe('Nothing changes.')
+    expect(parseHomeCommand({ type: 'setStyle', style: 'baroque' }).ok).toBe(false)
+  })
+
   test('moveObjects refuses zero, nonsense and unknown ids', () => {
     expect(no(room(), { type: 'moveObjects', levelId: L, ids: ['w1'], dx: 0, dy: 0 })).toMatch(
       /zero/,

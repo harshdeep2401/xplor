@@ -16,6 +16,7 @@
     "seed:assets": "tsx scripts/seedAssets.ts",
     "catalog:report": "tsx scripts/catalogReport.ts",
     "catalog:build": "tsx scripts/buildCatalog.ts",
+    "textures:encode": "tsx scripts/encodeSurfaces.ts",
     "check": "npm run typecheck && npm run contracts:types -- --check && npm run lint && npm run format:check && npm test",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",

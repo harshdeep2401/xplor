@@ -118,7 +118,9 @@ guided tour) not planned. **Now: P5 catalog / styles** (§P5): live handoff
 style + library filter, restyle in the minimum; P5.0 measure, P5.1 loader + credits, P5.2
 asset pipeline (`npm run catalog:build`) and P5.3 sourcing done 2026-12-01: 95 items from Poly
 Haven + Sketchfab, not seeded yet (style `classic` added; Sketchfab fetched once with
-`SKETCHFAB_API_TOKEN`, never a runtime dependency); next P5.4 styles). The Progress table in
+`SKETCHFAB_API_TOKEN`, never a runtime dependency); P5.4 styles done 2026-12-01 (home-v1
+`style` + `setStyle`, library filter, style-first suggestions, floor + wall paint per style);
+next P5.5 restyle). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).

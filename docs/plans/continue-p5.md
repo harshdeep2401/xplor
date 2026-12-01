@@ -4,9 +4,9 @@ If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §2 and §P5, `docs/plans/continue-p3.md` (method, budget per mode),
 then this file.
 
-**State (2026-12-01): P5.0 to P5.3 done. P5.3 built 95 realistic items (37 Poly Haven, 58
-Sketchfab) within the budget; gaps per role and style reported and accepted by the user. Next:
-P5.4 (styles), in a new chat.**
+**State (2026-12-01): P5.0 to P5.4 done. P5.3 built 95 realistic items (37 Poly Haven, 58
+Sketchfab); P5.4 added the project style (home-v1 `style`), the library filter, style-first
+suggestions and a floor + wall-paint set per style. Next: P5.5 (restyle).**
 
 Method (as in P1 to P3): measure first, change one thing, measure again, report with numbers and
 before / after screenshots, stop for review and commit after each step.
@@ -94,6 +94,26 @@ Answers (user, 2026-12-01):
    from our own storage (R2, P5.6) and `Asset` rows.
 8. **A third style, `classic`**, for vintage / traditional pieces (most of Poly Haven).
 
+Answers for P5.4 (user, 2026-12-01; trade-offs discussed in chat first):
+
+9. **Project style lives in the home document**: an optional `style` in home-v1 (added in place,
+   as scene-v1's P2 fields were; old documents stay valid), set by an `@xplor/home` command (one
+   undo, autosaved, both views, sent with suggestions). No `Project` column, no migration.
+10. **Material set = floors + interior wall colour per style** in 3D (tiles shared); a project
+    without a style keeps today's look.
+11. **Suggestions: style first, then fallback**: per role, items of the project's style first, then
+    `simple` (Kenney), then other styles (alternatives may be any style). No style = as today.
+12. **Library filter starts on the project's style** (All when none), with **All always one click
+    away** (and a hint when the filter hides matches).
+
+Answers for P5.5 (user, 2026-12-01):
+
+13. **Scope: both** "restyle this room" and "restyle the whole project".
+14. **One undo step** for the whole restyle.
+15. **Restyling the whole project also sets its style** (floors and paint change too);
+    restyling one room leaves the project style as it is.
+16. Open: what happens to a piece whose new version doesn't fit (asked again 2026-12-01).
+
 ## Steps (each ends in a stop for review and commit)
 
 | Step | Status | What |
@@ -102,7 +122,7 @@ Answers (user, 2026-12-01):
 | P5.1 Loader + schema | ✅ done 2026-12-01 (see "P5.1 results") | Draco / KTX2 / meshopt in `models.ts`; per-item `author`, `license`, `sourceUrl`, `style` in the catalog and `Asset.metadata`; attributions page |
 | P5.2 Pipeline | ✅ done 2026-12-01 (see "P5.2 results") | the repeatable script on 3 trial items, tested; thumbnails; per-item budget |
 | P5.3 Sourcing | ✅ done 2026-12-01 (see "P5.3 results") | curate items role by role, report gaps per role to the user |
-| P5.4 Styles | not started | style tags + material sets; project style; library filter; suggestions prefer the style |
+| P5.4 Styles | ✅ done 2026-12-01 (see "P5.4 results") | style tags + material sets; project style; library filter; suggestions prefer the style |
 | P5.5 Restyle | not started | swap a room's / project's pieces for same-role pieces of a style, one `@xplor/home` command (one undo), same rules (no new conflict) |
 | P5.6 Storage, budget, done | not started | catalog on R2 (public URL); budget per mode with real models; full DoD; docs |
 
@@ -395,7 +415,85 @@ since the run above). Not run: `@xplor/home` (unchanged),
 `perf:*` and the client build (no client code changed). Nothing seeded: the items reach the
 database and R2 in P5.6.
 
+## P5.4 results (2026-12-01)
+
+Built:
+- **Contract:** home-v1 gets an optional `style` (`simple` / `modern` / `scandinavian` /
+  `classic`), added in place (answer 9); `contracts/ts` regenerated, `contracts/README.md`.
+- **`@xplor/home`:** `styles.ts` (`STYLES`, `STYLE_NAMES`, `isStyle`; the compiler fails if the
+  contract gains a style the list lacks); command `setStyle` (`null` clears; one undo step);
+  `surfaceSet(style)`: each style's material set = its wall paint + wood floor (answer 10;
+  tiles and the outside render shared); `homeToSceneV1` gives walls / floors the style's ids
+  and only that style's base materials. No style and `simple` give exactly today's scene-v1
+  (a test compares them). The server's catalog `STYLES` now comes from here (one list).
+- **Suggestions** (`services/recommender/ruleBased.ts` `styleRank`, answer 11): per role,
+  the home's style first, then `simple` (and rows without styles), then other styles;
+  alternatives follow the same order. The controller passes `home.style`. No style = as before.
+- **Client:** `components/Editor/StylePicker` ("Project style", No style + the four) above the
+  furniture library in both views (2D `FurniturePanel`, 3D `Toolbar`), dispatching `setStyle`.
+  `AssetList`: style filter (All + four), starting on the project style (All without one) and
+  following it when it changes; "N more in other styles. Show all" when the filter hides
+  matches; "No classic pieces yet." when a style has none (answer 12).
+- **3D material sets:** surface specs for `wall-modern` / `-scandinavian` / `-classic` (the P2
+  plaster in #ebecea / #f6f4ef / #e2d6c1) and three CC0 ambientCG floors: modern = smoked oak
+  (WoodFloor062, colour desaturated × 0.35, 2 m tile), Scandinavian = ash (WoodFloor047, 1.3 m),
+  classic = dark herringbone (WoodFloor014, 1.6 m; normal map 512 px: at 1024 it was 1 MB).
+  Encoded by the new `npm run textures:encode` (server, `scripts/encodeSurfaces.ts`, the
+  pipeline's ktx2-encoder + sharp; the KTX CLI isn't installed). Credits in
+  `client/public/textures/LICENSES.md`. `HomeScene` rebuilds walls / floors when the style
+  changes (it is in the structure key).
+- **Textures load only for surfaces in use** (`SurfaceLibrary`): once a renderer is attached,
+  a surface's maps load the first time a wall or floor uses it; a file shared by surfaces
+  (each style's plaster) loads once.
+- Tests: `@xplor/home` +4 (command, style sets, scene-v1 per style, names / guard); server +3
+  (`styleRank`, a styled bedroom's bed per style and fallback, integration: styled home →
+  Kenney fallback, unknown style 400; the document save test stores a style); client +4
+  (filter, picker in both panels, `HomeScene` rebuild per style, lazy texture loading
+  rewritten). e2e `style.spec.ts` (new): in 2D pick Modern → filter on Modern, "No modern
+  pieces yet." + Show all, stored; Ctrl+Z → no style, stored; Classic → 3D shows Classic and
+  its filter, kept after a reload; the realism scene with no style downloads oak / tile /
+  plaster / render only, each style its own floor instead of the oak; baselines
+  `style-{modern,scandinavian,classic}-living` (new).
+
+Download of surface textures per open of the realism scene (it uses every surface):
+
+| | before (all sets at attach) | after |
+|---|---|---|
+| no style / simple | 3.90 MB | 3.90 MB (a plan without kitchen or bathroom: 3.49, no tiles) |
+| modern | | 3.98 MB |
+| Scandinavian | | 3.90 MB |
+| classic | | 3.81 MB |
+
+Loading every set up front, as before, would now be 5.66 MB for every project.
+
+Look (`style-*-living` vs `look3d` `living`): no style = today's oak and warm-white walls;
+modern = grey smoked oak, cool-white walls; Scandinavian = pale ash, near-white walls;
+classic = dark herringbone, warm beige walls. The colours and floors are my picks, for the
+user to review (a look decision).
+
+Checks: `@xplor/home` `npm run check` passed, coverage 98.83 / 93.36 / 100 / 99.76 (P3.5:
+98.8 / 93.21 / 100 / 99.75); server `npm run check` 315 passed + 5 skipped / 45 files (P5.3:
+312 + 5); client `npm run check` 326 tests / 50 files (P5.3: 323 / 50), coverage 99.32 /
+94.48 / 99.27 / 99.82 (P5.3: 99.31 / 94.28 / 99.25 / 99.82); `npm run build` OK (Editor3D
+232 kB, the new floors in `dist/textures/`, probe absent); `npm run e2e` 34/34 (7.5 min; P5.3:
+32): every look / walk / dollhouse baseline matched unchanged (lazy texture loading changes
+no picture), budget unchanged (overview 104 draw calls / 4,061 triangles, dollhouse 83 /
+3,694), idle frames 0; the three style baselines are new (made in a separate
+`style --update-snapshots` run, then matched in the full run). Not run: `perf:*` (no style
+in the perf scenes; P5.6 measures real models per mode), `db:check-migrations` (no schema
+change). Nothing seeded.
+
 ## Findings
+
+- **P5.4: the filter shows "No modern pieces yet."** until the realistic items are seeded
+  (P5.6): today's database holds the Kenney kit only (`simple`). Suggestions in a styled
+  project fall back to Kenney for the same reason.
+- **P5.4: WoodFloor062 and WoodFloor014 state no real size** on ambientCG: the tiles (2 m /
+  1.6 m) were set by eye from the plank / block count.
+- **P5.4: a project style doesn't touch kitchens and bathrooms** (tiles shared, answer 10), nor
+  the furniture already placed (that is P5.5's restyle).
+- **P5.4: shortcuts are ignored while the style picker has focus** (as in any form field):
+  Ctrl+Z right after choosing a style needs a click elsewhere first; the e2e blurs it.
 
 - **The catalog licence is per file, not per item** (`source` / `license` at the top of
   `furniture-catalog.json`, copied into each `Asset.metadata`): P5.1 adds per-item author,

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { emptyHome } from '@xplor/home'
+import { emptyHome, type Style } from '@xplor/home'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import Toolbar from './Toolbar'
 import SceneList from './SceneList'
@@ -17,7 +17,7 @@ beforeEach(() => {
   )
 })
 
-function renderToolbar(selectedId: string | null = null) {
+function renderToolbar(selectedId: string | null = null, style?: Style) {
   const props = {
     addCube: vi.fn(),
     addSphere: vi.fn(),
@@ -27,12 +27,28 @@ function renderToolbar(selectedId: string | null = null) {
     exportGLTF: vi.fn(),
     exportGLB: vi.fn(),
     saveToBackend: vi.fn(),
+    onStyleChange: vi.fn(),
   }
-  render(<Toolbar {...props} selectedId={selectedId} />)
+  render(<Toolbar {...props} selectedId={selectedId} style={style} />)
   return props
 }
 
 describe('Toolbar', () => {
+  test('the project style above the furniture: shown, and changed (P5.4)', async () => {
+    server.use(http.get(`${API}/assets`, () => HttpResponse.json({ assets: [] })))
+    const props = renderToolbar(null, 'scandinavian')
+    const picker = screen.getByRole('combobox', { name: 'Project style' })
+    expect(picker).toHaveValue('scandinavian')
+    await userEvent.selectOptions(picker, 'Classic')
+    expect(props.onStyleChange).toHaveBeenCalledWith('classic')
+    await userEvent.selectOptions(picker, 'No style')
+    expect(props.onStyleChange).toHaveBeenLastCalledWith(null)
+    expect(await screen.findByRole('button', { name: 'Scandinavian' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
   test('each button runs its action', async () => {
     const props = renderToolbar('obj-1')
     for (const [name, fn] of [

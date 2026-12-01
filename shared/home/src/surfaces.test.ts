@@ -2,7 +2,15 @@ import { describe, expect, test } from 'vitest'
 import { levelRooms } from './describe'
 import { home, room4x3, wall } from './fixtures/home'
 import { homeToSceneV1 } from './scene'
-import { SURFACE_MATERIALS, exteriorSideOf, exteriorSides, floorMaterialFor } from './surfaces'
+import { STYLES, STYLE_NAMES, isStyle } from './styles'
+import {
+  ALL_SURFACE_MATERIAL_IDS,
+  SURFACE_MATERIALS,
+  exteriorSideOf,
+  exteriorSides,
+  floorMaterialFor,
+  surfaceSet,
+} from './surfaces'
 import type { Level, Wall } from './types'
 
 // room4x3: w1 top (0,0)→(4,0), w2 right, w3 bottom (4,3)→(0,3), w4 left.
@@ -84,4 +92,55 @@ test('scene-v1 carries floor materials, outside faces and the surface colours', 
   expect(ids).toEqual(
     expect.arrayContaining(['wall-default', 'wall-exterior', 'floor-wood', 'floor-tile']),
   )
+})
+
+describe('styles (P5.4)', () => {
+  test('style names and the guard', () => {
+    expect(Object.keys(STYLE_NAMES)).toEqual([...STYLES])
+    expect(isStyle('modern')).toBe(true)
+    expect(isStyle('baroque')).toBe(false)
+    expect(isStyle(3)).toBe(false)
+  })
+
+  test('no style and simple keep the default set; others change wall paint and wood only', () => {
+    expect(surfaceSet()).toEqual(SURFACE_MATERIALS)
+    expect(surfaceSet('simple')).toEqual(SURFACE_MATERIALS)
+    const walls = new Set<string>()
+    const woods = new Set<string>()
+    for (const style of STYLES) {
+      const set = surfaceSet(style)
+      expect(set.floorTile).toBe(SURFACE_MATERIALS.floorTile)
+      expect(set.wallExterior).toBe(SURFACE_MATERIALS.wallExterior)
+      walls.add(set.wall)
+      woods.add(set.floorWood)
+    }
+    expect(walls.size).toBe(4)
+    expect(woods.size).toBe(4)
+    expect(ALL_SURFACE_MATERIAL_IDS).toHaveLength(10)
+    expect(floorMaterialFor('bedroom', 'classic')).toBe('floor-wood-classic')
+    expect(floorMaterialFor('bathroom', 'classic')).toBe(SURFACE_MATERIALS.floorTile)
+  })
+
+  test("scene-v1 uses the style's walls, floors and base materials", () => {
+    const doc = home({
+      walls: room4x3(),
+      labels: [{ id: 'l', position: { x: 2, y: 1.5 }, text: 'Bedroom' }],
+    })
+    const plain = homeToSceneV1(doc)
+    const styled = homeToSceneV1({ ...doc, style: 'scandinavian' })
+    expect(styled.rooms?.[0].materialId).toBe('floor-wood-scandinavian')
+    expect(styled.walls?.[0]).toMatchObject({
+      materialId: 'wall-scandinavian',
+      exteriorMaterialId: 'wall-exterior',
+    })
+    expect(styled.materials?.map((m) => m.id)).toEqual([
+      'wall-scandinavian',
+      'wall-exterior',
+      'floor-wood-scandinavian',
+      'floor-tile',
+    ])
+    for (const m of styled.materials ?? []) expect(m.color).toMatch(/^#[0-9a-f]{6}$/)
+    // Simple is today's look, exactly.
+    expect(homeToSceneV1({ ...doc, style: 'simple' })).toEqual(plain)
+  })
 })

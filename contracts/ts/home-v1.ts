@@ -25,6 +25,10 @@ export interface HomeV1 {
   levels: Level[]
   environment?: Environment
   trace?: Trace
+  /**
+   * The home's furniture style (P5.4): furniture suggestions prefer it, the furniture library starts filtered to it, and floors and wall paint follow it in 3D. Absent = no style chosen (today's look, suggestions from every style). Added in place as an optional field: every earlier document stays valid.
+   */
+  style?: 'simple' | 'modern' | 'scandinavian' | 'classic'
 }
 /**
  * This interface was referenced by `HomeV1`'s JSON-Schema

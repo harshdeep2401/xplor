@@ -91,6 +91,30 @@ describe('HomeScene: walls and floors', () => {
     expect(rebuilt).not.toBe(wall)
     expect(wall.parent).toBeNull()
   })
+
+  test("the home's style rebuilds them with its wall paint and floor (P5.4)", () => {
+    const surfaces = new SurfaceLibrary()
+    const { scene } = setup({ surfaces })
+    const structure = (id: string) => scene.pickables().find((p) => p.id === id)!.object3d
+    // A wall with an outside face has two materials: inside first.
+    const materialOf = (id: string) => {
+      const m = meshOf(structure(id)).material as THREE.Material | THREE.Material[]
+      return (Array.isArray(m) ? m[0] : m).name
+    }
+    scene.update(home())
+    expect(materialOf('n')).toBe('wall-default')
+    expect(materialOf('room-1')).toBe('floor-wood')
+    const wall = structure('n')
+
+    scene.update({ ...home(), style: 'classic' })
+    expect(structure('n')).not.toBe(wall)
+    expect(materialOf('n')).toBe('wall-classic')
+    expect(materialOf('room-1')).toBe('floor-wood-classic')
+
+    // Back to no style (undo): today's materials again.
+    scene.update(home())
+    expect(materialOf('room-1')).toBe('floor-wood')
+  })
 })
 
 describe('HomeScene: items', () => {

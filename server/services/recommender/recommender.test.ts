@@ -5,7 +5,7 @@ import path from 'path'
 import { sceneFromCanvas } from '../converter/testing'
 import type { CanvasV2, SceneAsset, SceneV1, Vec2 } from '../converter/types'
 import { pointInPolygon } from '../converter/roomSemantics'
-import { ruleBasedRecommender } from './ruleBased'
+import { ruleBasedRecommender, styleRank } from './ruleBased'
 import { type Box, collides, frontOf, insideRoom, rightOf, roomEdges } from './geometry'
 import type { CatalogItem, RoomSuggestions, Suggestion } from './types'
 
@@ -253,4 +253,44 @@ test('roomId filters; a room too small for a role is skipped, not forced', () =>
   const r = only(ruleBasedRecommender.recommend({ scene, catalog, roomId: 'room-1' }))
   assert.equal(byRole(r, 'bed'), undefined, 'no bed fits in 1.2 m')
   assert.deepEqual(ruleBasedRecommender.recommend({ scene, catalog, roomId: 'nope' }), [])
+})
+
+// P5.4: the home's style first, then the simple kit, then other styles.
+test('styleRank: the home style, then simple (or no style), then the rest', () => {
+  const item = (styles: CatalogItem['styles']) => ({ ...catalog[0], styles })
+  assert.equal(styleRank(item(['modern'])), 0, 'no home style: all equal')
+  assert.equal(styleRank(item(['modern', 'scandinavian']), 'scandinavian'), 0)
+  assert.equal(styleRank(item(['simple']), 'modern'), 1)
+  assert.equal(styleRank(item([]), 'modern'), 1, 'rows seeded before P5.1 are Kenney')
+  assert.equal(styleRank(item(['classic']), 'modern'), 2)
+  assert.equal(styleRank(item(['simple']), 'simple'), 0)
+  assert.equal(styleRank(item(['modern']), 'simple'), 2)
+})
+
+test('suggestions prefer the home style, fall back to simple, then to other styles', () => {
+  const scene = room(3.6, 4, 'Bedroom')
+  // The Kenney kit tagged simple, plus a modern and a classic copy of the double bed.
+  const double = byId.get('kenney-bedDouble')!
+  const kit = catalog.map((c) => ({ ...c, styles: ['simple' as const] }))
+  const modernBed = { ...double, id: 'modern-bed', styles: ['modern' as const] }
+  const classicBed = { ...double, id: 'classic-bed', styles: ['classic' as const] }
+  const all = [...kit, classicBed, modernBed]
+  const bed = (style?: CatalogItem['styles'][number], items = all) =>
+    byRole(only(ruleBasedRecommender.recommend({ scene, catalog: items, style })), 'bed')!
+
+  assert.equal(bed().item.id, 'kenney-bedDouble', 'no style: as before (catalog order)')
+  assert.equal(bed('modern').item.id, 'modern-bed')
+  assert.equal(bed('classic').item.id, 'classic-bed')
+  assert.equal(bed('simple').item.id, 'kenney-bedDouble')
+  // Scandinavian has no bed: the simple kit's, then another style as alternative.
+  const scandi = bed('scandinavian')
+  assert.equal(scandi.item.id, 'kenney-bedDouble')
+  // Without the kit, another style's bed still fills the role.
+  assert.equal(bed('scandinavian', [classicBed]).item.id, 'classic-bed')
+  // The modern bed's alternatives are simple beds first, the classic one last.
+  assert.deepEqual(bed('modern').alternatives, [
+    'kenney-bedDouble',
+    'kenney-bedSingle',
+    'classic-bed',
+  ])
 })

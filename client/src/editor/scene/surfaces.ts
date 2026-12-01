@@ -6,7 +6,7 @@
 // scripts/encode-textures.mjs.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { SURFACE_MATERIALS } from '@xplor/home'
+import { SURFACE_MATERIALS, surfaceSet } from '@xplor/home'
 
 export type TextureMap = 'color' | 'normal' | 'roughness'
 
@@ -22,15 +22,20 @@ export interface SurfaceSpec {
   roughness: number
 }
 
-export const SURFACES: Record<string, SurfaceSpec> = {
-  [SURFACE_MATERIALS.wall]: {
+// Interior wall paint: the default wall's plaster in another colour.
+function paint(color: string): SurfaceSpec {
+  return {
     set: 'paint-wall',
     maps: ['normal', 'roughness'],
-    color: '#f1ede6',
+    color,
     tileM: 1.5,
     normalScale: 0.35,
     roughness: 1,
-  },
+  }
+}
+
+export const SURFACES: Record<string, SurfaceSpec> = {
+  [SURFACE_MATERIALS.wall]: paint('#f1ede6'),
   [SURFACE_MATERIALS.wallExterior]: {
     set: 'render-exterior',
     maps: ['color', 'normal', 'roughness'],
@@ -52,6 +57,35 @@ export const SURFACES: Record<string, SurfaceSpec> = {
     maps: ['color', 'normal', 'roughness'],
     color: '#e2e2de',
     tileM: 1,
+    normalScale: 0.6,
+    roughness: 1,
+  },
+  // The styles' material sets (P5.4): the same plaster in each style's paint
+  // colour, and each style's wood floor.
+  [surfaceSet('modern').wall]: paint('#ebecea'),
+  [surfaceSet('scandinavian').wall]: paint('#f6f4ef'),
+  [surfaceSet('classic').wall]: paint('#e2d6c1'),
+  [surfaceSet('modern').floorWood]: {
+    set: 'smoked-oak-floor',
+    maps: ['color', 'normal', 'roughness'],
+    color: '#ffffff',
+    tileM: 2,
+    normalScale: 0.6,
+    roughness: 1,
+  },
+  [surfaceSet('scandinavian').floorWood]: {
+    set: 'ash-floor',
+    maps: ['color', 'normal', 'roughness'],
+    color: '#ffffff',
+    tileM: 1.3,
+    normalScale: 0.6,
+    roughness: 1,
+  },
+  [surfaceSet('classic').floorWood]: {
+    set: 'herringbone-floor',
+    maps: ['color', 'normal', 'roughness'],
+    color: '#ffffff',
+    tileM: 1.6,
     normalScale: 0.6,
     roughness: 1,
   },

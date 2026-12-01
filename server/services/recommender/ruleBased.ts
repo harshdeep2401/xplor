@@ -4,6 +4,7 @@ import { pointInPolygon, roomTypeFromShape } from '../converter/roomSemantics'
 import { type Box, polygonArea } from './geometry'
 import { type RoomSpace, place, boxOfPlacement } from './placement'
 import { KITS, ROLES, fillsRole, type Role } from './rules'
+import type { Style } from '../catalog'
 import type { CatalogItem, Recommender, RecommendInput, RoomSuggestions, Suggestion } from './types'
 
 // Rule-based recommender: each room type has a kit of roles (rules.ts). For
@@ -12,6 +13,16 @@ import type { CatalogItem, Recommender, RecommendInput, RoomSuggestions, Suggest
 // bonus when the piece it goes with is already in the room. Pure + deterministic.
 
 const DEFAULT_LIMIT = 8
+
+// How well an item matches the home's style (P5.4, the user's answer: style
+// first, then the simple kit, then other styles): 0 = the home's style (or no
+// style chosen), 1 = 'simple' (the Kenney kit; rows seeded before P5.1 carry no
+// style and are Kenney too), 2 = another style. Lower is picked first.
+export function styleRank(item: CatalogItem, style?: Style): number {
+  if (!style || item.styles.includes(style)) return 0
+  if (item.styles.length === 0 || item.styles.includes('simple')) return 1
+  return 2
+}
 const ANCHOR_BONUS = 0.15
 const DOOR_HEIGHT_M = 2.1
 // Kept clear on each side of a doorway so it can be walked through.
@@ -139,6 +150,7 @@ function recommendRoom(
   allBoxes: Box[],
   doors: ReturnType<typeof doorZones>,
   limit: number,
+  style: Style | undefined,
 ): RoomSuggestions {
   const area = room.area ?? Math.abs(polygonArea(room.floorPolygon))
   const type = room.type ?? roomTypeFromShape(room.floorPolygon, area)
@@ -169,9 +181,14 @@ function recommendRoom(
 
     const variants = catalog
       .filter((item) => item.dimensions && fillsRole(item, role, type))
-      .map((item, i) => ({ item, i, pref: entry.prefer?.(item, area) ?? 0 }))
+      .map((item, i) => ({
+        item,
+        i,
+        pref: entry.prefer?.(item, area) ?? 0,
+        rank: styleRank(item, style),
+      }))
       .filter((v) => v.pref >= 0)
-      .sort((a, b) => b.pref - a.pref || a.i - b.i)
+      .sort((a, b) => a.rank - b.rank || b.pref - a.pref || a.i - b.i)
       .map((v) => v.item)
     if (!variants.length) continue
 
@@ -233,13 +250,19 @@ function recommendRoom(
 
 export const ruleBasedRecommender: Recommender = {
   name: 'rules-v1',
-  recommend({ scene, catalog, roomId, limit = DEFAULT_LIMIT }: RecommendInput): RoomSuggestions[] {
+  recommend({
+    scene,
+    catalog,
+    roomId,
+    limit = DEFAULT_LIMIT,
+    style,
+  }: RecommendInput): RoomSuggestions[] {
     const withRooms = assignAssetRooms(scene)
     const byId = new Map(catalog.map((c) => [c.id, c]))
     const boxes = (withRooms.assets ?? []).map(assetBox).filter((b): b is Box => b !== null)
     const doors = doorZones(withRooms.walls)
     return (withRooms.rooms ?? [])
       .filter((r) => !roomId || r.id === roomId)
-      .map((room) => recommendRoom(withRooms, room, catalog, byId, boxes, doors, limit))
+      .map((room) => recommendRoom(withRooms, room, catalog, byId, boxes, doors, limit, style))
   },
 }

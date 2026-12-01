@@ -51,7 +51,7 @@ describe('AssetList', () => {
     serveAssets([sofa])
     const { unmount } = render(<AssetList />)
     await screen.findByText('Sofa')
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Add / })).not.toBeInTheDocument()
     unmount()
 
     const onPick = vi.fn()
@@ -71,6 +71,46 @@ describe('AssetList', () => {
     fireEvent.dragStart(row, { dataTransfer })
     expect(JSON.parse(data.get(ASSET_DRAG_TYPE)!)).toEqual(sofa)
     expect(dataTransfer.effectAllowed).toBe('copy')
+  })
+
+  test('the style filter starts on the project style, All one click away (P5.4)', async () => {
+    const modernSofa = catalogItem({ id: 'm-sofa', name: 'Modern sofa', styles: ['modern'] })
+    const both = catalogItem({
+      id: 'm-chair',
+      name: 'Lounge chair',
+      tags: ['chair'],
+      styles: ['modern', 'scandinavian'],
+    })
+    const old = catalogItem({ id: 'kenney-old', name: 'Old stool', tags: ['stool'], styles: [] })
+    serveAssets([sofa, modernSofa, both, old])
+    const { rerender } = render(<AssetList style="modern" />)
+    expect(await screen.findByText('Modern sofa')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Modern' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Lounge chair')).toBeInTheDocument()
+    expect(screen.queryByText('Sofa')).not.toBeInTheDocument()
+    expect(screen.getByText(/2 more in other styles/)).toBeInTheDocument()
+
+    // Show all, then the simple chip: a row seeded without styles is Kenney (simple).
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }))
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Sofa')).toBeInTheDocument()
+    expect(screen.queryByText(/more in other styles/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Simple' }))
+    expect(screen.getByText('Old stool')).toBeInTheDocument()
+    expect(screen.queryByText('Modern sofa')).not.toBeInTheDocument()
+
+    // The search narrows inside the filter; a style with nothing says so and offers All.
+    rerender(<AssetList style="classic" query="sofa" />)
+    expect(screen.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('No classic pieces match.')).toBeInTheDocument()
+    expect(screen.getByText(/2 more in other styles/)).toBeInTheDocument()
+    rerender(<AssetList style="classic" />)
+    expect(screen.getByText('No classic pieces yet.')).toBeInTheDocument()
+
+    // No project style: All.
+    rerender(<AssetList />)
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Modern sofa')).toBeInTheDocument()
   })
 
   test('an empty catalog says so', async () => {

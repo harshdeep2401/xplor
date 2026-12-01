@@ -87,8 +87,16 @@ const itemLoadKey = (item: Item) =>
   JSON.stringify([item.kind, item.source, item.baseSize, LAMP_NAME.test(item.name ?? '')])
 
 // The parts of a level the walls and floors are built from.
-const structureKey = (level: Level) =>
-  JSON.stringify([level.walls, level.openings, level.labels, level.wallHeight, level.elevation])
+// The home's style picks the walls' paint and the floors (P5.4).
+const structureKey = (level: Level, style: HomeV1['style']) =>
+  JSON.stringify([
+    level.walls,
+    level.openings,
+    level.labels,
+    level.wallHeight,
+    level.elevation,
+    style ?? null,
+  ])
 
 // A box of the item's size, for a model that couldn't be loaded.
 function placeholder(item: Item): THREE.Object3D {
@@ -224,7 +232,7 @@ export class HomeScene {
     const level = home.levels.find((l) => l.id === levelId) ?? home.levels[0]
     this.level = level
 
-    const key = structureKey(level)
+    const key = structureKey(level, home.style)
     if (key !== this.structureFor) {
       for (const s of this.structure) {
         this.root.remove(s.object3d)

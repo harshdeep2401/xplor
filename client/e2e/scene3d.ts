@@ -2,6 +2,7 @@
 // through the panels around it (object list, suggestions, library) and check
 // what was saved.
 import { expect, type Page } from '@playwright/test'
+import type { Style } from '@xplor/home'
 import type { Api } from './fixtures'
 import { cameraPresets, realismScene, type CameraPreset } from './realismScene'
 import type { CameraView } from '../src/editor/scene/probe'
@@ -26,11 +27,12 @@ export const savedItems = async (api: Api, projectId: string) => (await api.leve
 
 // The fixed realism scene (e2e/realismScene.ts) in the 3D view, with the test
 // hook (VITE_E2E) ready: every model loaded and a few frames drawn.
-export async function openRealismScene(page: Page, api: Api) {
+export async function openRealismScene(page: Page, api: Api, style?: Style) {
   const projectId = await api.createProject({ name: 'Realism scene' })
   await api.editDocument(projectId, (doc) => ({
     ...doc,
     levels: [{ ...doc.levels[0], ...realismScene }],
+    ...(style ? { style } : {}),
   }))
   await api.setView(projectId, '3d')
   await page.goto(`/editor/${projectId}`)

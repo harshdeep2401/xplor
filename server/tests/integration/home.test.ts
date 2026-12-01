@@ -106,7 +106,8 @@ describe('PUT /api/projects/:id/document', () => {
   test('saves with the loaded version, bumps it, and refuses a stale save', async () => {
     const user = await signUp()
     const projectId = await createProject(user)
-    const home = withItems(emptyHome({ wallHeight: 2.5 }), [chair('c1')])
+    // With a style (P5.4): stored and read back as part of the document.
+    const home = { ...withItems(emptyHome({ wallHeight: 2.5 }), [chair('c1')]), style: 'classic' }
 
     const saved = await api()
       .put(`/api/projects/${projectId}/document`)

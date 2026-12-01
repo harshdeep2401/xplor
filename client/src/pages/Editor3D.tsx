@@ -227,6 +227,8 @@ export default function Editor3D({
             exportGLB={exports.glb.show}
             saveToBackend={() => void save()}
             selectedId={handlesKind ? selectedId : null}
+            style={editor.doc.style}
+            onStyleChange={(style) => run({ type: 'setStyle', style })}
           />
         )}
 

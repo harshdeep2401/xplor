@@ -54,6 +54,8 @@ export interface RecommendInput {
   roomId?: string
   // Per room (default 8).
   limit?: number
+  // The home's style (home-v1 `style`, P5.4): its items are picked first.
+  style?: Style
 }
 
 // The plug-in point: any recommender (rules today, a learned model later) takes

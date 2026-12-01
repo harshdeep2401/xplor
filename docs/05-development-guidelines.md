@@ -586,8 +586,8 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
   - **Furniture catalog** (P5). `server/scripts/furniture-catalog.json` (Zod-checked in
     `services/catalogSeed.ts`, seeded with `npm run seed:assets`) gives every item a **credit**
     (author, licence as an SPDX id, https source page, optional title) and **styles**
-    (`simple` = the Kenney kit, `modern`, `scandinavian`), as file defaults or per item; both go
-    into `Asset.metadata` and the `/api/assets` items. Licences allowed: `LICENSES` in
+    (`simple` = the Kenney kit, `modern`, `scandinavian`, `classic`), as file defaults or per
+    item; both go into `Asset.metadata` and the `/api/assets` items. Licences allowed: `LICENSES` in
     `services/catalog.ts` (CC0 and CC-BY only: nothing that forbids commercial use or
     redistribution); a catalog with an uncredited item is refused. CC-BY models are credited on
     the public `/credits` page (`GET /api/assets/credits`, linked from the footer). Models load
@@ -627,6 +627,20 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     `hero` (sofa, bed, bath, shower: 50k triangles, 6 materials); `textureSize`;
     `ignoreStatedSize`. A model whose largest side isn't 5 cm to 3.5 m stays out of
     `catalog.json` until fixed. Styles: `simple` (Kenney), `modern`, `scandinavian`, `classic`.
+  - **Project style** (P5.4). One list, `@xplor/home` `STYLES` (the server's catalog imports
+    it). A home may carry an optional `style` (home-v1), changed only with the `setStyle`
+    command (one undo step, autosaved). It is picked in "Project style" above the furniture
+    library in both views (`components/Editor/StylePicker`). The library (`AssetList`) starts
+    filtered to it (All without one), shows how many matches the filter hides, and "Show all"
+    is one click; an item without styles counts as `simple`. Suggestions rank each role's items
+    by `styleRank` (`services/recommender/ruleBased.ts`): the home's style, then `simple`, then
+    other styles. No style = as before. In 3D a style is a **material set**: its own wall paint
+    and wood floor (`@xplor/home` `surfaceSet`, scene-v1 material ids such as
+    `floor-wood-classic`; tiles and the outside render are shared); no style and `simple` keep
+    the default set. Surface textures load only for surfaces in use
+    (`editor/scene/surfaceLibrary.ts`), so a project downloads its own style's floor only. Style
+    floors are encoded with `npm run textures:encode` (server, `scripts/encodeSurfaces.ts`,
+    credits in `client/public/textures/LICENSES.md`).
   - **One editor page, two views** (H4). `/editor/:projectId` (`pages/EditorPage.tsx`) loads the
     document once (`useHomeDocument` + `useProjectHome`) and shows `pages/Editor2D` or
     `pages/Editor3D` with a 2D / 3D switch in the top bar (`components/Editor/ViewToggle`): one

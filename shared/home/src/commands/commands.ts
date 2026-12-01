@@ -16,6 +16,7 @@ import type {
   Vec3,
   Wall,
 } from '../types'
+import { STYLES, type Style } from '../styles'
 
 export type WallPatch = Partial<Pick<Wall, 'start' | 'end' | 'thickness' | 'curvature'>> & {
   height?: number | null // null = use the level's wall height again
@@ -58,6 +59,8 @@ export type HomeCommand =
   | { type: 'rescalePlan'; factor: number }
   | { type: 'setTrace'; trace: Trace | null }
   | { type: 'setAmbient'; color: string; intensity: number }
+  // The home's style (P5.4); null = no style.
+  | { type: 'setStyle'; style: Style | null }
   // Several commands as one undo step: all apply, or none.
   | { type: 'batch'; commands: HomeCommand[] }
 
@@ -157,6 +160,7 @@ export const homeSchema: z.ZodType<HomeV1> = z.strictObject({
     })
     .optional(),
   trace: traceSchema.optional(),
+  style: z.enum(STYLES).optional(),
 })
 
 const nonEmpty = <T extends z.ZodType>(schema: T) => z.array(schema).min(1).max(5000)
@@ -253,6 +257,7 @@ export const homeCommandSchema: z.ZodType<HomeCommand> = z.lazy(() =>
       color,
       intensity: z.number().min(0),
     }),
+    z.strictObject({ type: z.literal('setStyle'), style: z.enum(STYLES).nullable() }),
     z.strictObject({
       type: z.literal('batch'),
       commands: z.array(homeCommandSchema).min(1).max(1000),
