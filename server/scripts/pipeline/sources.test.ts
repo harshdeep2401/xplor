@@ -24,8 +24,15 @@ describe('catalog sources', () => {
     const sources = parseSources({
       source: 'xplor',
       items: [
-        { ...item, hero: true, fix: { rotateY: 90 } },
+        {
+          ...item,
+          hero: true,
+          fix: { rotateY: 90 },
+          textureSize: { color: 512 },
+          ignoreStatedSize: true,
+        },
         { ...item, slug: 'chair-b', from: { file: 'models/chair.glb' }, credit },
+        { ...item, slug: 'toilet-c', from: { sketchfab: '0123456789abcdef0123456789abcdef' } },
       ],
     })
     expect(sources.items[1].credit?.license).toBe('CC-BY-4.0')
@@ -36,6 +43,12 @@ describe('catalog sources', () => {
       parseSources({ source: 'xplor', items: [{ ...item, from: { file: 'a.glb' } }] }),
     ).toThrow('needs a credit')
     expect(() => parseSources({ source: 'xplor', items: [item, item] })).toThrow('duplicate slug')
+    const shortUid = { ...item, from: { sketchfab: '0123' } }
+    expect(() => parseSources({ source: 'xplor', items: [shortUid] })).toThrow('invalid')
+    const both = { ...item, fix: { height: 0.8, width: 1 } }
+    expect(() => parseSources({ source: 'xplor', items: [both] })).toThrow('not both')
+    const bigTexture = { ...item, textureSize: { color: 4096 } }
+    expect(() => parseSources({ source: 'xplor', items: [bigTexture] })).toThrow('invalid')
     expect(() => parseSources({ source: 'xplor', items: [{ ...item, colour: 'red' }] })).toThrow(
       'invalid',
     )

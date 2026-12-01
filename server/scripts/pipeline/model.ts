@@ -1,5 +1,6 @@
 // One catalog model through the asset pipeline (P5.2), with glTF-Transform:
 //
+//   materials   specular / glossiness converted to metal / roughness
 //   normalise   metres (a hand fix may scale / turn it), front toward +z, the
 //               origin at the base centre (what the editor expects), node
 //               transforms baked into the meshes
@@ -30,6 +31,7 @@ import {
   getTextureColorSpace,
   join,
   listTextureSlots,
+  metalRough,
   prune,
   simplify,
   transformMesh,
@@ -49,6 +51,10 @@ export interface Size3 {
 export interface Fix {
   scale?: number
   rotateY?: number
+  // Scale uniformly (after the turn) until this side measures so many metres:
+  // for a model whose units are unknown (many are normalised to 2 m).
+  height?: number
+  width?: number
 }
 
 // A reader / writer that knows every extension, Draco and meshopt.
@@ -101,9 +107,16 @@ export async function normalise(doc: Document, fix: Fix = {}): Promise<void> {
   for (const child of scene.listChildren()) wrapper.addChild(child)
   scene.addChild(wrapper)
 
-  const s = fix.scale ?? 1
+  let s = fix.scale ?? 1
   const half = (((fix.rotateY ?? 0) * Math.PI) / 180) * 0.5
   wrapper.setScale([s, s, s]).setRotation([0, Math.sin(half), 0, Math.cos(half)])
+  if (fix.height !== undefined || fix.width !== undefined) {
+    const box = getBounds(scene)
+    const side = fix.height !== undefined ? box.max[1] - box.min[1] : box.max[0] - box.min[0]
+    const target = fix.height ?? fix.width!
+    if (side > 0) s *= target / side
+    wrapper.setScale([s, s, s])
+  }
   const { min, max } = getBounds(scene)
   // Translation applies after the rotation and scale (T · R · S).
   wrapper.setTranslation([-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2])
@@ -124,6 +137,9 @@ export async function normalise(doc: Document, fix: Fix = {}): Promise<void> {
 }
 
 export type TextureKind = 'color' | 'normal' | 'data'
+
+// The simplifier's error limits tried in turn (share of the mesh's radius).
+export const SIMPLIFY_ERRORS = [0.002, 0.01, 0.05] as const
 
 // How a texture is used: a normal map, a colour (sRGB: base colour,
 // emissive), or data (roughness / metalness / occlusion, linear).
@@ -207,8 +223,8 @@ async function encodeTexture(
 export interface BuildOptions {
   fix?: Fix
   hero?: boolean
-  // Texture side per kind (default TEXTURE_SIZE).
-  textureSize?: Record<TextureKind, number>
+  // Texture side per kind, over TEXTURE_SIZE (e.g. a plant's colour at 512).
+  textureSize?: Partial<Record<TextureKind, number>>
 }
 
 export interface BuiltModel {
@@ -227,22 +243,36 @@ export async function buildModel(
   doc: Document,
   options: BuildOptions = {},
 ): Promise<BuiltModel> {
+  // Catalog furniture is static: an animation (a door that opens) would keep
+  // its nodes from being baked, and a turned node is measured loosely by three.js.
+  for (const animation of doc.getRoot().listAnimations()) animation.dispose()
   await normalise(doc, options.fix)
+  // Older files use specular / glossiness materials, which three.js no longer
+  // reads (the piece shows white): convert them to metal / roughness.
+  await doc.transform(metalRough())
   await doc.transform(dedup(), prune(), join({ keepNamed: false }), weld(), prune())
-  const dimensions = sceneSize(doc)
-
   const trianglesIn = sceneTriangles(doc)
   const budget = options.hero ? BUDGET.maxTrianglesHero : BUDGET.maxTriangles
   if (trianglesIn > budget) {
     const { MeshoptSimplifier } = await import('meshoptimizer')
     await MeshoptSimplifier.ready
-    // A little under the budget: the simplifier stops near, not at, the ratio.
-    const ratio = (budget * 0.95) / trianglesIn
-    await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.002 }), prune())
+    // The simplifier stops at its error limit (a share of the mesh's size)
+    // before the ratio if it must: allow more error until it fits, finest
+    // first. A little under the budget: it stops near, not at, the ratio.
+    for (const error of SIMPLIFY_ERRORS) {
+      const now = sceneTriangles(doc)
+      if (now <= budget) break
+      const ratio = (budget * 0.95) / now
+      await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error }), prune())
+    }
+    // Simplifying moves the outline a little: put the base centre back.
+    await normalise(doc)
   }
   const trianglesOut = sceneTriangles(doc)
+  // Measured last, as the file will be.
+  const dimensions = sceneSize(doc)
 
-  const sizes = options.textureSize ?? TEXTURE_SIZE
+  const sizes = { ...TEXTURE_SIZE, ...options.textureSize }
   const textures: TextureReport[] = []
   for (const texture of doc.getRoot().listTextures()) {
     if (texture.getMimeType() === 'image/ktx2') continue

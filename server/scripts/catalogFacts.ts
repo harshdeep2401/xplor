@@ -2,11 +2,29 @@
 // each room type can fill and with how many items, and what each model costs
 // to download and draw (size, triangles, textures). Used by
 // scripts/catalogReport.ts. Pure: no files, no database.
+import { assetId, type Catalog } from '../services/catalogSeed'
 import type { RoomType } from '../services/converter/types'
 import { KITS, ROLES, fillsRole } from '../services/recommender/rules'
 import type { CatalogItem } from '../services/recommender/types'
 
 // ---------------------------------------------------------------- roles
+
+// A catalog file's items as the recommender sees them (as seeded).
+export function catalogItems(catalog: Catalog): CatalogItem[] {
+  return catalog.items.map((item) => ({
+    id: assetId(catalog, item.slug),
+    name: item.name,
+    category: item.category,
+    fileUrl: item.model,
+    thumbnailUrl: item.preview ?? null,
+    dimensions: item.dimensions,
+    roomTypes: item.roomTypes,
+    tags: item.tags ?? [],
+    placement: item.placement ?? 'floor',
+    styles: item.styles ?? catalog.styles,
+    credit: item.credit ?? catalog.credit ?? null,
+  }))
+}
 
 export interface RoleCoverage {
   roomType: string
@@ -29,6 +47,39 @@ export function roleCoverage(catalog: CatalogItem[]): RoleCoverage[] {
         .map((item) => item.id),
     })),
   )
+}
+
+export interface StyleCoverage {
+  role: string
+  // The role's highest weight in any room's kit.
+  weight: number
+  // Items that fill the role in some room, per style (an item in two styles
+  // counts in both).
+  byStyle: Record<string, number>
+}
+
+// One row per kit role (highest weight first): how many items of each style
+// fill it (P5.3's sourcing measure).
+export function styleCoverage(catalog: CatalogItem[], styles: readonly string[]): StyleCoverage[] {
+  const coverage = roleCoverage(catalog)
+  const rows = new Map<string, StyleCoverage>()
+  for (const r of coverage) {
+    const row = rows.get(r.role) ?? {
+      role: r.role,
+      weight: 0,
+      byStyle: Object.fromEntries(styles.map((s) => [s, 0])),
+    }
+    row.weight = Math.max(row.weight, r.weight)
+    rows.set(r.role, row)
+  }
+  for (const row of rows.values()) {
+    const filling = new Set(coverage.filter((r) => r.role === row.role).flatMap((r) => r.items))
+    for (const item of catalog) {
+      if (!filling.has(item.id)) continue
+      for (const s of item.styles) if (s in row.byStyle) row.byStyle[s]++
+    }
+  }
+  return [...rows.values()].sort((a, b) => b.weight - a.weight || a.role.localeCompare(b.role))
 }
 
 // Items that fill no role in any room (decor the recommender never suggests).

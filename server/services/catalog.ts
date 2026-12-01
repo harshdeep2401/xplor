@@ -21,8 +21,9 @@ export const ROOM_TYPES = [
 const metres = z.number().positive().max(6)
 export const dimensionsSchema = z.object({ x: metres, y: metres, z: metres })
 
-// Furniture styles (P5): the Kenney kit is "simple".
-export const STYLES = ['simple', 'modern', 'scandinavian'] as const
+// Furniture styles (P5): the Kenney kit is "simple"; "classic" (vintage and
+// traditional pieces) added by the user in P5.3.
+export const STYLES = ['simple', 'modern', 'scandinavian', 'classic'] as const
 export type Style = (typeof STYLES)[number]
 
 // The licences catalog models may have (P5, the user's choice): CC0 first,

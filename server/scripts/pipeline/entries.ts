@@ -1,9 +1,10 @@
 // The pipeline's pure outputs (P5.2): the catalog entry of a built model,
 // the check of our measured size against the one the source states, and the
 // report table.
+import crypto from 'crypto'
 import type { Credit } from '../../services/catalog'
 import { catalogSchema, type Catalog } from '../../services/catalogSeed'
-import type { ModelStats } from '../catalogFacts'
+import type { ModelStats, StyleCoverage } from '../catalogFacts'
 import { BUDGET, budgetProblems } from './budget'
 import type { Size3, TextureReport } from './model'
 import type { SourceItem, Sources } from './sources'
@@ -48,6 +49,16 @@ export function turnedFootprint(measured: Size3, stated: Size3 | null): boolean 
   )
 }
 
+// Furniture is between these sizes (largest side); outside them the model is
+// most likely in the wrong units (a Sketchfab file in centimetres, say).
+export const PLAUSIBLE_SIDE_M = { min: 0.05, max: 3.5 } as const
+
+export function implausibleSize(measured: Size3): string | null {
+  const side = Math.max(measured.x, measured.y, measured.z)
+  if (side >= PLAUSIBLE_SIDE_M.min && side <= PLAUSIBLE_SIDE_M.max) return null
+  return `largest side ${side.toFixed(3)} m is not furniture-sized: check the units (fix.scale)`
+}
+
 export interface BuiltItem {
   item: SourceItem
   credit: Credit
@@ -58,6 +69,25 @@ export interface BuiltItem {
   textures: TextureReport[]
   // The thumbnail's bytes, once rendered.
   previewBytes?: number
+}
+
+// Markdown: per role (highest weight first), how many items of each style
+// fill it; a role with no item in a style is marked.
+export function coverageMarkdown(rows: StyleCoverage[], styles: readonly string[]): string {
+  const out = [
+    `| role | weight | ${styles.join(' | ')} |`,
+    `| --- | --- | ${styles.map(() => '---').join(' | ')} |`,
+  ]
+  for (const r of rows) {
+    const cells = styles.map((s) => (r.byStyle[s] ? String(r.byStyle[s]) : '**0**'))
+    out.push(`| ${r.role} | ${r.weight} | ${cells.join(' | ')} |`)
+  }
+  return out.join('\n')
+}
+
+// What a built model depends on: its sources entry and the pipeline's code.
+export function buildKey(item: SourceItem, pipelineHash: string): string {
+  return crypto.createHash('sha256').update(JSON.stringify(item)).update(pipelineHash).digest('hex')
 }
 
 export const modelFile = (slug: string) => `${slug}.glb`
@@ -139,6 +169,7 @@ export function itemProblems(built: BuiltItem[]): string[] {
   const problems = built.flatMap((b) => [
     ...budgetProblems(b.stats, b.item.hero).map((p) => `${b.item.slug}: ${p}`),
     ...sizeMismatch(b.dimensions, b.stated).map((p) => `${b.item.slug}: size ${p}`),
+    ...[implausibleSize(b.dimensions)].flatMap((p) => (p ? [`${b.item.slug}: ${p}`] : [])),
     // A hand turn says someone looked at it.
     ...(turnedFootprint(b.dimensions, b.stated) && b.item.fix?.rotateY === undefined
       ? [

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { ModelStats } from '../catalogFacts'
 import { BUDGET, budgetProblems } from './budget'
 import {
+  buildKey,
   catalogOf,
+  coverageMarkdown,
+  implausibleSize,
   itemProblems,
   median,
   reportMarkdown,
@@ -86,9 +89,12 @@ describe('budget', () => {
     ])
   })
 
-  it('gives a hero piece the larger triangle budget', () => {
-    expect(budgetProblems(stats({ triangles: 30_000 }), true)).toEqual([])
-    expect(budgetProblems(stats({ triangles: 60_000 }), true)).toEqual(['60000 triangles > 50000'])
+  it('gives a hero piece the larger triangle and material budgets', () => {
+    expect(budgetProblems(stats({ triangles: 30_000, materials: 6 }), true)).toEqual([])
+    expect(budgetProblems(stats({ triangles: 60_000, materials: 7 }), true)).toEqual([
+      '60000 triangles > 50000',
+      '7 materials > 6',
+    ])
   })
 })
 
@@ -137,6 +143,14 @@ describe('catalog entries', () => {
     expect(catalogOf(sources, [], false).styles).toEqual(['simple'])
   })
 
+  it('keys a build on its sources entry and the pipeline code', () => {
+    const a = buildKey(item('a'), 'p1')
+    expect(a).toMatch(/^[0-9a-f]{64}$/)
+    expect(buildKey(item('a'), 'p1')).toBe(a)
+    expect(buildKey(item('a', { fix: { rotateY: 90 } }), 'p1')).not.toBe(a)
+    expect(buildKey(item('a'), 'p2')).not.toBe(a)
+  })
+
   it('reports each item against the budget, and the median', () => {
     const items = [
       built('a'),
@@ -174,6 +188,34 @@ describe('catalog entries', () => {
     expect(reportMarkdown([built('d', { stats: stats({ triangles: 25_000 }) })])).toContain(
       'Problems:\n- d: 25000 triangles > 20000',
     )
+  })
+
+  it('flags a size no furniture has (wrong units)', () => {
+    expect(implausibleSize(size)).toBeNull()
+    expect(implausibleSize({ x: 180, y: 70, z: 80 })).toContain('largest side 180.000 m')
+    expect(implausibleSize({ x: 0.018, y: 0.007, z: 0.008 })).toContain('check the units')
+    const problems = itemProblems([
+      built('cm', { dimensions: { x: 180, y: 70, z: 80 }, stated: null }),
+    ])
+    expect(problems).toEqual([
+      'cm: largest side 180.000 m is not furniture-sized: check the units (fix.scale)',
+    ])
+  })
+
+  it('writes the roles-per-style table, marking empty cells', () => {
+    const table = coverageMarkdown(
+      [
+        { role: 'sofa', weight: 1, byStyle: { modern: 2, classic: 0 } },
+        { role: 'rug', weight: 0.35, byStyle: { modern: 0, classic: 1 } },
+      ],
+      ['modern', 'classic'],
+    )
+    expect(table.split('\n')).toEqual([
+      '| role | weight | modern | classic |',
+      '| --- | --- | --- | --- |',
+      '| sofa | 1 | 2 | **0** |',
+      '| rug | 0.35 | **0** | 1 |',
+    ])
   })
 
   it('takes the median of odd, even and empty lists', () => {

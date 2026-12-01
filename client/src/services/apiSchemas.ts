@@ -22,7 +22,7 @@ export const catalogAssetSchema = z.object({
   roomTypes: z.array(z.string()),
   tags: z.array(z.string()),
   placement: z.enum(['floor', 'wall', 'surface', 'ceiling']),
-  // Furniture styles (P5): 'simple' (the Kenney kit), 'modern', 'scandinavian'.
+  // Furniture styles (P5): 'simple' (the Kenney kit), 'modern', 'scandinavian', 'classic'.
   styles: z.array(z.string()),
   // Who made the model and under which licence (null for rows seeded before P5.1).
   credit: z

@@ -12,7 +12,10 @@ export const BUDGET = {
   // A large piece (sofa, bed).
   maxTrianglesHero: 50_000,
   maxTextureSize: 1024,
+  // Each material is a draw call. A large piece (bed, sofa, shower, vanity)
+  // may have more parts that differ (P5.3, measured on Sketchfab models).
   maxMaterials: 3,
+  maxMaterialsHero: 6,
 } as const
 
 // The side each kind of texture is built at (P5.2, measured on the trial
@@ -36,8 +39,9 @@ export function budgetProblems(stats: ModelStats, hero = false): string[] {
   if (stats.maxTextureSize > BUDGET.maxTextureSize) {
     problems.push(`texture ${stats.maxTextureSize} px > ${BUDGET.maxTextureSize}`)
   }
-  if (stats.materials > BUDGET.maxMaterials) {
-    problems.push(`${stats.materials} materials > ${BUDGET.maxMaterials}`)
+  const maxMaterials = hero ? BUDGET.maxMaterialsHero : BUDGET.maxMaterials
+  if (stats.materials > maxMaterials) {
+    problems.push(`${stats.materials} materials > ${maxMaterials}`)
   }
   if (stats.externalImages > 0) problems.push(`${stats.externalImages} image(s) not embedded`)
   return problems

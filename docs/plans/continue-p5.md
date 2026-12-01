@@ -4,8 +4,9 @@ If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §2 and §P5, `docs/plans/continue-p3.md` (method, budget per mode),
 then this file.
 
-**State (2026-12-01): questions answered (see "Answers"); P5.0, P5.1 and P5.2 done; next P5.3
-(sourcing, role by role).**
+**State (2026-12-01): P5.0 to P5.3 done. P5.3 built 95 realistic items (37 Poly Haven, 58
+Sketchfab) within the budget; gaps per role and style reported and accepted by the user. Next:
+P5.4 (styles), in a new chat.**
 
 Method (as in P1 to P3): measure first, change one thing, measure again, report with numbers and
 before / after screenshots, stop for review and commit after each step.
@@ -84,6 +85,15 @@ Stretch: 3+ styles, a materials library users can apply, "restyle room".
    P5.5). Details to ask in that step: per room and / or whole project, what happens when the new
    piece doesn't fit (recommend: keep the old piece and report it), one undo for the whole restyle.
 
+Answers (user, 2026-12-01):
+
+6. Texture sizes per kind (P5.2: colour 1024, normal / data 512): **keep**.
+7. **Sketchfab: allowed through its API for now, but not as a dependency**: "everything needs to
+   be on my own db as well". Built as: a model is downloaded once (token in `server/.env`) and
+   kept with its credit; builds never call Sketchfab again; the app serves only the built files
+   from our own storage (R2, P5.6) and `Asset` rows.
+8. **A third style, `classic`**, for vintage / traditional pieces (most of Poly Haven).
+
 ## Steps (each ends in a stop for review and commit)
 
 | Step | Status | What |
@@ -91,7 +101,7 @@ Stretch: 3+ styles, a materials library users can apply, "restyle room".
 | P5.0 Measure | ✅ done 2026-11-30 (see "P5.0 results") | coverage per role (script), per-item size / triangles / textures of today's catalog, baseline download and load time |
 | P5.1 Loader + schema | ✅ done 2026-12-01 (see "P5.1 results") | Draco / KTX2 / meshopt in `models.ts`; per-item `author`, `license`, `sourceUrl`, `style` in the catalog and `Asset.metadata`; attributions page |
 | P5.2 Pipeline | ✅ done 2026-12-01 (see "P5.2 results") | the repeatable script on 3 trial items, tested; thumbnails; per-item budget |
-| P5.3 Sourcing | not started | curate items role by role, report gaps per role to the user |
+| P5.3 Sourcing | ✅ done 2026-12-01 (see "P5.3 results") | curate items role by role, report gaps per role to the user |
 | P5.4 Styles | not started | style tags + material sets; project style; library filter; suggestions prefer the style |
 | P5.5 Restyle | not started | swap a room's / project's pieces for same-role pieces of a style, one `@xplor/home` command (one undo), same rules (no new conflict) |
 | P5.6 Storage, budget, done | not started | catalog on R2 (public URL); budget per mode with real models; full DoD; docs |
@@ -255,33 +265,152 @@ downloads cached):
 
 Total 1.5 MB, median 453 kB: every item fits. In Chrome: 3/3, 6/6 and 3/3 textures
 GPU-compressed, sizes within 5 mm of the measured ones, origin at the base centre, no page
-errors. Geometry (Draco) is 17 to 35 kB, ~5 % of each file: textures are nearly the whole cost (Kenney today: 11 kB median,
-no textures). Previews: same camera for every item, transparent background (looked at by eye:
-textures right, fronts toward the camera).
+errors. Geometry (Draco) is 17 to 35 kB, ~5 % of each file: textures are nearly the whole
+cost (Kenney today: 11 kB median, no textures). Previews: same camera for every item,
+transparent background (looked at by eye: textures right, fronts toward the camera).
 
 Checks: server `npm run check` 297 passed + 5 skipped / 44 files (P5.1: 268 + 5 / 40; the
-pipeline's 29 tests are new: model 12, budget + entries 8, Poly Haven 5, sources 4 — the server's coverage
-floors cover `services/` etc., not `scripts/`); client `npm run check` 323 tests / 50 files (P5.1:
+pipeline's 29 tests are new: model 12, budget + entries 8, Poly Haven 5, sources 4; the
+server's coverage floors cover `services/` etc., not `scripts/`); client `npm run check` 323 tests / 50 files (P5.1:
 319 / 49), coverage 99.31 / 94.28 / 99.25 / 99.82 (P5.1: 99.3 / 94.28 / 99.25 / 99.82);
 `npm run build` OK, neither the thumbnail page nor its code nor the 3D probe in `dist/`;
 `npm run e2e` 32/32 (6.4 min), every baseline matched unchanged (no product code changed);
 `npm run catalog:build` on the 3 items, exit 0. Not run: `@xplor/home` (unchanged), `perf:*`
 (the editor's scene is unchanged: real models first enter it in P5.3 / P5.6).
 
+## P5.3 results (2026-12-01)
+
+Built:
+- Style **`classic`** (`services/catalog.ts` `STYLES`; answer 8).
+- **Sketchfab source** (`scripts/pipeline/sketchfab.ts`, + 6 tests): `from: { sketchfab: <uid> }`;
+  licence from the API's slug and URL, only CC0 / CC-BY 3.0 / 4.0 (anything else refused);
+  credit = author's display name, model page, title. The GLB is downloaded **once** with
+  `SKETCHFAB_API_TOKEN` (`server/.env`; sent only to Sketchfab's download call, never to the
+  file host, never printed) into `catalog-work/sources/sketchfab/<uid>/` with `source.json`
+  (credit, licence, sha256 at download time); later builds read only that (answer 7).
+  `.env.example` documents the token.
+- **Kept builds:** each item's build is keyed on its sources entry + `model.ts` + the budget
+  numbers it applies; `catalog:build` rebuilds only new / changed items (`--only`, `--force`)
+  and re-renders only their thumbnails (one changed item: 30 s instead of ~40 min). A failed
+  browser check drops the kept build so it is redone.
+- Model step: specular / glossiness materials converted to metal / roughness (three.js shows
+  them **white**: the teak sideboard); the simplifier retries with a looser error (0.2 %, 1 %,
+  5 % of the mesh's radius) until the budget is met; the model is re-centred and **measured
+  after** simplifying (the potted tree's leaves moved 1.5 cm: the browser check caught it).
+- Hand fixes in the sources file: `fix.height` / `fix.width` (scale uniformly until that side
+  measures so many metres: Sketchfab files come in cm, inches, mm, or normalised to 2 m),
+  `textureSize` per item, `ignoreStatedSize`. A model whose largest side isn't 5 cm to 3.5 m
+  is reported and kept out of `catalog.json` until fixed (it used to stop the run).
+- Budget: **6 materials for a hero piece** (bed, sofa, shower, vanity), 3 for the rest (each
+  material is a draw call).
+- Report: **roles per style** table (Kenney + every built item; `catalogFacts.ts`
+  `styleCoverage`, `catalogItems`) in `out/report.md`.
+- Tests: pipeline 57 (P5.2: 29).
+
+How the items were chosen (survey files in `catalog-work/survey/`, not committed): Poly
+Haven's 522 models by role, Sketchfab's public search per gap role (downloadable CC0 / CC-BY,
+≤ 60k faces, GLB, most liked first), picked by eye from contact sheets, then by each model's
+real name and measured build. Dropped on the way: two "PSX style" low-fi pieces, a "Bedroom
+Corner" scene, a duplicate shower (same model, two uploaders), a fridge modelled with its door
+open (also 1.2 MB), pieces with 6 to 10 materials (curved hood, drawer unit, tripod lamp,
+linear pendant, a 1.9 MB sofa), a chair that stays at 34.5k triangles. Hand fixes after
+looking at every thumbnail: 6 turns (cube shelves, TV, both washers, sink unit, doormat,
+sideboard), 27 sizes (e.g. a clawfoot bath in cm, a 70" TV in inches, a 4 km washer).
+Relabelled: a "modern coffee table" 0.75 m tall is a dining table.
+
+First pass: 81 items (37 Poly Haven, 44 Sketchfab), 35.9 MB, median 443 kB.
+
+**Gaps round (user, 2026-12-01: "a short search for the high-weight roles"):** targeted
+Sketchfab searches for fridge, stove, wardrobe, bathtub and the classic desk / office chair /
+shower / kitchen sink; 16 picked, 14 kept (dropped: a 2.4 MB leather chair with 6 materials, a
+writing desk that came without its textures); 11 size fixes, 2 turns. Nothing usable was found
+for a classic shower or a classic kitchen sink. Found on the way: **animations** (a fridge's
+door) kept nodes from being baked, and three.js measures a turned node's box loosely (4.4 cm
+too big: the browser check failed): the model step now drops animations (catalog furniture is
+static).
+
+**Catalog built: 95 items** (37 Poly Haven CC0, 58 Sketchfab CC-BY), every one within the
+budget and checked in Chrome (geometry decoded, every texture GPU-compressed, size and
+origin, no page errors): **41.1 MB in all, median 428 kB**. Full build from scratch ~45 min;
+one changed item ~30 s.
+
+Roles per style (weight = the role's highest weight in any room; `simple` = Kenney):
+
+| role | weight | simple | modern | scandinavian | classic |
+|---|---|---|---|---|---|
+| bed | 1 | 3 | 2 | 1 | 1 |
+| desk | 1 | 2 | 1 | 1 | 1 |
+| diningTable | 1 | 6 | 2 | 1 | 1 |
+| fridge | 1 | 4 | 2 | 2 | 2 |
+| sofa | 1 | 5 | 3 | 3 | 3 |
+| toilet | 1 | 2 | 1 | 1 | 1 |
+| kitchenSink | 0.95 | 1 | 1 | 1 | **0** |
+| stove | 0.95 | 2 | 2 | 1 | 2 |
+| basin | 0.9 | 2 | 1 | 2 | 2 |
+| officeChair | 0.9 | 1 | 2 | 1 | 1 |
+| diningChair | 0.85 | 5 | 3 | 4 | 2 |
+| bathtub | 0.8 | 1 | 2 | 2 | 2 |
+| shower | 0.8 | 2 | 1 | 1 | **0** |
+| coffeeTable | 0.75 | 4 | 3 | 1 | 1 |
+| nightstand | 0.7 | 3 | 1 | 2 | 2 |
+| tvStand | 0.7 | 2 | 1 | 1 | **0** |
+| baseCabinet | 0.6 | 2 | 1 | 1 | **0** |
+| console | 0.6 | 2 | 1 | 1 | 1 |
+| monitor | 0.6 | 1 | 1 | 1 | 1 |
+| wardrobe | 0.6 | 1 | 2 | 2 | 2 |
+| coatStand | 0.55 | 1 | 1 | 1 | 1 |
+| mirror | 0.55 | 1 | **0** | **0** | 1 |
+| tv | 0.55 | 2 | 2 | 1 | 1 |
+| bookcase | 0.5 | 4 | 2 | 2 | **0** |
+| armchair | 0.45 | 2 | 1 | 2 | 2 |
+| doormat | 0.4 | 1 | 1 | 1 | 1 |
+| hood | 0.4 | 2 | 1 | 1 | **0** |
+| keyboard | 0.4 | 1 | 1 | 1 | **0** |
+| rug | 0.35 | 4 | **0** | **0** | 1 |
+| tableLamp | 0.35 | 2 | 1 | **0** | 1 |
+| wallCabinet | 0.35 | 4 | **0** | 1 | 1 |
+| bin | 0.3 | 1 | **0** | **0** | 1 |
+| deskLamp | 0.3 | 2 | 1 | **0** | 1 |
+| floorLamp | 0.3 | 2 | 1 | 1 | 1 |
+| pendant | 0.3 | 1 | 1 | 1 | 1 |
+| microwave | 0.25 | 1 | **0** | **0** | 1 |
+| plant | 0.25 | 1 | 2 | 2 | 2 |
+| sideboard | 0.25 | **0** | 3 | 2 | 2 |
+| washer | 0.2 | 2 | 2 | 2 | 1 |
+
+**Gaps left (no realistic item in that style; Kenney still fills the role):** high weight:
+classic shower and classic kitchen sink only; lower: mirror, rug, microwave, bin (modern,
+Scandinavian), wall cabinet (modern), table / desk lamp (Scandinavian), TV stand, base cabinet,
+bookcase, hood, keyboard (classic). Many filled cells hold 1 item where the target for
+high-weight roles was 2. **Decided by the user (2026-12-01): enough for now**; on to P5.4.
+Also confirmed: 6 materials for a hero piece.
+
+Checks: server `npm run check` 311 passed + 5 skipped / 45 files (P5.2: 297 + 5 / 44); client
+`npm run check` 323 tests / 50 files (unchanged: a comment only); `npm run e2e` 32/32 (7.6
+min), every baseline matched unchanged (the realistic items aren't seeded yet);
+`npm run catalog:build` exit 0 (81 built and checked). After the gaps round: server `npm run
+check` 312 passed + 5 skipped / 45 files (pipeline tests 58); `npm run catalog:build` exit 0,
+95 built and checked in Chrome. Client and e2e not re-run (no client or product code changed
+since the run above). Not run: `@xplor/home` (unchanged),
+`perf:*` and the client build (no client code changed). Nothing seeded: the items reach the
+database and R2 in P5.6.
+
+## Findings
 
 - **The catalog licence is per file, not per item** (`source` / `license` at the top of
   `furniture-catalog.json`, copied into each `Asset.metadata`): P5.1 adds per-item author,
   licence and source URL (needed for CC-BY).
 - **Room type `other` has no furniture at all**, so its kit (bookcase, pendant) is never
-  suggested; and no sideboard for dining rooms. Fill with P5.3 (or tag existing items).
+  suggested; and no sideboard for dining rooms. (P5.3: realistic bookcases and pendants list
+  `other`, and dining sideboards exist in modern / Scandinavian / classic; Kenney still has none.)
 - The wardrobe role is filled by a closed bookcase (`bookcaseClosedDoors`): a real wardrobe is a
-  sourcing priority.
+  sourcing priority. (P5.3: two classic wardrobes; modern / Scandinavian in the gaps round.)
 
 - **Poly Haven has no modern or Scandinavian sofa (P5.2).** Its 85 furniture models hold five
   sofas, all vintage / classic (gothic, tufted Victorian leather, Chinese, painted wood). The
-  trial sofa is marked `modern` only to exercise the pipeline; its style is decided in P5.4.
-  Modern sofas, beds and wardrobes will need other sources (CC-BY, e.g. Sketchfab, via the
-  `file` source with a credit): expect that in P5.3's gap report.
+  trial sofa was marked `modern` only to exercise the pipeline (it is `classic` since P5.3).
+  Modern sofas, beds and wardrobes need other sources: P5.3 took them from Sketchfab (CC-BY,
+  the `sketchfab` source).
 - **The size check caught a turned model.** `modern_coffee_table_01`'s glTF has its long side
   along z while Poly Haven states it along x, so it would stand sideways in front of a sofa
   (the coffee-table role faces the sofa). The pipeline reports "turned 90° from the source's
@@ -292,8 +421,19 @@ floors cover `services/` etc., not `scripts/`); client `npm run check` 323 tests
 - **A test caught a dual-package trap:** loading `KHRTextureBasisu` with `import()` while the
   writer used the static import gave two copies of the class under Vitest, and the file didn't
   declare `KHR_texture_basisu`. One static import now.
-- Building is dominated by UASTC encoding (~12 s per 512 px normal map; ~45 s at 1024). 80
-  items ≈ 25 to 30 min, downloads cached. Rebuilding only changed items (`--only <slug>`) is
-  enough for now; a build cache keyed on the source's md5 could come later if it hurts.
+- Building is dominated by UASTC encoding (~12 s per 512 px normal map; ~45 s at 1024): 81
+  items ≈ 40 min from scratch, downloads cached. Since P5.3 only new or changed items are
+  rebuilt (kept builds), so this cost is paid once.
 - Headless Chrome on this PC logs ANGLE shader-compiler warnings (X4122) for three's shaders:
   harmless; the thumbnail check fails on errors only.
+
+- **Realistic CC0 furniture is nearly all Poly Haven (P5.3)**, and Poly Haven has no bathroom
+  fixtures, fridge, kitchen cabinets, hood, washer, wardrobe, office chair, monitor, keyboard,
+  floor lamp, rug, coat stand or doormat. Sketchfab has almost nothing under CC0 for these, but
+  plenty under CC-BY.
+- **Sketchfab's most-liked results are often scenes or kits** (a whole bathroom, 20 rugs in one
+  file), game props or off-topic (a search for "rug" returns rifles). Every pick must be a single
+  piece, and its name read, not just its picture.
+- Poly Haven's stated sizes can be wrong in the same way as the model (a 1.07 m microwave), so
+  the size check passes them: plausible sizes per role need a human eye (or a per-role range,
+  later).

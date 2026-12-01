@@ -8,9 +8,10 @@
 // No database. The work is in scripts/catalogFacts.ts.
 import fs from 'fs'
 import path from 'path'
-import { CATALOG_FILE, assetId, readCatalog } from '../services/catalogSeed'
+import { CATALOG_FILE, readCatalog } from '../services/catalogSeed'
 import type { CatalogItem } from '../services/recommender/types'
 import {
+  catalogItems,
   imageSize,
   itemsWithoutRole,
   modelStats,
@@ -23,19 +24,7 @@ import {
 const FURNITURE_DIR = path.join(path.dirname(CATALOG_FILE), '..', 'public', 'furniture')
 
 const catalog = readCatalog()
-const items: CatalogItem[] = catalog.items.map((item) => ({
-  id: assetId(catalog, item.slug),
-  name: item.name,
-  category: item.category,
-  fileUrl: item.model,
-  thumbnailUrl: item.preview ?? null,
-  dimensions: item.dimensions,
-  roomTypes: item.roomTypes,
-  tags: item.tags ?? [],
-  placement: item.placement ?? 'floor',
-  styles: item.styles ?? catalog.styles,
-  credit: item.credit ?? catalog.credit ?? null,
-}))
+const items: CatalogItem[] = catalogItems(catalog)
 const slug = (id: string) => id.slice(catalog.source.length + 1)
 
 const models = catalog.items.map((item) => ({

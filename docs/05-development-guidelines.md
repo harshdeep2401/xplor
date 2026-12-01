@@ -600,7 +600,8 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     types, tags, styles; `hero` for sofas / beds; `fix.scale` / `fix.rotateY` only when the
     model needs it) and run `npm run catalog:build` (server; `-- --only <slug>`,
     `--no-thumbnails`). It downloads (cached, md5-checked), normalises with glTF-Transform
-    (metres, front toward +z, origin at the base centre, node transforms baked), joins meshes
+    (metres, front toward +z, origin at the base centre, node transforms baked; animations dropped,
+    specular / glossiness materials converted to metal / roughness), joins meshes
     by material, measures the size, simplifies only over the triangle budget, encodes textures
     to KTX2 with `ktx2-encoder` (Basis as WASM, no external tool; colour 1024 px ETC1S, normal
     maps 512 px UASTC, roughness / metalness / AO 512 px ETC1S: `TEXTURE_SIZE`) and compresses
@@ -614,6 +615,18 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     for a hero, ≤ 1024 px textures, ≤ 3 materials). The size is also compared with the one
     Poly Haven states; a footprint turned 90° from it is reported until the item has a
     `fix.rotateY`. The command exits 1 on any failure or excess.
+    **Sources (P5.3):** Poly Haven (CC0) and Sketchfab (`from: { sketchfab: <uid> }`, CC0 or
+    CC-BY only, checked from the API's licence). Sketchfab is a source, never a dependency
+    (the user's rule): a model is downloaded once with `SKETCHFAB_API_TOKEN` (server/.env, only
+    the pipeline reads it) and kept with its credit and sha256 in
+    `catalog-work/sources/sketchfab/<uid>/`; builds never call Sketchfab again, and the app
+    serves only the built files. Builds are kept per item (keyed on its sources entry, `model.ts`
+    and the budget numbers it applies): only new or changed items are rebuilt (`--force` for all).
+    Hand fixes: `fix.rotateY`, `fix.scale`, or `fix.height` / `fix.width` (scale uniformly until
+    that side is so many metres: Sketchfab files come in cm, inches, mm or normalised to 2 m);
+    `hero` (sofa, bed, bath, shower: 50k triangles, 6 materials); `textureSize`;
+    `ignoreStatedSize`. A model whose largest side isn't 5 cm to 3.5 m stays out of
+    `catalog.json` until fixed. Styles: `simple` (Kenney), `modern`, `scandinavian`, `classic`.
   - **One editor page, two views** (H4). `/editor/:projectId` (`pages/EditorPage.tsx`) loads the
     document once (`useHomeDocument` + `useProjectHome`) and shows `pages/Editor2D` or
     `pages/Editor3D` with a 2D / 3D switch in the top bar (`components/Editor/ViewToggle`): one

@@ -1,4 +1,5 @@
 import { Document, type Mesh, type NodeIO } from '@gltf-transform/core'
+import { KHRMaterialsPBRSpecularGlossiness } from '@gltf-transform/extensions'
 import { getBounds } from '@gltf-transform/functions'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -146,6 +147,22 @@ describe('normalise', () => {
     expect(sceneSize(doc)).toEqual({ x: 0.8, y: 0.5, z: 1 })
   })
 
+  it('scales uniformly to a stated height or width (unknown units)', async () => {
+    const box = () => {
+      const doc = new Document()
+      doc.createBuffer()
+      doc.createScene().addChild(doc.createNode().setMesh(boxMesh(doc, 200, 100, 80)))
+      return doc
+    }
+    const tall = box()
+    await normalise(tall, { height: 0.5 })
+    expect(sceneSize(tall)).toEqual({ x: 1, y: 0.5, z: 0.4 })
+    // Width is measured after the turn: x is the old depth.
+    const wide = box()
+    await normalise(wide, { rotateY: 90, width: 0.4 })
+    expect(sceneSize(wide)).toEqual({ x: 0.4, y: 0.5, z: 1 })
+  })
+
   it('measures to the millimetre as plain decimals', async () => {
     const doc = new Document()
     doc.createBuffer()
@@ -241,6 +258,65 @@ describe('buildModel', () => {
     expect(images.map((t) => imageSize(Buffer.from(t.getImage()!)))).toEqual([32, 16, 8])
   }, 60_000)
 
+  it('converts a specular / glossiness material (three.js shows it white)', async () => {
+    const doc = centimetreModel()
+    const diffuse = await texture(doc, 'diffuse', 32, 32)
+    const specGloss = doc
+      .createExtension(KHRMaterialsPBRSpecularGlossiness)
+      .createPBRSpecularGlossiness()
+      .setDiffuseTexture(diffuse)
+    const material = doc
+      .createMaterial('old')
+      .setExtension('KHR_materials_pbrSpecularGlossiness', specGloss)
+    for (const p of doc.getRoot().listMeshes()[0].listPrimitives()) p.setMaterial(material)
+
+    const built = await buildModel(io, doc)
+    expect(built.stats.extensions).not.toContain('KHR_materials_pbrSpecularGlossiness')
+    const back = await io.readBinary(built.glb)
+    const out = back.getRoot().listMaterials()[0]
+    expect(out.getBaseColorTexture()?.getMimeType()).toBe('image/ktx2')
+  }, 60_000)
+
+  it('drops animations so every node is baked (a turned node is measured loosely)', async () => {
+    const doc = new Document()
+    const buffer = doc.createBuffer()
+    const node = doc
+      .createNode('door')
+      .setMesh(boxMesh(doc, 1, 2, 0.5))
+      .setRotation([0, Math.SQRT1_2, 0, Math.SQRT1_2])
+    doc.createScene().addChild(node)
+    const times = doc
+      .createAccessor()
+      .setType('SCALAR')
+      .setArray(new Float32Array([0, 1]))
+    const values = doc
+      .createAccessor()
+      .setType('VEC4')
+      .setArray(new Float32Array([0, 0, 0, 1, 0, 1, 0, 0]))
+    times.setBuffer(buffer)
+    values.setBuffer(buffer)
+    const sampler = doc.createAnimationSampler().setInput(times).setOutput(values)
+    doc
+      .createAnimation('open')
+      .addSampler(sampler)
+      .addChannel(
+        doc
+          .createAnimationChannel()
+          .setTargetNode(node)
+          .setTargetPath('rotation')
+          .setSampler(sampler),
+      )
+
+    const built = await buildModel(io, doc)
+    const back = await io.readBinary(built.glb)
+    expect(back.getRoot().listAnimations()).toEqual([])
+    for (const n of back.getRoot().listNodes()) {
+      expect(n.getMatrix()).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+    }
+    // The quarter turn is baked into the mesh: width and depth swapped.
+    expect(built.dimensions).toEqual({ x: 0.5, y: 2, z: 1 })
+  }, 60_000)
+
   it('turns a single-colour texture into the material colour', async () => {
     const doc = centimetreModel()
     const material = doc
@@ -271,6 +347,42 @@ describe('buildModel', () => {
 
     const hero = await buildModel(io, make(), { hero: true })
     expect(hero.trianglesOut).toBe(45_000)
+  }, 60_000)
+
+  it('allows more error until a rough model fits, then re-centres and measures it', async () => {
+    // A grid with 2 cm of bumps: at the finest error limit (~1 mm here) the
+    // simplifier stops far above the budget.
+    const doc = new Document()
+    doc.createBuffer()
+    const mesh = gridMesh(doc, 150)
+    const pos = mesh.listPrimitives()[0].getAttribute('POSITION')!
+    const array = pos.getArray() as Float32Array
+    for (let i = 1; i < array.length; i += 3) array[i] = 0.02 * Math.sin(i * 12.9898) ** 2
+    doc.createScene().addChild(doc.createNode().setMesh(mesh))
+
+    const built = await buildModel(io, doc)
+    expect(built.trianglesOut).toBeLessThanOrEqual(20_000)
+    const back = await io.readBinary(built.glb)
+    const { min, max } = getBounds(back.getRoot().listScenes()[0])
+    expect(min[1]).toBeCloseTo(0, 3)
+    expect((min[0] + max[0]) / 2).toBeCloseTo(0, 3)
+    expect(built.dimensions.x).toBeCloseTo(max[0] - min[0], 3)
+    expect(built.dimensions.y).toBeCloseTo(max[1] - min[1], 3)
+  }, 60_000)
+
+  it('takes a per-item texture side over the defaults', async () => {
+    const doc = centimetreModel()
+    const material = doc
+      .createMaterial('m')
+      .setBaseColorTexture(await texture(doc, 'colour', 64, 64))
+      .setNormalTexture(await texture(doc, 'normal-map', 64, 64))
+    for (const p of doc.getRoot().listMeshes()[0].listPrimitives()) p.setMaterial(material)
+    const built = await buildModel(io, doc, { textureSize: { color: 16 } })
+    // Colour from the item; the normal map keeps the default (512, never enlarged: 64).
+    expect(built.textures.map((t) => [t.kind, t.to.width])).toEqual([
+      ['color', 16],
+      ['normal', 64],
+    ])
   }, 60_000)
 
   it('counts the triangles the scene draws', () => {

@@ -1,12 +1,14 @@
 import { describe, expect, test } from 'vitest'
 import type { CatalogItem } from '../services/recommender/types'
 import {
+  catalogItems,
   imageSize,
   itemsWithoutRole,
   modelStats,
   readGlb,
   roleCoverage,
   spread,
+  styleCoverage,
 } from './catalogFacts'
 
 // A binary glTF from a JSON object and an optional binary chunk.
@@ -201,6 +203,82 @@ describe('roleCoverage', () => {
   test('finds the items no role suggests', () => {
     // The sofa suits the bedroom too, but a bedroom kit has no sofa: used by the living room.
     expect(itemsWithoutRole(catalog)).toEqual(['unsized', 'bear'])
+  })
+
+  test('counts the items of each style per role, highest weight first', () => {
+    const styled: CatalogItem[] = [
+      { ...item('double', ['bed'], ['bedroom']), styles: ['classic'] },
+      { ...item('plant', ['plant'], ['living', 'bedroom']), styles: ['modern', 'classic'] },
+      { ...item('bunk', ['bed'], ['bedroom']), styles: ['simple'] },
+    ]
+    const rows = styleCoverage(styled, ['simple', 'modern', 'classic'])
+    expect(rows[0].weight).toBe(1)
+    expect(rows.find((r) => r.role === 'bed')).toEqual({
+      role: 'bed',
+      weight: 1,
+      byStyle: { simple: 1, modern: 0, classic: 1 },
+    })
+    // One plant, two styles; counted once per style although it suits two rooms.
+    expect(rows.find((r) => r.role === 'plant')?.byStyle).toEqual({
+      simple: 0,
+      modern: 1,
+      classic: 1,
+    })
+    expect(rows.find((r) => r.role === 'fridge')?.byStyle).toEqual({
+      simple: 0,
+      modern: 0,
+      classic: 0,
+    })
+    const weights = rows.map((r) => r.weight)
+    expect([...weights].sort((a, b) => b - a)).toEqual(weights)
+  })
+
+  test("reads a catalog file's items as seeded (file defaults, item overrides)", () => {
+    const credit = { author: 'K', license: 'CC0-1.0' as const, url: 'https://k.test/' }
+    const items = catalogItems({
+      source: 'kit',
+      credit,
+      styles: ['simple'],
+      items: [
+        {
+          slug: 'a',
+          name: 'A',
+          category: 'Living',
+          model: 'a.glb',
+          dimensions: { x: 1, y: 1, z: 1 },
+          roomTypes: ['living'],
+        },
+        {
+          slug: 'b',
+          name: 'B',
+          category: 'Living',
+          model: 'b.glb',
+          preview: 'b.webp',
+          dimensions: { x: 1, y: 1, z: 1 },
+          roomTypes: ['living'],
+          tags: ['sofa'],
+          placement: 'wall',
+          styles: ['modern'],
+        },
+      ],
+    })
+    expect(items[0]).toMatchObject({
+      id: 'kit-a',
+      thumbnailUrl: null,
+      tags: [],
+      placement: 'floor',
+      styles: ['simple'],
+      credit,
+    })
+    expect(items[1]).toMatchObject({
+      id: 'kit-b',
+      thumbnailUrl: 'b.webp',
+      tags: ['sofa'],
+      placement: 'wall',
+      styles: ['modern'],
+    })
+    const noCredit = catalogItems({ source: 'kit', styles: ['simple'], items: [] })
+    expect(noCredit).toEqual([])
   })
 })
 

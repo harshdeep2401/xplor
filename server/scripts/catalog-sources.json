@@ -8,8 +8,36 @@
       "roomTypes": ["living"],
       "tags": ["sofa", "couch", "seating"],
       "placement": "floor",
-      "styles": ["modern"],
-      "from": { "polyhaven": "sofa_02" },
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "sofa_02"
+      },
+      "hero": true
+    },
+    {
+      "slug": "sofa-victorian-carved",
+      "name": "Carved Victorian sofa",
+      "category": "Living",
+      "roomTypes": ["living"],
+      "tags": ["sofa", "couch", "seating"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "sofa_03"
+      },
+      "hero": true
+    },
+    {
+      "slug": "sofa-grey-curved",
+      "name": "Grey curved-back sofa",
+      "category": "Living",
+      "roomTypes": ["living"],
+      "tags": ["sofa", "couch", "seating"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "Sofa_01"
+      },
       "hero": true
     },
     {
@@ -20,7 +48,45 @@
       "tags": ["armchair", "seating"],
       "placement": "floor",
       "styles": ["scandinavian"],
-      "from": { "polyhaven": "modern_arm_chair_01" }
+      "from": {
+        "polyhaven": "modern_arm_chair_01"
+      }
+    },
+    {
+      "slug": "armchair-mid-century-lounge",
+      "name": "Mid-century lounge chair",
+      "category": "Living",
+      "roomTypes": ["living", "bedroom", "office"],
+      "tags": ["armchair", "seating", "lounge"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": {
+        "polyhaven": "mid_century_lounge_chair"
+      }
+    },
+    {
+      "slug": "armchair-grey-classic",
+      "name": "Grey classic armchair",
+      "category": "Living",
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["armchair", "seating"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "ArmChair_01"
+      }
+    },
+    {
+      "slug": "armchair-green-carved",
+      "name": "Green carved armchair",
+      "category": "Living",
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["armchair", "seating"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "GreenChair_01"
+      }
     },
     {
       "slug": "coffee-table-stone",
@@ -30,8 +96,1231 @@
       "tags": ["coffee table", "table"],
       "placement": "floor",
       "styles": ["modern"],
-      "from": { "polyhaven": "modern_coffee_table_01" },
-      "fix": { "rotateY": 90 }
+      "from": {
+        "polyhaven": "modern_coffee_table_01"
+      },
+      "fix": {
+        "rotateY": 90
+      }
+    },
+    {
+      "slug": "coffee-table-square-inlay",
+      "name": "Square inlaid coffee table",
+      "category": "Living",
+      "roomTypes": ["living"],
+      "tags": ["coffee table", "table", "square"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": {
+        "polyhaven": "modern_coffee_table_02"
+      }
+    },
+    {
+      "slug": "coffee-table-round-marble",
+      "name": "Round marble coffee table",
+      "category": "Living",
+      "roomTypes": ["living"],
+      "tags": ["coffee table", "table", "round"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "polyhaven": "coffee_table_round_01"
+      }
+    },
+    {
+      "slug": "coffee-table-gothic",
+      "name": "Gothic coffee table",
+      "category": "Living",
+      "roomTypes": ["living"],
+      "tags": ["coffee table", "table", "square"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "gothic_coffee_table"
+      }
+    },
+    {
+      "slug": "tv-stand-slatted-oak",
+      "name": "Slatted oak TV unit",
+      "category": "Living",
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["tv stand", "media", "cabinet"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "polyhaven": "modern_wooden_cabinet"
+      }
+    },
+    {
+      "slug": "tv-crt-retro",
+      "name": "Retro CRT television",
+      "category": "Electronics",
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["tv", "television", "retro"],
+      "placement": "surface",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "television_02"
+      }
+    },
+    {
+      "slug": "bookcase-oak-cubes",
+      "name": "Oak cube shelves",
+      "category": "Storage",
+      "roomTypes": ["living", "office", "bedroom", "other"],
+      "tags": ["bookcase", "shelves"],
+      "placement": "floor",
+      "styles": ["scandinavian"],
+      "from": {
+        "polyhaven": "wooden_display_shelves_01"
+      },
+      "fix": {
+        "rotateY": -90
+      }
+    },
+    {
+      "slug": "bookcase-steel-frame",
+      "name": "Steel-frame shelving",
+      "category": "Storage",
+      "roomTypes": ["living", "office", "other"],
+      "tags": ["bookcase", "shelves"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": {
+        "polyhaven": "steel_frame_shelves_03"
+      }
+    },
+    {
+      "slug": "bookcase-drawers-oak",
+      "name": "Oak shelves with drawers",
+      "category": "Storage",
+      "roomTypes": ["living", "office", "bedroom", "other"],
+      "tags": ["bookcase", "shelves", "drawers"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "polyhaven": "drawer_cabinet"
+      }
+    },
+    {
+      "slug": "pendant-metal-dome",
+      "name": "Metal dome pendant",
+      "category": "Lighting",
+      "roomTypes": ["living", "bedroom", "kitchen", "dining", "office", "hallway", "other"],
+      "tags": ["pendant", "ceiling light", "light"],
+      "placement": "ceiling",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "polyhaven": "modern_ceiling_lamp_01"
+      }
+    },
+    {
+      "slug": "pendant-chandelier-brass",
+      "name": "Brass chandelier",
+      "category": "Lighting",
+      "roomTypes": ["living", "bedroom", "dining", "hallway", "other"],
+      "tags": ["pendant", "ceiling light", "chandelier", "light"],
+      "placement": "ceiling",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "Chandelier_01"
+      }
+    },
+    {
+      "slug": "plant-tree-terracotta",
+      "name": "Potted tree",
+      "category": "Decor",
+      "roomTypes": ["living", "office", "hallway", "bedroom", "dining"],
+      "tags": ["plant", "pot"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian", "classic"],
+      "from": {
+        "polyhaven": "potted_plant_01"
+      },
+      "hero": true,
+      "textureSize": {
+        "color": 512
+      }
+    },
+    {
+      "slug": "plant-leafy-clay",
+      "name": "Leafy plant in clay pot",
+      "category": "Decor",
+      "roomTypes": ["living", "office", "hallway", "bedroom", "dining"],
+      "tags": ["plant", "pot"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian", "classic"],
+      "from": {
+        "polyhaven": "potted_plant_02"
+      },
+      "hero": true,
+      "textureSize": {
+        "color": 512
+      }
+    },
+    {
+      "slug": "bed-gothic-double",
+      "name": "Gothic double bed",
+      "category": "Bedroom",
+      "roomTypes": ["bedroom"],
+      "tags": ["bed", "double"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "GothicBed_01"
+      },
+      "hero": true
+    },
+    {
+      "slug": "nightstand-carved-open",
+      "name": "Carved open nightstand",
+      "category": "Bedroom",
+      "roomTypes": ["bedroom"],
+      "tags": ["nightstand", "bedside"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "ClassicNightstand_01"
+      }
+    },
+    {
+      "slug": "nightstand-painted-drawer",
+      "name": "Painted nightstand",
+      "category": "Bedroom",
+      "roomTypes": ["bedroom"],
+      "tags": ["nightstand", "bedside", "drawers"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "painted_wooden_nightstand"
+      }
+    },
+    {
+      "slug": "nightstand-oak-shelves",
+      "name": "Oak side table",
+      "category": "Bedroom",
+      "roomTypes": ["bedroom", "living"],
+      "tags": ["nightstand", "bedside", "side table"],
+      "placement": "floor",
+      "styles": ["scandinavian", "modern"],
+      "from": {
+        "polyhaven": "side_table_01"
+      }
+    },
+    {
+      "slug": "wardrobe-gothic",
+      "name": "Gothic wardrobe",
+      "category": "Bedroom",
+      "roomTypes": ["bedroom"],
+      "tags": ["wardrobe", "storage"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "GothicCabinet_01"
+      },
+      "hero": true
+    },
+    {
+      "slug": "table-lamp-arm",
+      "name": "Arm desk lamp",
+      "category": "Lighting",
+      "roomTypes": ["bedroom", "living", "office"],
+      "tags": ["table lamp", "lamp", "light"],
+      "placement": "surface",
+      "styles": ["modern"],
+      "from": {
+        "polyhaven": "desk_lamp_arm_01"
+      },
+      "ignoreStatedSize": true
+    },
+    {
+      "slug": "table-lamp-oil",
+      "name": "Floral oil lamp",
+      "category": "Lighting",
+      "roomTypes": ["bedroom", "living", "office"],
+      "tags": ["table lamp", "lamp", "light"],
+      "placement": "surface",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "vintage_oil_lamp"
+      }
+    },
+    {
+      "slug": "dining-table-round-pedestal",
+      "name": "Round pedestal dining table",
+      "category": "Dining",
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["dining table", "table", "round"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "round_wooden_table_01"
+      },
+      "fix": {
+        "scale": 0.75
+      }
+    },
+    {
+      "slug": "dining-chair-leather",
+      "name": "Leather dining chair",
+      "category": "Dining",
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["chair", "seating"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "dining_chair_02"
+      }
+    },
+    {
+      "slug": "dining-chair-white-painted",
+      "name": "White painted chair",
+      "category": "Dining",
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["chair", "seating"],
+      "placement": "floor",
+      "styles": ["scandinavian"],
+      "from": {
+        "polyhaven": "painted_wooden_chair_01"
+      }
+    },
+    {
+      "slug": "dining-chair-blue-painted",
+      "name": "Blue painted chair",
+      "category": "Dining",
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["chair", "seating"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "painted_wooden_chair_02"
+      },
+      "fix": {
+        "scale": 0.8
+      }
+    },
+    {
+      "slug": "console-carved",
+      "name": "Carved console table",
+      "category": "Living",
+      "roomTypes": ["hallway", "dining", "living"],
+      "tags": ["console", "side table"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "ClassicConsole_01"
+      }
+    },
+    {
+      "slug": "sideboard-hutch",
+      "name": "Display hutch",
+      "category": "Dining",
+      "roomTypes": ["dining", "living"],
+      "tags": ["console", "sideboard", "cabinet"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "vintage_cabinet_01"
+      },
+      "hero": true
+    },
+    {
+      "slug": "desk-metal-office",
+      "name": "Metal office desk",
+      "category": "Office",
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["desk", "table"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": {
+        "polyhaven": "metal_office_desk"
+      }
+    },
+    {
+      "slug": "stove-white-electric",
+      "name": "White electric stove",
+      "category": "Kitchen",
+      "roomTypes": ["kitchen"],
+      "tags": ["stove", "oven", "cooker"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "electric_stove"
+      }
+    },
+    {
+      "slug": "microwave-retro",
+      "name": "Retro microwave",
+      "category": "Kitchen",
+      "roomTypes": ["kitchen"],
+      "tags": ["microwave"],
+      "placement": "surface",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "vintage_microwave"
+      },
+      "fix": {
+        "scale": 0.47
+      }
+    },
+    {
+      "slug": "mirror-ornate",
+      "name": "Ornate mirror",
+      "category": "Bathroom",
+      "roomTypes": ["bathroom", "hallway", "bedroom"],
+      "tags": ["mirror"],
+      "placement": "wall",
+      "styles": ["classic"],
+      "from": {
+        "polyhaven": "ornate_mirror_01"
+      }
+    },
+    {
+      "slug": "toilet-white",
+      "name": "White toilet",
+      "category": "Bathroom",
+      "roomTypes": ["bathroom"],
+      "tags": ["toilet"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian", "classic"],
+      "from": {
+        "sketchfab": "132a8ee2af3a40d39d270fbed3d3666c"
+      }
+    },
+    {
+      "slug": "basin-pedestal",
+      "name": "Pedestal basin",
+      "category": "Bathroom",
+      "roomTypes": ["bathroom"],
+      "tags": ["sink", "basin"],
+      "placement": "floor",
+      "styles": ["classic", "scandinavian"],
+      "from": {
+        "sketchfab": "a278d63585494921906ab3500c421ff7"
+      },
+      "fix": {
+        "height": 0.9
+      }
+    },
+    {
+      "slug": "basin-wall-round",
+      "name": "Round wall basin",
+      "category": "Bathroom",
+      "roomTypes": ["bathroom"],
+      "tags": ["sink", "basin"],
+      "placement": "wall",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "6f5a66deecf348c1a6ebed0ce38b810d"
+      },
+      "fix": {
+        "scale": 0.01
+      }
+    },
+    {
+      "slug": "basin-vanity-granite",
+      "name": "Granite vanity unit",
+      "category": "Bathroom",
+      "roomTypes": ["bathroom"],
+      "tags": ["sink", "basin", "vanity", "cabinet"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "sketchfab": "e5cf10304ffb4c11bc7841b584ccd706"
+      },
+      "fix": {
+        "width": 1.22
+      },
+      "hero": true
+    },
+    {
+      "slug": "bathtub-clawfoot",
+      "name": "Clawfoot bathtub",
+      "category": "Bathroom",
+      "roomTypes": ["bathroom"],
+      "tags": ["bath", "bathtub"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "sketchfab": "3350f81025974c53808a2efd2b31d4fd"
+      },
+      "hero": true,
+      "fix": {
+        "scale": 0.01
+      }
+    },
+    {
+      "slug": "bathtub-roll-top",
+      "name": "Roll-top bathtub",
+      "category": "Bathroom",
+      "roomTypes": ["bathroom"],
+      "tags": ["bath", "bathtub"],
+      "placement": "floor",
+      "styles": ["classic", "scandinavian"],
+      "from": {
+        "sketchfab": "ba60ba7d0a4a4b6899021741f450395b"
+      },
+      "hero": true,
+      "fix": {
+        "width": 1.7
+      }
+    },
+    {
+      "slug": "shower-glass-cabin",
+      "name": "Glass shower cabin",
+      "category": "Bathroom",
+      "roomTypes": ["bathroom"],
+      "tags": ["shower"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "e2c6a8dd490e4e4398378e1f6c9121a8"
+      },
+      "fix": {
+        "height": 2
+      },
+      "hero": true
+    },
+    {
+      "slug": "washer-front-loader",
+      "name": "Front-loading washer",
+      "category": "Laundry",
+      "roomTypes": ["bathroom", "kitchen"],
+      "tags": ["washing machine", "appliance"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian", "classic"],
+      "from": {
+        "sketchfab": "a27aa928a6664473a0ebfbe2c7f72b23"
+      },
+      "fix": {
+        "height": 0.85,
+        "rotateY": 90
+      }
+    },
+    {
+      "slug": "washer-white-open",
+      "name": "White washing machine",
+      "category": "Laundry",
+      "roomTypes": ["bathroom", "kitchen"],
+      "tags": ["washing machine", "appliance"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "67549616d13246cfb1a540f9d6969078"
+      },
+      "fix": {
+        "height": 0.85,
+        "rotateY": -90
+      }
+    },
+    {
+      "slug": "kitchen-unit-sink-oven",
+      "name": "Sink and oven unit",
+      "category": "Kitchen",
+      "roomTypes": ["kitchen"],
+      "tags": ["sink", "base cabinet", "cabinet"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "e783d6d64f8c453ab534bdde715b210d"
+      },
+      "fix": {
+        "rotateY": -90
+      }
+    },
+    {
+      "slug": "kitchen-wall-cabinet-wood",
+      "name": "Wooden wall cabinet",
+      "category": "Kitchen",
+      "roomTypes": ["kitchen"],
+      "tags": ["wall cabinet", "cabinet"],
+      "placement": "wall",
+      "styles": ["classic", "scandinavian"],
+      "from": {
+        "sketchfab": "1271e258afde413e82734019eb3a0e1c"
+      },
+      "fix": {
+        "height": 0.7
+      }
+    },
+    {
+      "slug": "hood-chimney-steel",
+      "name": "Steel chimney hood",
+      "category": "Kitchen",
+      "roomTypes": ["kitchen"],
+      "tags": ["extractor", "hood"],
+      "placement": "wall",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "e846cb48e88446808af55976ff76b1da"
+      }
+    },
+    {
+      "slug": "bin-metal-lid",
+      "name": "Metal bin",
+      "category": "Kitchen",
+      "roomTypes": ["kitchen", "bathroom", "office"],
+      "tags": ["bin", "trash"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "sketchfab": "a4ca1a1764e841cc9ce9259e699aebd9"
+      },
+      "fix": {
+        "height": 0.6
+      }
+    },
+    {
+      "slug": "wardrobe-glazed-walnut",
+      "name": "Glazed walnut wardrobe",
+      "category": "Bedroom",
+      "roomTypes": ["bedroom"],
+      "tags": ["wardrobe", "storage"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "sketchfab": "9e194868da754d55afc876127dc8f74b"
+      },
+      "hero": true,
+      "fix": {
+        "height": 2
+      }
+    },
+    {
+      "slug": "office-chair-black-mesh",
+      "name": "Black office chair",
+      "category": "Office",
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["office chair", "chair", "seating"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": {
+        "sketchfab": "675f34f7304e4d92812a41e9750539aa"
+      }
+    },
+    {
+      "slug": "office-chair-blue",
+      "name": "Blue task chair",
+      "category": "Office",
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["office chair", "chair", "seating"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "af2f07d06f6349158c1d24d87f5ceb95"
+      }
+    },
+    {
+      "slug": "monitor-keyboard-set",
+      "name": "Monitor and keyboard",
+      "category": "Electronics",
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["monitor", "screen", "computer"],
+      "placement": "surface",
+      "styles": ["modern", "scandinavian", "classic"],
+      "from": {
+        "sketchfab": "561abc2fc95941609fc7bc6f232895c2"
+      }
+    },
+    {
+      "slug": "keyboard-mechanical",
+      "name": "Mechanical keyboard",
+      "category": "Electronics",
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["keyboard"],
+      "placement": "surface",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "44bb12d306864e2cb4256a61d4168942"
+      },
+      "fix": {
+        "width": 0.32
+      }
+    },
+    {
+      "slug": "floor-lamp-reading",
+      "name": "Reading floor lamp",
+      "category": "Lighting",
+      "roomTypes": ["living", "bedroom", "office"],
+      "tags": ["floor lamp", "lamp", "light"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "3e2a60cb3d2c42e5bdfab33d396f85e2"
+      },
+      "fix": {
+        "height": 1.5
+      }
+    },
+    {
+      "slug": "floor-lamp-shade-classic",
+      "name": "Classic shade floor lamp",
+      "category": "Lighting",
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["floor lamp", "lamp", "light"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "sketchfab": "33eb258d9873435690254cfbb0ea46ec"
+      },
+      "fix": {
+        "height": 1.6
+      }
+    },
+    {
+      "slug": "rug-persian",
+      "name": "Persian rug",
+      "category": "Decor",
+      "roomTypes": ["living", "bedroom", "dining"],
+      "tags": ["rug", "carpet"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "sketchfab": "fe13eecfc9b8405dab1fe76c5dd28a4c"
+      },
+      "fix": {
+        "width": 1.6
+      }
+    },
+    {
+      "slug": "coat-stand-bentwood",
+      "name": "Bentwood coat stand",
+      "category": "Hallway",
+      "roomTypes": ["hallway", "bedroom"],
+      "tags": ["coat", "coat stand"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "sketchfab": "ac64f37d1ece47f99fe5b50fdba1b1cf"
+      }
+    },
+    {
+      "slug": "coat-stand-oak",
+      "name": "Oak coat stand",
+      "category": "Hallway",
+      "roomTypes": ["hallway", "bedroom"],
+      "tags": ["coat", "coat stand"],
+      "placement": "floor",
+      "styles": ["scandinavian"],
+      "from": {
+        "sketchfab": "e1c5361df6fd4e0eb28e753a13758e76"
+      }
+    },
+    {
+      "slug": "coat-stand-black",
+      "name": "Black coat stand",
+      "category": "Hallway",
+      "roomTypes": ["hallway", "bedroom"],
+      "tags": ["coat", "coat stand"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": {
+        "sketchfab": "8da273bf2d864e108a959c8cce655a94"
+      },
+      "fix": {
+        "height": 1.8
+      }
+    },
+    {
+      "slug": "doormat-welcome",
+      "name": "Welcome doormat",
+      "category": "Hallway",
+      "roomTypes": ["hallway"],
+      "tags": ["doormat", "mat"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "3b34ee3787584cb39301384ac45f63a8"
+      }
+    },
+    {
+      "slug": "doormat-coir-iron",
+      "name": "Coir and iron doormat",
+      "category": "Hallway",
+      "roomTypes": ["hallway"],
+      "tags": ["doormat", "mat"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "sketchfab": "3991f8d62f8c41ceb717966bdd00e852"
+      },
+      "fix": {
+        "rotateY": 90,
+        "width": 0.65
+      }
+    },
+    {
+      "slug": "sofa-tweed-cushions",
+      "name": "Tweed sofa",
+      "category": "Living",
+      "roomTypes": ["living"],
+      "tags": ["sofa", "couch", "seating"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "1f9f52ae17d642b582d0c5ccf9dd64b3"
+      },
+      "hero": true,
+      "fix": {
+        "width": 2.2
+      }
+    },
+    {
+      "slug": "sofa-teal-mid-century",
+      "name": "Teal mid-century sofa",
+      "category": "Living",
+      "roomTypes": ["living"],
+      "tags": ["sofa", "couch", "seating"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "f8def3c5f656454c935fe3d626ed9fab"
+      },
+      "hero": true,
+      "fix": {
+        "width": 2
+      }
+    },
+    {
+      "slug": "sofa-charcoal-low",
+      "name": "Low charcoal sofa",
+      "category": "Living",
+      "roomTypes": ["living"],
+      "tags": ["sofa", "couch", "seating"],
+      "placement": "floor",
+      "styles": ["scandinavian", "modern"],
+      "from": {
+        "sketchfab": "71a3f0ba37b54ed58f74125c8773bbdd"
+      },
+      "hero": true,
+      "fix": {
+        "width": 2.2
+      }
+    },
+    {
+      "slug": "armchair-oak-fabric",
+      "name": "Oak fabric armchair",
+      "category": "Living",
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["armchair", "seating"],
+      "placement": "floor",
+      "styles": ["scandinavian"],
+      "from": {
+        "sketchfab": "13ddf6e97abb4effa0c3810fd831cbba"
+      }
+    },
+    {
+      "slug": "dining-chair-tub-cream",
+      "name": "Cream upholstered dining chair",
+      "category": "Dining",
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["chair", "seating"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "16974357da424390b48d9ad2eff6e07f"
+      }
+    },
+    {
+      "slug": "bed-oak-upholstered",
+      "name": "Oak bed, padded headboard",
+      "category": "Bedroom",
+      "roomTypes": ["bedroom"],
+      "tags": ["bed", "double"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "d4f3bf907138447cbdcee83f838228d5"
+      },
+      "hero": true,
+      "fix": {
+        "width": 1.9
+      }
+    },
+    {
+      "slug": "bed-low-platform",
+      "name": "Low platform bed",
+      "category": "Bedroom",
+      "roomTypes": ["bedroom"],
+      "tags": ["bed", "double"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": {
+        "sketchfab": "16070c2e6faa405391ab7ada8bb0aed6"
+      },
+      "hero": true,
+      "fix": {
+        "scale": 0.01
+      }
+    },
+    {
+      "slug": "tv-flat-55",
+      "name": "Flat-screen TV",
+      "category": "Electronics",
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["tv", "television", "screen"],
+      "placement": "surface",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "f90d4fb91dd34b6791e8d66d00f96591"
+      },
+      "fix": {
+        "rotateY": -90
+      }
+    },
+    {
+      "slug": "tv-flat-wide",
+      "name": "Wide flat-screen TV",
+      "category": "Electronics",
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["tv", "television", "screen"],
+      "placement": "surface",
+      "styles": ["modern"],
+      "from": {
+        "sketchfab": "c91f9ac4de274b5aad362e0f19c3f16b"
+      },
+      "fix": {
+        "width": 1.45
+      }
+    },
+    {
+      "slug": "dining-table-oak",
+      "name": "Oak dining table",
+      "category": "Dining",
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["dining table", "table"],
+      "placement": "floor",
+      "styles": ["scandinavian", "modern"],
+      "from": {
+        "sketchfab": "f46aef15d75f4ae2886dd688d6c15c68"
+      }
+    },
+    {
+      "slug": "dining-table-square-steel",
+      "name": "Square steel-leg dining table",
+      "category": "Dining",
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["dining table", "table", "square"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": {
+        "sketchfab": "24dcef8d06f2456b82b93da1cf241c99"
+      }
+    },
+    {
+      "slug": "dining-chair-walnut",
+      "name": "Walnut dining chair",
+      "category": "Dining",
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["chair", "seating"],
+      "placement": "floor",
+      "styles": ["scandinavian", "modern"],
+      "from": {
+        "sketchfab": "afc4b601ed2d434982959be87526909f"
+      },
+      "fix": {
+        "height": 0.8
+      }
+    },
+    {
+      "slug": "dining-chair-shell-white",
+      "name": "White shell chair",
+      "category": "Dining",
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["chair", "seating"],
+      "placement": "floor",
+      "styles": ["scandinavian", "modern"],
+      "from": {
+        "sketchfab": "4a23f8a59ca143cd9d95b631b47e4d80"
+      },
+      "fix": {
+        "height": 0.82
+      }
+    },
+    {
+      "slug": "sideboard-teak-mid-century",
+      "name": "Teak sideboard",
+      "category": "Dining",
+      "roomTypes": ["dining", "living"],
+      "tags": ["console", "sideboard", "cabinet"],
+      "placement": "floor",
+      "styles": ["scandinavian", "modern"],
+      "from": {
+        "sketchfab": "3028ba44d1f245b886c12eadc934f722"
+      },
+      "fix": {
+        "rotateY": 90,
+        "width": 1.8
+      }
+    },
+    {
+      "slug": "sideboard-white",
+      "name": "White sideboard",
+      "category": "Dining",
+      "roomTypes": ["dining", "living"],
+      "tags": ["console", "sideboard", "cabinet"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": {
+        "sketchfab": "398263dc9de040bdaddee0e61367542d"
+      }
+    },
+    {
+      "slug": "console-white-legs",
+      "name": "White console",
+      "category": "Living",
+      "roomTypes": ["hallway", "dining", "living"],
+      "tags": ["console", "cabinet"],
+      "placement": "floor",
+      "styles": ["scandinavian", "modern"],
+      "from": {
+        "sketchfab": "6a0704c5dd0e42b8ba0227baf56af438"
+      },
+      "fix": {
+        "height": 0.8
+      }
+    },
+    {
+      "slug": "desk-oak-white",
+      "name": "Oak and white desk",
+      "category": "Office",
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["desk", "table"],
+      "placement": "floor",
+      "styles": ["scandinavian"],
+      "from": {
+        "sketchfab": "9b925372278e4a47b6cbbe8005cbef11"
+      }
+    },
+    {
+      "slug": "nightstand-oak-white",
+      "name": "Oak and white nightstand",
+      "category": "Bedroom",
+      "roomTypes": ["bedroom"],
+      "tags": ["nightstand", "bedside", "drawers"],
+      "placement": "floor",
+      "styles": ["scandinavian"],
+      "from": {
+        "sketchfab": "65bf302726be4dbdb31fc9394cd83746"
+      },
+      "fix": {
+        "scale": 0.01
+      }
+    },
+    {
+      "slug": "fridge-grey-top-freezer",
+      "name": "Grey top-freezer fridge",
+      "category": "Kitchen",
+      "roomTypes": ["kitchen"],
+      "tags": ["fridge", "refrigerator"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "2071bda681b642218b6829b82e4fd93b"
+      },
+      "hero": true,
+      "fix": {
+        "height": 1.75
+      }
+    },
+    {
+      "slug": "fridge-french-door-steel",
+      "name": "Stainless French-door fridge",
+      "category": "Kitchen",
+      "roomTypes": ["kitchen"],
+      "tags": ["fridge", "refrigerator"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": {
+        "sketchfab": "ebe62ed6dd9b446a9c9b7d7d6a8086e7"
+      },
+      "hero": true
+    },
+    {
+      "slug": "fridge-retro-cream",
+      "name": "Retro cream fridge",
+      "category": "Kitchen",
+      "roomTypes": ["kitchen"],
+      "tags": ["fridge", "refrigerator", "retro"],
+      "placement": "floor",
+      "styles": ["scandinavian", "classic"],
+      "from": {
+        "sketchfab": "3b130f0ba4304966a101c82be2429cc7"
+      },
+      "hero": true,
+      "fix": {
+        "height": 1.5
+      }
+    },
+    {
+      "slug": "fridge-vintage-white",
+      "name": "Vintage white fridge",
+      "category": "Kitchen",
+      "roomTypes": ["kitchen"],
+      "tags": ["fridge", "refrigerator"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "sketchfab": "c383302237e140668e0a52a9df1a10de"
+      },
+      "hero": true
+    },
+    {
+      "slug": "stove-electric-range-steel",
+      "name": "Stainless electric range",
+      "category": "Kitchen",
+      "roomTypes": ["kitchen"],
+      "tags": ["stove", "oven", "cooker"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "3221658d746043fe87cf3ef198147045"
+      }
+    },
+    {
+      "slug": "stove-range-black",
+      "name": "Black range oven",
+      "category": "Kitchen",
+      "roomTypes": ["kitchen"],
+      "tags": ["stove", "oven", "cooker"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": {
+        "sketchfab": "1a7a8f8584484f128c3022c691003f7b"
+      },
+      "fix": {
+        "height": 0.95
+      }
+    },
+    {
+      "slug": "stove-gas-old",
+      "name": "Old gas stove",
+      "category": "Kitchen",
+      "roomTypes": ["kitchen"],
+      "tags": ["stove", "oven", "cooker"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "sketchfab": "d98dd28d47424d7aaedfd33685af0427"
+      },
+      "fix": {
+        "height": 0.9
+      }
+    },
+    {
+      "slug": "wardrobe-white-modern",
+      "name": "White wardrobe",
+      "category": "Bedroom",
+      "roomTypes": ["bedroom"],
+      "tags": ["wardrobe", "storage"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "b1c75cea276f4239b65d08d34c5eabe5"
+      },
+      "hero": true,
+      "fix": {
+        "rotateY": -90,
+        "height": 2
+      }
+    },
+    {
+      "slug": "wardrobe-two-door-wood",
+      "name": "Two-door wood wardrobe",
+      "category": "Bedroom",
+      "roomTypes": ["bedroom"],
+      "tags": ["wardrobe", "storage"],
+      "placement": "floor",
+      "styles": ["scandinavian"],
+      "from": {
+        "sketchfab": "e7f050b9f4cf452f8b33e2f246c23fce"
+      },
+      "hero": true,
+      "fix": {
+        "height": 1.9
+      }
+    },
+    {
+      "slug": "wardrobe-mid-century-print",
+      "name": "Mid-century printed wardrobe",
+      "category": "Bedroom",
+      "roomTypes": ["bedroom"],
+      "tags": ["wardrobe", "storage"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": {
+        "sketchfab": "9430c925d4234ec689f9fb5dd214ec20"
+      },
+      "hero": true,
+      "fix": {
+        "height": 1.6
+      }
+    },
+    {
+      "slug": "bathtub-freestanding-oval",
+      "name": "Freestanding oval bathtub",
+      "category": "Bathroom",
+      "roomTypes": ["bathroom"],
+      "tags": ["bath", "bathtub"],
+      "placement": "floor",
+      "styles": ["modern", "scandinavian"],
+      "from": {
+        "sketchfab": "4a9fe5d709064aed97eb0ca7573bb740"
+      },
+      "hero": true,
+      "fix": {
+        "width": 1.7
+      }
+    },
+    {
+      "slug": "bathtub-cast-iron-modern",
+      "name": "Modern cast-iron bathtub",
+      "category": "Bathroom",
+      "roomTypes": ["bathroom"],
+      "tags": ["bath", "bathtub"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": {
+        "sketchfab": "ae82dd790dfb4876a74ae4e48aedfb53"
+      },
+      "hero": true,
+      "fix": {
+        "width": 1.7
+      }
+    },
+    {
+      "slug": "desk-antique-bureau",
+      "name": "Antique bureau",
+      "category": "Office",
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["desk", "bureau"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "sketchfab": "1848fbfb2b45462680ef97f327654056"
+      },
+      "fix": {
+        "rotateY": -90,
+        "height": 1.15
+      },
+      "textureSize": {
+        "color": 512
+      }
+    },
+    {
+      "slug": "office-chair-wooden-swivel",
+      "name": "Wooden swivel office chair",
+      "category": "Office",
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["office chair", "chair", "seating"],
+      "placement": "floor",
+      "styles": ["classic"],
+      "from": {
+        "sketchfab": "f415e04f4bb24221854198727b8f0352"
+      },
+      "fix": {
+        "height": 1
+      }
     }
   ]
 }
