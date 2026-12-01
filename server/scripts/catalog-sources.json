@@ -1,0 +1,37 @@
+{
+  "source": "xplor",
+  "items": [
+    {
+      "slug": "sofa-tufted-leather",
+      "name": "Tufted leather sofa",
+      "category": "Living",
+      "roomTypes": ["living"],
+      "tags": ["sofa", "couch", "seating"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": { "polyhaven": "sofa_02" },
+      "hero": true
+    },
+    {
+      "slug": "armchair-oak-leather",
+      "name": "Oak armchair",
+      "category": "Living",
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["armchair", "seating"],
+      "placement": "floor",
+      "styles": ["scandinavian"],
+      "from": { "polyhaven": "modern_arm_chair_01" }
+    },
+    {
+      "slug": "coffee-table-stone",
+      "name": "Stone coffee table",
+      "category": "Living",
+      "roomTypes": ["living"],
+      "tags": ["coffee table", "table"],
+      "placement": "floor",
+      "styles": ["modern"],
+      "from": { "polyhaven": "modern_coffee_table_01" },
+      "fix": { "rotateY": 90 }
+    }
+  ]
+}

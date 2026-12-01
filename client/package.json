@@ -20,7 +20,8 @@
     "e2e:headed": "playwright test --headed",
     "e2e:report": "playwright show-report",
     "perf:3d": "playwright test -c playwright.perf.config.ts --project=fps --project=fps-hidpi",
-    "perf:stability": "playwright test -c playwright.perf.config.ts --project=stability-gpu --project=stability-swiftshader"
+    "perf:stability": "playwright test -c playwright.perf.config.ts --project=stability-gpu --project=stability-swiftshader",
+    "catalog:thumbnails": "playwright test -c playwright.catalog.config.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",

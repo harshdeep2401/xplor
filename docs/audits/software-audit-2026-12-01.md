@@ -162,3 +162,123 @@ Server source review is complete. The main security/data-integrity strengths and
 | Date | Step | Result |
 |---|---|---|
 | 2026-12-01 | 3 | Reviewed auth, API ownership, validation, uploads/storage, database versioning, and queue worker; recorded H-02 through H-05. |
+
+## Step 4 — client, save lifecycle, and 3D
+
+### Strengths verified
+
+- `EditorPage` owns one `useHomeDocument` history and one project save hook, while the 2D and 3D views are lazy-loaded. Both views edit the same document and undo history. Command validation and preview/dispatch behavior are centralized in `@xplor/home`.
+- The 3D implementation has a deliberate quality/performance split, demand rendering, lazy scene code, measured draw-call/triangle/frame-rate budgets, PBR surfaces and lighting, and a model loader prepared for Draco, meshopt, and KTX2. Walk movement and wall/opening collision are derived from the shared document geometry.
+- Accessibility affordances, labels, keyboard controls, error/loading states, and the current editor flows have unit/component and Playwright coverage. The measured P6000 results and limitations are documented in the P2/P3 handoffs and the current project notes.
+
+### Finding H-06 — overlapping saves can create a false conflict and leave newer edits unsaved (Medium, timing-dependent)
+
+- `useProjectHome.saveDocument` sends the current `versionRef.current` without serializing in-flight requests. Autosave is debounced by 1.5 seconds, while the Save button can also call the same function immediately. If one request remains in flight while a newer save starts, both can use the same document version. The server accepts one and returns a version conflict for the other; the hook treats any such 409 as an external-tab conflict and disables all later saves for that mounted hook.
+- This can leave the latest document unsaved and display the external-change warning even though the conflicting write came from this tab. Existing `useProjectHome` tests cover sequential saves and an external conflict, but do not delay/overlap two saves.
+- Evidence: `client/src/pages/home/useProjectHome.ts` (`saveDocument`, autosave effect, `saveNow`); `server/services/home.ts` version compare; `client/src/pages/home/useProjectHome.test.ts`.
+- Suggested remediation: serialize writes or coalesce pending edits behind the active write, and add a delayed-response test where edits/save overlap. No change made in this audit.
+
+### Finding H-07 — switching project IDs can briefly bind the old document to the new project (Medium, timing-dependent)
+
+- The same `/editor/:projectId` route renders `EditorPage`; `useProjectHome` starts a new load when the route parameter changes, but does not clear the old `project`/`loaded` state, reset its save refs, cancel old requests, or check that a response still belongs to the current project. Until the new load resolves, the old document can remain editable while callbacks now use the new `projectId`; the autosave effect can consequently submit the old document under the new project ID. A late response from the prior load can also reset editor state after navigation.
+- Existing hook tests mount only a fixed `p1` ID and do not cover navigation between IDs or out-of-order loads. No live repro was run; this is a source-level lifecycle risk.
+- Evidence: `client/src/pages/EditorPage.tsx` uses the route parameter in the same page instance; `client/src/pages/home/useProjectHome.ts` load effect and save callback; `client/src/pages/home/useHomeDocument.ts` keeps `loaded` true after reset.
+- Suggested remediation: gate rendering/saving by the loaded project ID, clear/reset state on ID changes, and ignore/cancel stale loads; add a route-change/out-of-order response test. No change made in this audit.
+
+### Current 3D limitations (documented)
+
+- Published measurements are from a Quadro P6000, not representative laptop hardware; no laptop-class performance result is available. Touch controls are absent, collision is box/solid-based, WebGL gizmo handle dragging lacks Playwright coverage, and the catalog has not yet been measured with compressed GLB assets. The e2e suite is not currently a CI job.
+
+### Step 4 outcome
+
+Step 4 is complete. The architecture and existing quality controls are strong, with two timing-dependent save/load lifecycle risks recorded for targeted regression coverage. Step 5 is in progress.
+
+| Date | Step | Result |
+|---|---|---|
+| 2026-12-01 | 4 | Reviewed editor lifecycle, autosave, tests, accessibility signals, 3D architecture and measurements; recorded H-06 and H-07. |
+
+## Step 5 — AI service and imports
+
+### Strengths verified
+
+- FastAPI's shared-secret middleware runs before multipart parsing, uses constant-time comparison, refuses missing/short secrets, and allows only liveness/readiness paths publicly (API docs can be disabled). The service has no browser CORS path by design.
+- AI input has a 20 MiB byte cap and 50-million-pixel decode cap, validates actual image decoding, uses a single startup-loaded model, reports readiness separately from liveness, and returns a generic model-load error to callers while keeping detail in logs. Detection logs contain request/job IDs and timings/counts, not images or result bodies.
+- The AI tests cover authorization, missing weights, upload bytes/pixels, image decoding, API response contract, detector behavior and status. The evaluation baseline documents 400 held-out plans and compares the trained detector with an oracle vectorizer; it explicitly shows the current import/vectorization ceiling and room-type limits.
+- DXF accepts text DXF only, checks byte signatures, caps each upload at 30 MiB, validates parser output with Zod, allows layer selection, limits selected wall lines to 10,000 before pairwise matching, and commits the result with a document-version compare to prevent overwriting concurrent edits.
+
+### Launch/legal provenance item
+
+- `Ai-service/Model/ModelInfo.md` says the CubiCasa5k training-data license is believed to be CC BY-NC 4.0 and instructs treating the model as non-commercial unless verified. This is a documented provenance uncertainty that must be resolved before commercial/public launch; this audit does not determine the dataset's legal status.
+- The benchmark runner uses a local dataset path (`D:\TrainXPLOR\...`), and tests needing the trained weights are skipped in CI. The committed baseline is useful evidence, but reproducing the full evaluation requires the external dataset and matching model weights.
+
+### Scale risks to carry into operations review
+
+- The AI segmenter serializes GPU inference with a process-local lock. The upstream server has a leased/retrying worker queue, but one AI process handles one forward pass at a time; capacity and queue/backpressure behavior need a load test on target hardware before real-user volume is promised.
+- DXF parsing is synchronous in the Node request path. A 30 MiB cap and 10,000 selected-wall-line guard exist, but the parser still has to parse the complete file before that selected-layer guard runs. Load testing should include large and entity-dense drawings and observe event-loop delay/memory.
+
+### Step 5 outcome
+
+No direct AI authentication or file-validation defect was established in this source review. Model/data licensing and target-hardware capacity remain explicit launch gates. Step 5 is complete; Step 6 is in progress.
+
+| Date | Step | Result |
+|---|---|---|
+| 2026-12-01 | 5 | Reviewed AI authentication, decode limits, model lifecycle, evaluation evidence, and DXF handling; recorded licensing reproducibility and capacity risks. |
+
+## Step 6 — assets, licensing, and dependency hygiene
+
+### Strengths verified
+
+- The shipped Kenney Furniture Kit has a local CC0 license text. Surface textures identify ambientCG sources and CC0 1.0; three.js Basis/Draco decoder copies are identified as Apache-2.0. Catalog metadata supports explicit CC0/CC BY credits, and catalog validation requires attribution data and verifies each model/preview file exists. The app exposes a Credits page with source, author, license, and item names.
+- npm lockfiles exist for client, server, and shared/home; the Python service has `uv.lock`. CI runs `npm audit --omit=dev --audit-level=high` for the Node packages. `.gitignore` excludes `.env` and `.env.*` while permitting `.env.example`; server and AI Docker ignore files also exclude env files. AI weights are mounted read-only and excluded from the image.
+- The trained model weights are present locally as `Ai-service/Model/best.pt` (~190 MB), but the documented deployment mounts them at runtime rather than baking them into the image.
+
+### Gaps to carry into release readiness
+
+- The model card's CubiCasa5k license uncertainty from Step 5 remains the principal asset provenance gate. Keep the model unavailable for commercial use until provenance/permissions are verified and documented.
+- CI's dependency audit covers shipped Node dependencies only. There is no Python vulnerability audit, container image scan, SBOM artifact, or automated secret scan visible in the workflow/config reviewed. Lockfiles and image separation reduce drift, but do not replace these release controls.
+- No Git command was run, so this audit did not inspect repository index/history to prove whether any ignored local env file was ever committed. Ignore rules were reviewed, and secret values were not opened or copied into this report.
+
+### Step 6 outcome
+
+Asset crediting and lockfile discipline are in place. Model-data provenance and broader software supply-chain scanning remain release-readiness work. Step 6 is complete; Step 7 is in progress.
+
+| Date | Step | Result |
+|---|---|---|
+| 2026-12-01 | 6 | Reviewed furniture/texture/decoder credits, catalog validation, lockfiles, CI audits, env ignore rules, and AI weight handling. |
+
+## Step 7 — operations and scalability
+
+### Strengths verified
+
+- The server has `/live` and database-backed `/ready`, validated startup configuration, structured request IDs/logging, optional scrubbed Sentry reporting, a retained security audit log with daily purge, graceful worker stop, and health checks in the local Docker stack.
+- The PostgreSQL job queue uses atomic `FOR UPDATE SKIP LOCKED` claims, renewable-by-lease ownership, bounded retry/backoff, and transactionally commits job completion with import side effects. The schema has queue-oriented indexes. It can be run by multiple worker processes without intentionally double-claiming the same job.
+- Private user uploads use a storage interface, expiring signed access, and local/R2 drivers. R2 is validated when selected. Rate limiting supports a shared Redis store with timeout and per-process fallback; production requires rate limiting to be on. CI serializes tests that share the DB.
+- Product-plan P7 already names the launch architecture: managed API/static client, production DB, R2, named AI tunnel, quotas, email verification, legal pages, confirmed backups/restore, error tracking, and uptime monitoring.
+
+### Finding H-08 — project and job lists are unpaginated (Medium)
+
+- `GET /api/projects` fetches every project for the signed-in user, then signs every stored floor-plan URL before returning the response. `GET /api/jobs` likewise returns every matching job. Neither query has a limit/cursor, and both request schemas have no pagination fields.
+- Response size, database work, and URL-signing work grow with a user's full history. This is manageable for early use but creates avoidable latency/memory growth as accounts accumulate projects and jobs.
+- Evidence: `server/controllers/projectController.ts` `getProjects`; `server/controllers/jobController.ts` `getJobs`; `server/schemas/jobs.ts`; `Project`/`Job` indexes in `server/prisma/schema.prisma`.
+- Suggested remediation: add stable cursor pagination and client continuation/loading behavior; retain owner filters and order by an indexed stable key. No change made in this audit.
+
+### Finding H-09 — multi-instance production behavior is not enforced by configuration (Medium, deployment-dependent)
+
+- `RATE_LIMIT_STORE` defaults to `memory`, and production validation only requires `RATE_LIMIT=on`; multiple API instances can therefore each enforce an independent limit. The code supports Redis, but production startup does not require it for multi-instance deployments.
+- `STORAGE_DRIVER` defaults to `local` and production validation does not require R2. Local disk can be appropriate for a durable single host, but uploaded files are not shared between API instances and can disappear when an ephemeral host is replaced. The compose volume is for local parity, not an asserted production volume.
+- Evidence: `server/config/env.ts`; `server/services/rateLimitStore.ts`; `server/services/storage/index.ts`; P7 deployment requirements in `docs/plans/product-plan.md`.
+- Suggested remediation: document supported deployment topologies and fail production startup unless the selected topology has shared rate limits and durable/shared file storage (or explicitly constrain it to one durable instance). No change made in this audit.
+
+### Operational readiness gaps (not yet verified in a live deployment)
+
+- No server/API load-test harness was found; the `client/perf` suite measures 3D rendering and interaction stability, not concurrent API/database/user load. No capacity target or SLO is documented for ordinary API use, the DB-backed job queue, or the one-at-a-time AI inference process.
+- The P7 checklist is not marked complete in current plans. This repo review cannot verify production secrets, email delivery, DNS/domain, deployed Sentry configuration, actual Neon backup/PITR settings, restore drills, or AI tunnel uptime. The API `/ready` checks PostgreSQL only; AI availability is surfaced separately and queued jobs retry on failures.
+- Product quotas (e.g. detections per user/day), onboarding, legal/trust pages, and confirmed recovery procedures are future launch work. Rate limits are abuse controls, not per-user product quotas.
+
+### Step 7 outcome
+
+The code has useful single-service and worker reliability controls, but a production topology, capacity target, and recovery proof are not established by repository evidence. H-08 and H-09 are recorded; Step 7 is complete and Step 8 verification is in progress.
+
+| Date | Step | Result |
+|---|---|---|
+| 2026-12-01 | 7 | Reviewed deployment/runtime, worker/DB, storage/rate-limit scaling, monitoring/recovery, and list endpoint behavior; recorded H-08/H-09 and P7 readiness gaps. |

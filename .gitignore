@@ -71,3 +71,5 @@ test-results/
 new_folder/
 # 3D measurements (client/perf, npm run perf:*): local results, not committed.
 client/perf/results/
+# Asset pipeline (server: npm run catalog:build): downloads and built models, not committed.
+server/catalog-work/

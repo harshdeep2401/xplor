@@ -26,8 +26,10 @@ export default tseslint.config(
       'src/**/*.{ts,tsx}',
       'e2e/**/*.ts',
       'perf/**/*.ts',
+      'catalog/**/*.ts',
       'playwright.config.ts',
       'playwright.perf.config.ts',
+      'playwright.catalog.config.ts',
     ],
     languageOptions: {
       globals: globals.browser,
@@ -70,13 +72,13 @@ export default tseslint.config(
   },
   {
     // Tests spy on and assert about console output.
-    files: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'e2e/**', 'perf/**'],
+    files: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'e2e/**', 'perf/**', 'catalog/**'],
     rules: { 'no-console': 'off' },
   },
   {
     // Playwright fixtures hand values over with a function named `use`,
     // which isn't React's use() hook.
-    files: ['e2e/**', 'perf/**'],
+    files: ['e2e/**', 'perf/**', 'catalog/**'],
     rules: { 'react-hooks/rules-of-hooks': 'off' },
   },
   {

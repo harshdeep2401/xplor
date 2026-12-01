@@ -4,3 +4,5 @@ public
 prisma/migrations
 coverage
 package-lock.json
+# The asset pipeline's downloads and output (npm run catalog:build).
+catalog-work

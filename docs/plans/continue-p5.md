@@ -4,8 +4,8 @@ If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §2 and §P5, `docs/plans/continue-p3.md` (method, budget per mode),
 then this file.
 
-**State (2026-12-01): questions answered (see "Answers"); P5.0 and P5.1 done; next P5.2
-(pipeline on 3 trial items).**
+**State (2026-12-01): questions answered (see "Answers"); P5.0, P5.1 and P5.2 done; next P5.3
+(sourcing, role by role).**
 
 Method (as in P1 to P3): measure first, change one thing, measure again, report with numbers and
 before / after screenshots, stop for review and commit after each step.
@@ -90,7 +90,7 @@ Stretch: 3+ styles, a materials library users can apply, "restyle room".
 |---|---|---|
 | P5.0 Measure | ✅ done 2026-11-30 (see "P5.0 results") | coverage per role (script), per-item size / triangles / textures of today's catalog, baseline download and load time |
 | P5.1 Loader + schema | ✅ done 2026-12-01 (see "P5.1 results") | Draco / KTX2 / meshopt in `models.ts`; per-item `author`, `license`, `sourceUrl`, `style` in the catalog and `Asset.metadata`; attributions page |
-| P5.2 Pipeline | not started | the repeatable script on 3 trial items, tested; thumbnails; per-item budget |
+| P5.2 Pipeline | ✅ done 2026-12-01 (see "P5.2 results") | the repeatable script on 3 trial items, tested; thumbnails; per-item budget |
 | P5.3 Sourcing | not started | curate items role by role, report gaps per role to the user |
 | P5.4 Styles | not started | style tags + material sets; project style; library filter; suggestions prefer the style |
 | P5.5 Restyle | not started | swap a room's / project's pieces for same-role pieces of a style, one `@xplor/home` command (one undo), same rules (no new conflict) |
@@ -194,7 +194,80 @@ is no such file until the P5.2 pipeline makes one; its trial items get an e2e lo
 upserted with credit and styles, 0 removed. Checked afterwards: `catalogInStep` on main is true and
 the credits list has one line (Kenney, 120 items).
 
-## Findings
+## P5.2 results (2026-12-01)
+
+Built:
+- **Sources file** `server/scripts/catalog-sources.json` (`scripts/pipeline/sources.ts`, Zod,
+  + tests): per item the facts a person decides (slug, name, category, room types, tags,
+  placement, styles, `hero`) and where the model comes from (`polyhaven` id, or a `file` that
+  must carry a credit); `fix.scale` / `fix.rotateY` for a model that needs a hand fix. Three
+  trial items: `sofa_02` (hero), `modern_arm_chair_01`, `modern_coffee_table_01` (needs
+  `rotateY: 90`, see below). Not seeded: the output waits for P5.3 / P5.6.
+- **Pipeline** `npm run catalog:build` (server, `scripts/buildCatalog.ts`): Poly Haven
+  download (`pipeline/polyhaven.ts`: public API, md5-checked, cached; credit = authors, CC0,
+  asset page; stated size in mm turned to our axes); the model step (`pipeline/model.ts`,
+  glTF-Transform 4.5): normalise (fix, base centre at the origin, node transforms baked into the
+  meshes), dedup / prune / join by material / weld, measure (mm), simplify only over the triangle
+  budget (meshoptimizer), KTX2 per texture kind, Draco; the budget (`pipeline/budget.ts`) and
+  the catalog entries + report (`pipeline/entries.ts`, checked with the catalog file's own Zod
+  schema, now exported from `services/catalogSeed.ts`). Output in `server/catalog-work/`
+  (gitignored; also kept out of the server's tsc / ESLint / Prettier).
+- **KTX2 without an external tool:** running the KTX-Software CLI unpacked from its installer
+  (as in P2) was refused by the session's permission check, so the pipeline uses `ktx2-encoder`
+  (MIT, Basis Universal as WASM, Apache-2.0) + `sharp` (decode / resize): plain npm, works on
+  any Windows PC. P2's `client/scripts/encode-textures.mjs` still uses the CLI (unchanged).
+- **Thumbnails + browser check** (client): `npm run catalog:thumbnails`
+  (`playwright.catalog.config.ts`, only the Vite dev server; `catalog/thumbnails.spec.ts`) opens
+  `catalog-thumbnail.html` (dev-only page, not in `dist/`) whose `editor/catalog/thumbnailPage.ts`
+  loads each GLB through the editor's `createModelLoader` and renders it with RoomEnvironment,
+  a sun and ACES from one fixed camera (`thumbnailView.ts`, + tests: 35° round from the front,
+  24° up, fitted to the bounding sphere), 512 px scaled to a 256 px WebP. The spec fails on any
+  page error or failed request, geometry not decoded, a texture not GPU-compressed, a size or
+  origin more than 5 mm off the catalog entry. **This is the browser check P5.1 left open:
+  Draco + KTX2 models load in Chrome through the editor's loader.**
+- Dependencies (server, dev only): `@gltf-transform/core` / `extensions` / `functions` 4.5.1,
+  `draco3dgltf` 1.5.9, `meshoptimizer` 1.3.0, `ktx2-encoder` 0.6.0, `sharp` 0.35.6; typings for
+  `draco3dgltf` in `server/types/`.
+
+Per-item budget, measured on the trial items: the texture side is now **per kind**
+(`TEXTURE_SIZE`): colour 1024 px (ETC1S), normal maps **512 px** (UASTC + RDO + Zstandard),
+roughness / metalness / AO **512 px** (ETC1S). Measured before choosing (sofa / armchair's two
+maps / table, kB):
+
+| map | 1024 px | 512 px |
+|---|---|---|
+| normal, UASTC (RDO 1) | 853 / 716 + 540 / 457 (~45 s each) | 240 / 184 + 161 / 112 (~12 s) |
+| normal, ETC1S q192 | 189 / 161 + 108 / 92 | |
+| roughness / AO, ETC1S | 170 / 163 + 106 / 144 | 62 / 56 + 37 / 55 |
+
+With every map at 1024 the sofa was 1,173 kB and the armchair 1,823 kB (over the 1 MB budget).
+Normal maps stay UASTC (ETC1S blocks show on normals, P2.3). The other budget numbers are
+unchanged (≤ 1 MB per file, median ≤ 512 kB, ≤ 20k / 50k triangles, ≤ 3 materials).
+
+Trial items (`catalog-work/out/report.md`; `npm run catalog:build` 1 min 20 s for the three,
+downloads cached):
+
+| item | size (m) | GLB | triangles | draw calls | textures (KTX2) | preview |
+|---|---|---|---|---|---|---|
+| sofa-tufted-leather (hero) | 1.81 × 0.71 × 0.82 | 453 kB | 2,728 | 1 | 436 kB (3) | 5 kB |
+| armchair-oak-leather | 0.82 × 1.02 × 0.99 | 735 kB | 8,916 | 2 | 700 kB (6) | 7 kB |
+| coffee-table-stone | 1.20 × 0.39 × 0.60 | 331 kB | 4,504 | 1 | 313 kB (3) | 6 kB |
+
+Total 1.5 MB, median 453 kB: every item fits. In Chrome: 3/3, 6/6 and 3/3 textures
+GPU-compressed, sizes within 5 mm of the measured ones, origin at the base centre, no page
+errors. Geometry (Draco) is 17 to 35 kB, ~5 % of each file: textures are nearly the whole cost (Kenney today: 11 kB median,
+no textures). Previews: same camera for every item, transparent background (looked at by eye:
+textures right, fronts toward the camera).
+
+Checks: server `npm run check` 297 passed + 5 skipped / 44 files (P5.1: 268 + 5 / 40; the
+pipeline's 29 tests are new: model 12, budget + entries 8, Poly Haven 5, sources 4 — the server's coverage
+floors cover `services/` etc., not `scripts/`); client `npm run check` 323 tests / 50 files (P5.1:
+319 / 49), coverage 99.31 / 94.28 / 99.25 / 99.82 (P5.1: 99.3 / 94.28 / 99.25 / 99.82);
+`npm run build` OK, neither the thumbnail page nor its code nor the 3D probe in `dist/`;
+`npm run e2e` 32/32 (6.4 min), every baseline matched unchanged (no product code changed);
+`npm run catalog:build` on the 3 items, exit 0. Not run: `@xplor/home` (unchanged), `perf:*`
+(the editor's scene is unchanged: real models first enter it in P5.3 / P5.6).
+
 
 - **The catalog licence is per file, not per item** (`source` / `license` at the top of
   `furniture-catalog.json`, copied into each `Asset.metadata`): P5.1 adds per-item author,
@@ -203,3 +276,24 @@ the credits list has one line (Kenney, 120 items).
   suggested; and no sideboard for dining rooms. Fill with P5.3 (or tag existing items).
 - The wardrobe role is filled by a closed bookcase (`bookcaseClosedDoors`): a real wardrobe is a
   sourcing priority.
+
+- **Poly Haven has no modern or Scandinavian sofa (P5.2).** Its 85 furniture models hold five
+  sofas, all vintage / classic (gothic, tufted Victorian leather, Chinese, painted wood). The
+  trial sofa is marked `modern` only to exercise the pipeline; its style is decided in P5.4.
+  Modern sofas, beds and wardrobes will need other sources (CC-BY, e.g. Sketchfab, via the
+  `file` source with a credit): expect that in P5.3's gap report.
+- **The size check caught a turned model.** `modern_coffee_table_01`'s glTF has its long side
+  along z while Poly Haven states it along x, so it would stand sideways in front of a sofa
+  (the coffee-table role faces the sofa). The pipeline reports "turned 90° from the source's
+  size" until the item has a `fix.rotateY`; with `rotateY: 90` the long side is across.
+- **Single-colour textures become material colours.** glTF-Transform's `prune` replaces a
+  texture of one colour by the material's factor (a free saving); two identical images are
+  merged by `dedup`. Found by the tests, not a problem.
+- **A test caught a dual-package trap:** loading `KHRTextureBasisu` with `import()` while the
+  writer used the static import gave two copies of the class under Vitest, and the file didn't
+  declare `KHR_texture_basisu`. One static import now.
+- Building is dominated by UASTC encoding (~12 s per 512 px normal map; ~45 s at 1024). 80
+  items ≈ 25 to 30 min, downloads cached. Rebuilding only changed items (`--only <slug>`) is
+  enough for now; a build cache keyed on the source's md5 could come later if it hurts.
+- Headless Chrome on this PC logs ANGLE shader-compiler warnings (X4122) for three's shaders:
+  harmless; the thumbnail check fails on errors only.

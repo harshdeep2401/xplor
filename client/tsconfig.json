@@ -24,5 +24,13 @@
 
     "allowJs": false
   },
-  "include": ["src", "e2e", "perf", "playwright.config.ts", "playwright.perf.config.ts"]
+  "include": [
+    "src",
+    "e2e",
+    "perf",
+    "catalog",
+    "playwright.config.ts",
+    "playwright.perf.config.ts",
+    "playwright.catalog.config.ts"
+  ]
 }

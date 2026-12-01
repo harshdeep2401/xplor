@@ -39,6 +39,8 @@ export default mergeConfig(
           'src/editor/home3d/**/*.ts',
           // Walk mode's state: keys, looking, moving with collision (P3.2).
           'src/editor/walk/**/*.ts',
+          // The catalog thumbnails' camera (P5.2); the page that renders is WebGL.
+          'src/editor/catalog/thumbnailView.ts',
           // The 2D editor's pure tools, and its hooks that hold no Konva.
           'src/editor/plan2d/**/*.ts',
           'src/pages/editor2d/useSelection.ts',

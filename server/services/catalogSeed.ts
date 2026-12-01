@@ -14,7 +14,7 @@ import {
   type AssetMetadata,
 } from './catalog'
 
-const catalogItemSchema = z.object({
+export const catalogItemSchema = z.object({
   slug: z.string().regex(/^[A-Za-z0-9-]+$/, 'slug must be letters, digits and dashes'),
   name: z.string().min(1),
   category: z.string().min(1),
@@ -30,7 +30,7 @@ const catalogItemSchema = z.object({
   styles: z.array(z.enum(STYLES)).min(1).optional(),
 })
 
-const catalogSchema = z.object({
+export const catalogSchema = z.object({
   // Asset ids are "<source>-<slug>"; seeding owns every row of its source.
   source: z.string().regex(/^[a-z0-9-]+$/),
   // Defaults for every item (a kit from one author, in one style).

@@ -5,7 +5,9 @@ import tseslint from 'typescript-eslint'
 import prettier from 'eslint-config-prettier'
 
 export default tseslint.config(
-  { ignores: ['node_modules', 'uploads', 'public', 'coverage', 'prisma/migrations'] },
+  {
+    ignores: ['node_modules', 'uploads', 'public', 'coverage', 'prisma/migrations', 'catalog-work'],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

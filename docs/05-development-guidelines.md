@@ -595,6 +595,25 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     KTX2 textures (Basis transcoder in `client/public/basis/`; both copies of three's own, kept
     byte-equal by tests). `npm run catalog:report` (server) reports role coverage and each
     model's size / triangles / textures.
+  - **Asset pipeline** (P5.2). Realistic models are built, never hand-edited: list each one in
+    `server/scripts/catalog-sources.json` (Poly Haven id, or a file plus its credit; name, room
+    types, tags, styles; `hero` for sofas / beds; `fix.scale` / `fix.rotateY` only when the
+    model needs it) and run `npm run catalog:build` (server; `-- --only <slug>`,
+    `--no-thumbnails`). It downloads (cached, md5-checked), normalises with glTF-Transform
+    (metres, front toward +z, origin at the base centre, node transforms baked), joins meshes
+    by material, measures the size, simplifies only over the triangle budget, encodes textures
+    to KTX2 with `ktx2-encoder` (Basis as WASM, no external tool; colour 1024 px ETC1S, normal
+    maps 512 px UASTC, roughness / metalness / AO 512 px ETC1S: `TEXTURE_SIZE`) and compresses
+    geometry with Draco. Then the client's `npm run catalog:thumbnails` (Playwright, dev-only
+    page `catalog-thumbnail.html`) loads each GLB through the editor's own loader in Chrome,
+    checks it (geometry decoded, every texture GPU-compressed, size and origin as measured, no
+    page errors) and saves a 256 px WebP from one fixed camera (`editor/catalog/thumbnailView.ts`).
+    Output in `server/catalog-work/out/` (not committed): models, previews, `catalog.json` (the
+    catalog file's shape, Zod-checked) and `report.md` against the budget
+    (`scripts/pipeline/budget.ts`: ≤ 1 MB per file, median ≤ 512 kB, ≤ 20k triangles or 50k
+    for a hero, ≤ 1024 px textures, ≤ 3 materials). The size is also compared with the one
+    Poly Haven states; a footprint turned 90° from it is reported until the item has a
+    `fix.rotateY`. The command exits 1 on any failure or excess.
   - **One editor page, two views** (H4). `/editor/:projectId` (`pages/EditorPage.tsx`) loads the
     document once (`useHomeDocument` + `useProjectHome`) and shows `pages/Editor2D` or
     `pages/Editor3D` with a 2D / 3D switch in the top bar (`components/Editor/ViewToggle`): one
