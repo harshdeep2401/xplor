@@ -50,6 +50,8 @@ import { QUALITY } from '../editor/scene/lighting'
 import { WalkSession } from '../editor/walk/walkSession'
 import { roomTypeName } from '../services/suggestions'
 import type { EditorViewProps } from './EditorPage'
+import { useRestyle } from './home/useRestyle'
+import RestylePanel from '../components/Editor/RestylePanel'
 
 const EditorCanvas = lazy(() => import('../components/Editor/EditorCanvas'))
 // Light, shadows and ambient occlusion (with the post-processing library).
@@ -74,6 +76,7 @@ export default function Editor3D({
   // drawn (a handle drag in progress included).
   const level = editor.doc.levels[0]
   const area = useMemo(() => editingArea(level), [level])
+  const restyle = useRestyle({ projectId, doc: editor.doc, levelId: level.id, dispatch })
   const scene = useHomeScene()
   const [quality, setQuality] = useRenderQuality()
   useEffect(() => scene.setLightShadows(QUALITY[quality].lightShadows), [scene, quality])
@@ -229,6 +232,9 @@ export default function Editor3D({
             selectedId={handlesKind ? selectedId : null}
             style={editor.doc.style}
             onStyleChange={(style) => run({ type: 'setStyle', style })}
+            restyle={
+              <RestylePanel level={level} projectStyle={editor.doc.style} restyle={restyle} />
+            }
           />
         )}
 

@@ -1,5 +1,5 @@
 // A project's files (GLB snapshots, imported models and textures) and the
-// furniture suggestions for its home.
+// furniture suggestions and restyles for its home.
 import fs from 'fs'
 import path from 'path'
 import type { HomeV1 } from '@xplor/home'
@@ -191,6 +191,70 @@ describe('POST /api/projects/:id/suggestions', () => {
       .post(`/api/projects/${projectId}/suggestions`)
       .set(other.auth)
       .send({ home })
+      .expect(404)
+  })
+})
+
+describe('POST /api/projects/:id/restyle', () => {
+  test("plans a restyle: the test catalog has no modern sofa, so it is kept; the home's style is set", async () => {
+    const user = await signUp()
+    const { projectId, home } = await planProject(user)
+    const res = await api()
+      .post(`/api/projects/${projectId}/restyle`)
+      .set(user.auth)
+      .send({ home: withSofa(home), style: 'modern' })
+      .expect(200)
+    expect(res.body).toEqual({
+      command: { type: 'batch', commands: [{ type: 'setStyle', style: 'modern' }] },
+      swapped: [],
+      kept: [{ itemId: 'sofa-1', name: 'Sofa', role: 'sofa', reason: 'noMatch' }],
+      alreadyInStyle: 0,
+    })
+  })
+
+  test('one room: no style change; a piece already in the style is counted', async () => {
+    const user = await signUp()
+    const { projectId, home } = await planProject(user)
+    const all = await api()
+      .post(`/api/projects/${projectId}/suggestions`)
+      .set(user.auth)
+      .send({ home })
+      .expect(200)
+    const living = all.body.rooms.find((r: { type: string }) => r.type === 'living')
+    const res = await api()
+      .post(`/api/projects/${projectId}/restyle`)
+      .set(user.auth)
+      .send({ home: withSofa(home), style: 'simple', roomId: living.roomId })
+      .expect(200)
+    expect(res.body).toEqual({ command: null, swapped: [], kept: [], alreadyInStyle: 1 })
+  })
+
+  test('validates the style, the room and the owner', async () => {
+    const owner = await signUp()
+    const other = await signUp()
+    const { projectId, home } = await planProject(owner)
+    const bad = await api()
+      .post(`/api/projects/${projectId}/restyle`)
+      .set(owner.auth)
+      .send({ home, style: 'baroque' })
+      .expect(400)
+    expect(errorOf(bad).code).toBe('VALIDATION_FAILED')
+    const room = await api()
+      .post(`/api/projects/${projectId}/restyle`)
+      .set(owner.auth)
+      .send({ home, style: 'modern', roomId: 'room-99' })
+      .expect(404)
+    expect(errorOf(room).code).toBe('ROOM_NOT_FOUND')
+    const level = await api()
+      .post(`/api/projects/${projectId}/restyle`)
+      .set(owner.auth)
+      .send({ home, style: 'modern', levelId: 'nope' })
+      .expect(404)
+    expect(errorOf(level).code).toBe('LEVEL_NOT_FOUND')
+    await api()
+      .post(`/api/projects/${projectId}/restyle`)
+      .set(other.auth)
+      .send({ home, style: 'modern' })
       .expect(404)
   })
 })

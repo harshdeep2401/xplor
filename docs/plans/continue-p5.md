@@ -4,9 +4,11 @@ If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §2 and §P5, `docs/plans/continue-p3.md` (method, budget per mode),
 then this file.
 
-**State (2026-12-01): P5.0 to P5.4 done. P5.3 built 95 realistic items (37 Poly Haven, 58
+**State (2026-12-01): P5.0 to P5.5 done. P5.3 built 95 realistic items (37 Poly Haven, 58
 Sketchfab); P5.4 added the project style (home-v1 `style`), the library filter, style-first
-suggestions and a floor + wall-paint set per style. Next: P5.5 (restyle).**
+suggestions and a floor + wall-paint set per style; P5.5 added restyle (one room or the whole
+project, one undo step, kept pieces reported). Next: P5.6 (catalog on R2, seeding, budget with
+real models, full DoD).**
 
 Method (as in P1 to P3): measure first, change one thing, measure again, report with numbers and
 before / after screenshots, stop for review and commit after each step.
@@ -112,7 +114,9 @@ Answers for P5.5 (user, 2026-12-01):
 14. **One undo step** for the whole restyle.
 15. **Restyling the whole project also sets its style** (floors and paint change too);
     restyling one room leaves the project style as it is.
-16. Open: what happens to a piece whose new version doesn't fit (asked again 2026-12-01).
+16. **A piece whose new version doesn't fit (or has no match in the style) stays as it is and
+    is reported** after the restyle (e.g. "2 pieces kept: Sofa (no room for the modern one), Bed
+    (no modern bed)"). Nothing is moved to another spot.
 
 ## Steps (each ends in a stop for review and commit)
 
@@ -123,7 +127,7 @@ Answers for P5.5 (user, 2026-12-01):
 | P5.2 Pipeline | ✅ done 2026-12-01 (see "P5.2 results") | the repeatable script on 3 trial items, tested; thumbnails; per-item budget |
 | P5.3 Sourcing | ✅ done 2026-12-01 (see "P5.3 results") | curate items role by role, report gaps per role to the user |
 | P5.4 Styles | ✅ done 2026-12-01 (see "P5.4 results") | style tags + material sets; project style; library filter; suggestions prefer the style |
-| P5.5 Restyle | not started | swap a room's / project's pieces for same-role pieces of a style, one `@xplor/home` command (one undo), same rules (no new conflict) |
+| P5.5 Restyle | ✅ done 2026-12-01 (see "P5.5 results") | swap a room's / project's pieces for same-role pieces of a style, one `@xplor/home` command (one undo), same rules (no new conflict) |
 | P5.6 Storage, budget, done | not started | catalog on R2 (public URL); budget per mode with real models; full DoD; docs |
 
 ## P5.0 results (2026-11-30)
@@ -483,7 +487,68 @@ no picture), budget unchanged (overview 104 draw calls / 4,061 triangles, dollho
 in the perf scenes; P5.6 measures real models per mode), `db:check-migrations` (no schema
 change). Nothing seeded.
 
+## P5.5 results (2026-12-01)
+
+Built:
+- **Planner** `server/services/restyle.ts` `planRestyle` (pure, + 9 tests), answers 13 to 16:
+  - a piece is from the catalog by its `catalogId`, else by its model file (`source` =
+    catalog `fileUrl`: migrated projects' pieces may have no `catalogId`); imported models and
+    shapes are never touched;
+  - its job is its recommender role (the first role of its room's kit it fills, else the
+    first role anywhere); the new version is the style's piece for that role **closest in
+    width + depth**, of that room type when the style has one, else any room type;
+  - the new piece keeps the old one's id (selection stays), spot and turn, at its catalog size
+    (scale 1); back-to-wall roles (wall / above / beside) keep the back edge, so a deeper bed
+    doesn't go into the wall; the rest keep their centre; whatever stood on it (bottom within
+    2 cm of its top) moves with its new top (the lamp on a taller nightstand);
+  - pieces are done anchors first (kit order), each swap checked with `applyHomeCommand` on
+    the home so far (no new conflict), plus "not shifted by the area rule" and "still in its
+    room"; if it fails the next candidate is tried; none fits = **kept, "no room"**; the style
+    has none for the role (or the piece fills no role, e.g. a pillow) = **kept, "no match"**;
+  - the answer is ONE batch command (remove + add per piece, the lifts; `setStyle` too for the
+    whole project, answer 15), or null when nothing changes; plus `swapped`, `kept` and
+    `alreadyInStyle`.
+- **API** `POST /api/projects/:id/restyle` (`controllers/restyleController.ts`, body
+  `restyleBody`: home, style, optional roomId / levelId; 404 `ROOM_NOT_FOUND` /
+  `LEVEL_NOT_FOUND`; owner only). Nothing is stored: the editor applies the command and
+  autosaves (+ 3 integration tests).
+- **Client:** `components/Editor/RestylePanel` ("Restyle furniture": Where = Whole project or
+  a room of the level, To = a style, starting on the project style or Modern; Restyle button;
+  the report under it) under the project style in both views; `pages/home/useRestyle` (fetch,
+  dispatch the one command (the rules check it again, so an edit made meanwhile can't sneak
+  past), report or toast); `services/restyle.ts` `restyleMessage` ("Restyled 3 pieces. 2
+  pieces kept: Sofa (no room for the modern one), Bed (no modern bed).", five names then "and
+  N more"; "Every piece is already modern."). + 6 tests.
+- **e2e** `restyle.spec.ts`: realism scene in 3D, whole project to Modern → every piece kept
+  (no modern piece in the e2e catalog), project style Modern and stored, pieces unchanged;
+  Ctrl+Z → no style, stored; in 2D one room to Simple → "Every piece is already simple.", the
+  project style stays.
+
+Looked at by eye (screenshots from a throwaway spec, not kept): the panel sits under "Project
+style" in the 3D toolbar and the 2D furniture panel; the report wraps in the panel.
+
+Checks: server `npm run check` 327 passed + 5 skipped / 46 files (P5.4: 315 + 5 / 45; restyle
+unit 9, integration 3); client `npm run check` 332 tests / 52 files (P5.4: 326 / 50), coverage
+99.35 / 94.75 / 99.3 / 99.83 (P5.4: 99.32 / 94.48 / 99.27 / 99.82); `npm run build` OK (Editor3D
+232 kB, Editor2D 342 kB); `npm run e2e` 35/35 (8.0 min; P5.4: 34), every look / walk / dollhouse / style baseline
+matched unchanged (no scene change). Not run: `@xplor/home` check (unchanged),
+`perf:*` (no scene change), `db:check-migrations` (no schema change). Nothing seeded.
+
+**Not verified yet: a real swap in the browser.** The test and main databases hold the Kenney
+kit only, so in e2e (and for the user today) a restyle to modern / Scandinavian / classic keeps
+every piece with "no … match". The swaps are covered by the planner's unit tests (fake
+catalog) and the client test (a served plan applied as one step). P5.6 seeds the realistic
+items; a swap e2e belongs there.
+
 ## Findings
+
+- **P5.5: a restyle is planned on the home as sent.** An edit made while the plan is on its
+  way is checked again on apply: if the plan no longer fits, the rules refuse it whole (a
+  toast) and nothing changes; restyling again works.
+- **P5.5: a swapped piece loses its own colour / texture and scale** (the new piece comes at
+  its catalog size and materials), which is the point of a restyle; undo brings them back.
+- **P5.5: the report stays in the view where the restyle ran** (each view has its own panel
+  state); the change itself is in the document, so both views show it.
 
 - **P5.4: the filter shows "No modern pieces yet."** until the realistic items are seeded
   (P5.6): today's database holds the Kenney kit only (`simple`). Suggestions in a styled

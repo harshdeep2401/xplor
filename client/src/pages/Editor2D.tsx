@@ -31,6 +31,8 @@ import { useExportPng } from './editor2d/useExportPng'
 import { useTraceImage } from './editor2d/useTraceImage'
 import { planViewOf, stageToBoard } from './editor2d/planView'
 import { assetFromDrag, useAddFurniture } from './home/useAddFurniture'
+import { useRestyle } from './home/useRestyle'
+import RestylePanel from '../components/Editor/RestylePanel'
 import type { Tool } from './editor2d/types'
 import '../styles/editor.css'
 
@@ -38,6 +40,7 @@ import '../styles/editor.css'
 Konva.dragDistance = 5
 
 function Editor2D({
+  projectId,
   project,
   editor,
   saveStatus,
@@ -54,6 +57,7 @@ function Editor2D({
   const shownLevel = editor.shown.levels[0]
 
   const selection = useSelection({ level, dispatch })
+  const restyle = useRestyle({ projectId, doc: editor.doc, levelId: level.id, dispatch })
   const { run } = selection
   const view = useMemo(
     () =>
@@ -241,6 +245,9 @@ function Editor2D({
               const result = dispatch({ type: 'setStyle', style })
               if (!result.ok) toast.error(result.reason, { id: 'edit-rejected' })
             }}
+            restyle={
+              <RestylePanel level={level} projectStyle={editor.doc.style} restyle={restyle} />
+            }
           />
         </ToolPalette>
 

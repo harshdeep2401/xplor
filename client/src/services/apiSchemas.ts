@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { homeSchema } from '@xplor/home'
+import { homeCommandSchema, homeSchema } from '@xplor/home'
 import type { Vec3 } from '@xplor/home'
 
 // Shapes of the API responses the editors depend on, checked when they arrive.
@@ -82,6 +82,25 @@ export const suggestionsResponse = z.object({
   recommender: z.string(),
   rooms: z.array(roomSuggestionsSchema),
 })
+
+// POST /api/projects/:id/restyle (P5.5). Mirrors server/services/restyle.ts
+// (RestylePlan): the whole restyle as one command (one undo step), or null.
+export const restyleResponse = z.object({
+  command: homeCommandSchema.nullable(),
+  swapped: z.array(
+    z.object({ itemId: z.string(), from: z.string(), to: z.string(), role: z.string() }),
+  ),
+  kept: z.array(
+    z.object({
+      itemId: z.string(),
+      name: z.string(),
+      role: z.string().nullable(),
+      reason: z.enum(['noMatch', 'noRoom']),
+    }),
+  ),
+  alreadyInStyle: z.number(),
+})
+export type RestylePlan = z.infer<typeof restyleResponse>
 
 // GET /api/projects/:id/document: the project's home-v1 (F9), the version to
 // save against, the view it opens in, and whether it was built from the old

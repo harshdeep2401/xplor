@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { HomeV1 } from '@xplor/home'
+import { STYLES, type HomeV1 } from '@xplor/home'
 import { validateHomeV1 } from '../services/converter'
 import { contract } from './common'
 import { DXF_UNITS } from '../services/dxf/summary'
@@ -33,6 +33,16 @@ export const suggestionsBody = z.object({
   limit: z.number().int().min(1).max(20).optional(),
 })
 export type SuggestionsBody = z.infer<typeof suggestionsBody>
+
+// POST /api/projects/:id/restyle (P5.5): the home as it is now, the style to
+// restyle to, and one room (an id from levelRooms of levelId) or the whole home.
+export const restyleBody = z.object({
+  home: contract<HomeV1>(validateHomeV1, 'home-v1'),
+  style: z.enum(STYLES, { error: `Style must be one of ${STYLES.join(', ')}.` }),
+  roomId: z.string().min(1).max(64).optional(),
+  levelId: z.string().min(1).max(200).optional(),
+})
+export type RestyleBody = z.infer<typeof restyleBody>
 
 // PUT /api/projects/:id/document: the whole home, and the version it was loaded at.
 export const saveDocumentBody = z.object({

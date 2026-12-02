@@ -227,6 +227,7 @@ in place.
 │   ├── PUT    /:id/view               (the view the project opens in: 2d | 3d)
 │   ├── POST   /:id/upload-floor-plan  (image stored; detection runs as a job)
 │   ├── POST   /:id/suggestions        (furniture for each room of a home-v1)
+│   ├── POST   /:id/restyle            (plan: a room's / the home's furniture in one style)
 │   ├── POST   /:id/files              (models and textures imported in 3D)
 │   └── POST|GET /:id/glb              (GLB snapshots of the 3D view)
 ├── /jobs

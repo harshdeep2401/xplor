@@ -33,6 +33,8 @@ type ToolbarProps = {
   // The project's style (P5.4), above the furniture library.
   style: Style | undefined
   onStyleChange: (style: Style | null) => void
+  // The restyle controls (P5.5), under the style.
+  restyle?: ReactNode
 }
 
 function Section({
@@ -66,6 +68,7 @@ const Toolbar: FC<ToolbarProps> = ({
   selectedId,
   style,
   onStyleChange,
+  restyle,
 }) => {
   // Filters the furniture list below.
   const [query, setQuery] = useState('')
@@ -143,6 +146,7 @@ const Toolbar: FC<ToolbarProps> = ({
 
         <Section title="Furniture" icon={<Armchair className="h-4 w-4" />}>
           <StylePicker style={style} onChange={onStyleChange} />
+          {restyle}
           <p className="mb-2 text-xs text-muted">Drag an item into the scene.</p>
           <AssetList query={query} style={style} />
         </Section>

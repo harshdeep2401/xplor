@@ -641,6 +641,18 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     (`editor/scene/surfaceLibrary.ts`), so a project downloads its own style's floor only. Style
     floors are encoded with `npm run textures:encode` (server, `scripts/encodeSurfaces.ts`,
     credits in `client/public/textures/LICENSES.md`).
+  - **Restyle** (P5.5). "Restyle furniture" under the project style in both views
+    (`components/Editor/RestylePanel`, hook `pages/home/useRestyle`): one room or the whole
+    project, to one style. The server plans it (`POST /api/projects/:id/restyle`,
+    `services/restyle.ts` `planRestyle`, pure): each catalog piece (by `catalogId`, else by its
+    model file) gets its recommender role; its new version is that style's piece for the role
+    closest in width + depth (the room type's first). It takes the old spot, turn and id;
+    back-to-wall roles keep the back edge, the rest the centre; what stood on it follows its new
+    top. Each swap must pass `applyHomeCommand`, stay where it was put and stay in its room,
+    else the next candidate; none fits = the piece stays and is reported ("no room"), the style
+    has none = "no match". The answer is ONE batch command (one undo step; the whole project
+    also gets `setStyle`), the swapped and kept lists and a count already in the style; the
+    client re-checks the command on apply. Imported models and shapes are never touched.
   - **One editor page, two views** (H4). `/editor/:projectId` (`pages/EditorPage.tsx`) loads the
     document once (`useHomeDocument` + `useProjectHome`) and shows `pages/Editor2D` or
     `pages/Editor3D` with a 2D / 3D switch in the top bar (`components/Editor/ViewToggle`): one

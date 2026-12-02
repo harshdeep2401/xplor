@@ -120,7 +120,8 @@ asset pipeline (`npm run catalog:build`) and P5.3 sourcing done 2026-12-01: 95 i
 Haven + Sketchfab, not seeded yet (style `classic` added; Sketchfab fetched once with
 `SKETCHFAB_API_TOKEN`, never a runtime dependency); P5.4 styles done 2026-12-01 (home-v1
 `style` + `setStyle`, library filter, style-first suggestions, floor + wall paint per style);
-next P5.5 restyle). The Progress table in
+P5.5 restyle done 2026-12-01 (`POST /:id/restyle` plans one batch command, one undo; kept
+pieces reported); next P5.6 R2 + seeding + budget). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).

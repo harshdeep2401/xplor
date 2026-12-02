@@ -16,6 +16,7 @@ import {
 } from '../middleware/uploadMiddleware'
 import { storeGlb, getLatestGlb, uploadProjectFile } from '../controllers/projectFilesController'
 import { suggestFurniture } from '../controllers/suggestionController'
+import { restyleFurniture } from '../controllers/restyleController'
 import { getDocument, saveDocument, setView } from '../controllers/homeController'
 import { importDxf } from '../controllers/dxfController'
 
@@ -25,6 +26,7 @@ import { idParams } from '../schemas/common'
 import {
   createProjectBody,
   importDxfBody,
+  restyleBody,
   saveDocumentBody,
   setViewBody,
   suggestionsBody,
@@ -70,5 +72,6 @@ router.post(
   uploadProjectFile,
 )
 router.post('/:id/suggestions', validate({ body: suggestionsBody }), suggestFurniture)
+router.post('/:id/restyle', validate({ body: restyleBody }), restyleFurniture)
 
 export default router
