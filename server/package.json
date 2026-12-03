@@ -28,7 +28,8 @@
     "db:check-migrations": "tsx scripts/checkMigrations.ts",
     "contracts:types": "tsx scripts/contractTypes.ts",
     "user:role": "tsx scripts/setRole.ts",
-    "home:migrate": "tsx scripts/migrateHome.ts"
+    "home:migrate": "tsx scripts/migrateHome.ts",
+    "eval:suggestions": "tsx scripts/evalSuggestions.ts"
   },
   "keywords": [],
   "author": "",

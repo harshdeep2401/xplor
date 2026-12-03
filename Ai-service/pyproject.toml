@@ -101,10 +101,11 @@ disallow_any_generics = false
 
 # Coverage: `uv run pytest --cov` (scripts/check.py, CI). eval/evaluate.py is
 # the dataset runner (needs the labelled plans and Node), checked by running
-# it; its metrics (eval/metrics.py) are unit-tested.
+# it; its metrics (eval/metrics.py) are unit-tested. Same for eval/export_rooms.py
+# (P6.0; its per-plan facts, eval/rooms.py, are unit-tested).
 [tool.coverage.run]
 source = ["app", "eval"]
-omit = ["eval/evaluate.py"]
+omit = ["eval/evaluate.py", "eval/export_rooms.py"]
 branch = true
 
 [tool.coverage.report]

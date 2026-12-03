@@ -101,7 +101,7 @@ Pure logic lives in `client/src/editor/`, hooks in `client/src/pages/<area>/`, r
 `client/src/components/`. Tests: Vitest unit + integration (server, Supertest), RTL + MSW (client),
 Playwright e2e. Details in `docs/05`.
 
-## State (as of 2026-12-03)
+## State (as of 2026-12-04)
 
 **Foundations F1–F9 are done** (code committed through F9 H5). **P1 (accurate plan import,
 `docs/plans/product-plan.md` §P1): minimum done 2026-11-29** (eval on stored plans, wall clean-up,
@@ -124,7 +124,10 @@ P5.5 restyle done 2026-12-01 (`POST /:id/restyle` plans one batch command, one u
 pieces reported); P5.6 done 2026-12-03 (catalog on the public R2 bucket via
 `npm run catalog:publish`, both catalogs seeded in test DBs, default style `modern`, budget
 with real models inside the ceilings). **Main DB seeded with both catalogs 2026-12-03 (user's yes).**
-Next per the order: P6 suggestions v2). The Progress table in
+**Now: P6 suggestions v2** (§P6): live handoff **`docs/plans/continue-p6.md`** (user's answers
+2026-12-03: group card + singles, panel in 2D and 3D, never move existing pieces, metrics on the
+labelled test plans, v2 default once it beats v1; **order fixed by the user: P6, then P8, then P7**;
+P6.0 measure done 2026-12-04, v1 baseline in `server/scripts/suggestions-baseline.json`). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).

@@ -667,6 +667,20 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     has none = "no match". The answer is ONE batch command (one undo step; the whole project
     also gets `setStyle`), the swapped and kept lists and a count already in the style; the
     client re-checks the command on apply. Imported models and shapes are never touched.
+  - **Suggestions quality** is measured, not eyeballed (P6.0). `uv run python
+    eval/export_rooms.py --data D:/TrainXPLOR/data/processed/test` (Ai-service) exports each
+    labelled plan's oracle detection, named rooms and door widths (`eval/results/`, not
+    committed: the dataset's plans); `npm run eval:suggestions -- <rooms.json>` (server,
+    `scripts/evalSuggestions.ts`, pure parts in `evalSuggestionsFacts.ts`) imports each plan
+    through the real import at a scale set by its median door (0.9 m), names its rooms with
+    labels (largest room first), adds every suggestion one `addItems` command at a time as the
+    editor does, and measures the result with `services/recommender/layoutMetrics.ts`:
+    essentials per room type, refused adds and conflicts, doors and windows blocked, clearances
+    per role (in front, beside a bed, behind a chair; partner pieces allowed), doors a walker
+    can no longer pass through and pieces cut off from the home's main walkable floor (the
+    `@xplor/home` walker on a 0.1 m grid), and sofa ↔ TV facing. The summary is compared with
+    the committed `scripts/suggestions-baseline.json` (`--save-baseline` once a change is
+    accepted). Every recommender is measured with the same yardstick.
   - **One editor page, two views** (H4). `/editor/:projectId` (`pages/EditorPage.tsx`) loads the
     document once (`useHomeDocument` + `useProjectHome`) and shows `pages/Editor2D` or
     `pages/Editor3D` with a 2D / 3D switch in the top bar (`components/Editor/ViewToggle`): one

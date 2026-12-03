@@ -59,7 +59,6 @@ import hashlib
 import json
 import os
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -84,13 +83,12 @@ from app.services.detector import _detect_unet  # noqa: E402
 from app.services.vectorize import DOOR, WALL, WINDOW  # noqa: E402
 from app.services.wall_cleanup import DEFAULT_CONFIG, CleanupConfig  # noqa: E402
 from eval import metrics  # noqa: E402
+from eval.rooms import OUTDOOR  # noqa: E402
 from eval.truth import Truth, load_truth  # noqa: E402
 
 DETECTORS = ("opencv", "unet", "oracle")
 BASELINE = SERVICE_ROOT / "eval" / "baseline.json"
 SERVER = SERVICE_ROOT.parent / "server"
-# Terraces and balconies: labelled as rooms, but no walls close them.
-OUTDOOR = re.compile(r"outdoor", re.IGNORECASE)
 
 # Per-plan columns averaged into the summary, with their labels; the bold ones
 # are the headline numbers.
