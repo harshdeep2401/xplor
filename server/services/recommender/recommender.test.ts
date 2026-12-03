@@ -256,9 +256,13 @@ test('roomId filters; a room too small for a role is skipped, not forced', () =>
 })
 
 // P5.4: the home's style first, then the simple kit, then other styles.
-test('styleRank: the home style, then simple (or no style), then the rest', () => {
+test('styleRank: the home style (default modern), then simple (or no style), then the rest', () => {
   const item = (styles: CatalogItem['styles']) => ({ ...catalog[0], styles })
-  assert.equal(styleRank(item(['modern'])), 0, 'no home style: all equal')
+  // No home style (P5.6): ranked as the default style, modern.
+  assert.equal(styleRank(item(['modern'])), 0)
+  assert.equal(styleRank(item(['simple'])), 1)
+  assert.equal(styleRank(item([])), 1)
+  assert.equal(styleRank(item(['classic'])), 2)
   assert.equal(styleRank(item(['modern', 'scandinavian']), 'scandinavian'), 0)
   assert.equal(styleRank(item(['simple']), 'modern'), 1)
   assert.equal(styleRank(item([]), 'modern'), 1, 'rows seeded before P5.1 are Kenney')
@@ -278,7 +282,9 @@ test('suggestions prefer the home style, fall back to simple, then to other styl
   const bed = (style?: CatalogItem['styles'][number], items = all) =>
     byRole(only(ruleBasedRecommender.recommend({ scene, catalog: items, style })), 'bed')!
 
-  assert.equal(bed().item.id, 'kenney-bedDouble', 'no style: as before (catalog order)')
+  // No style: as the default style (modern), then the kit.
+  assert.equal(bed().item.id, 'modern-bed', 'no style: the default style first')
+  assert.equal(bed(undefined, kit).item.id, 'kenney-bedDouble', 'only the kit: as before')
   assert.equal(bed('modern').item.id, 'modern-bed')
   assert.equal(bed('classic').item.id, 'classic-bed')
   assert.equal(bed('simple').item.id, 'kenney-bedDouble')

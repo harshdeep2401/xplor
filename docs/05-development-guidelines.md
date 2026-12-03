@@ -622,6 +622,17 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     `catalog-work/sources/sketchfab/<uid>/`; builds never call Sketchfab again, and the app
     serves only the built files. Builds are kept per item (keyed on its sources entry, `model.ts`
     and the budget numbers it applies): only new or changed items are rebuilt (`--force` for all).
+    **Publishing (P5.6):** `npm run catalog:publish` (server; `-- --dry` to only count) uploads the
+    built models and thumbnails to the **public** catalog bucket on R2 (`CATALOG_R2_BUCKET`, never
+    the private uploads bucket in `R2_BUCKET_NAME`) under content-hashed names
+    (`catalog/models/<slug>-<sha256:12>.glb`, cached as immutable for a year), skips files already
+    there, never deletes (saved projects keep their links), checks every file over
+    `CATALOG_PUBLIC_URL`, then writes `server/scripts/furniture-catalog-xplor.json` (committed;
+    source `xplor`, `baseUrl` = the public folder). `seed:assets` and the test setups seed both
+    catalog files (`CATALOG_FILES`; a catalog with a `baseUrl` links its files there, else
+    `/static/furniture`). The bucket needs a CORS rule allowing GET from the frontend's origin
+    (the editor fetches the GLBs), so integration tests and e2e need the internet for the
+    realistic items. Kenney stays in the repo as the offline fallback.
     Hand fixes: `fix.rotateY`, `fix.scale`, or `fix.height` / `fix.width` (scale uniformly until
     that side is so many metres: Sketchfab files come in cm, inches, mm or normalised to 2 m);
     `hero` (sofa, bed, bath, shower: 50k triangles, 6 materials); `textureSize`;
@@ -634,7 +645,10 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     filtered to it (All without one), shows how many matches the filter hides, and "Show all"
     is one click; an item without styles counts as `simple`. Suggestions rank each role's items
     by `styleRank` (`services/recommender/ruleBased.ts`): the home's style, then `simple`, then
-    other styles. No style = as before. In 3D a style is a **material set**: its own wall paint
+    other styles. **Default style** (P5.6, the user's choice): `@xplor/home` `DEFAULT_STYLE` =
+    `modern`. A new project is stored with it (`withDefaultStyle`: empty project, image import,
+    DXF import), and a home without a style gets suggestions ranked as if it had it (its
+    document is left as it is). In 3D a style is a **material set**: its own wall paint
     and wood floor (`@xplor/home` `surfaceSet`, scene-v1 material ids such as
     `floor-wood-classic`; tiles and the outside render are shared); no style and `simple` keep
     the default set. Surface textures load only for surfaces in use

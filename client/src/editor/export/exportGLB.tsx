@@ -1,5 +1,11 @@
 import * as THREE from 'three'
-import { GLTFExporter } from 'three-stdlib'
+// three's own exporter, not three-stdlib's: compressed (KTX2) textures of the
+// catalog and the surfaces are decompressed with three's current shaders
+// (three-stdlib's decompress shader calls LinearTosRGB, which three removed).
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
+// Decompresses them (its own small renderer); without it three's exporter
+// rejects any compressed texture.
+import * as WebGLTextureUtils from 'three/examples/jsm/utils/WebGLTextureUtils.js'
 import type { SceneObject } from '../../types/scene'
 
 /**
@@ -8,7 +14,7 @@ import type { SceneObject } from '../../types/scene'
  */
 export function buildGlbBlob(objects: SceneObject[]): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    const exporter = new GLTFExporter()
+    const exporter = new GLTFExporter().setTextureUtils(WebGLTextureUtils)
     const scene = new THREE.Scene()
     const animations: THREE.AnimationClip[] = []
 

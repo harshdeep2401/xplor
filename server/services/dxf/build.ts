@@ -15,7 +15,13 @@
 //      DXF_PIXELS_PER_METRE: weld corners, split at junctions, attach and fit
 //      openings) and legacyToHome. Texts on label layers become labels.
 // Pure and deterministic.
-import { levelRooms, legacyToHome, pointInPolygon, type HomeV1 } from '@xplor/home'
+import {
+  levelRooms,
+  legacyToHome,
+  pointInPolygon,
+  withDefaultStyle,
+  type HomeV1,
+} from '@xplor/home'
 import { UnprocessableError } from '../../errors'
 import { detectionToCanvas, validateCanvasV2 } from '../converter'
 import type { DetectionV1 } from '../converter/types'
@@ -136,7 +142,8 @@ export function buildHome(drawing: DxfDrawing, mapping: DxfMapping, wallHeight: 
   if (!validateCanvasV2(canvas)) {
     throw new UnprocessableError('The drawing could not be turned into a plan.', 'INVALID_DXF')
   }
-  const home = legacyToHome({ canvas }).home
+  // A new project's plan, in the default style (P5.6).
+  const home = withDefaultStyle(legacyToHome({ canvas }).home)
   const level = home.levels[0]
   // Drawn thicknesses to 0.1 mm: a 100 mm wall is 0.1 m, not 0.0999999999
   // (float noise from the face distance and the px round trip).

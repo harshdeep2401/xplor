@@ -1,5 +1,7 @@
 import * as THREE from 'three'
-import { GLTFExporter } from 'three-stdlib'
+// three's own exporter (see exportGLB.tsx).
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
+import * as WebGLTextureUtils from 'three/examples/jsm/utils/WebGLTextureUtils.js'
 import type { SceneObject } from '../../types/scene'
 
 /**
@@ -10,7 +12,7 @@ export function exportGLTF(
   objects: SceneObject[],
   filename = `scene-${Date.now()}.gltf`,
 ): Promise<void> {
-  const exporter = new GLTFExporter()
+  const exporter = new GLTFExporter().setTextureUtils(WebGLTextureUtils)
   const scene = new THREE.Scene()
 
   const animations: THREE.AnimationClip[] = []

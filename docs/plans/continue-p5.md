@@ -4,11 +4,12 @@ If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §2 and §P5, `docs/plans/continue-p3.md` (method, budget per mode),
 then this file.
 
-**State (2026-12-01): P5.0 to P5.5 done. P5.3 built 95 realistic items (37 Poly Haven, 58
+**State (2026-12-03): P5.0 to P5.6 done (P5 minimum complete; main database seeded 2026-12-03
+with the user's yes: 120 Kenney + 95 realistic).** P5.3 built 95 realistic items (37 Poly Haven, 58
 Sketchfab); P5.4 added the project style (home-v1 `style`), the library filter, style-first
 suggestions and a floor + wall-paint set per style; P5.5 added restyle (one room or the whole
-project, one undo step, kept pieces reported). Next: P5.6 (catalog on R2, seeding, budget with
-real models, full DoD).**
+project, one undo step, kept pieces reported); P5.6 put the catalog on R2, seeded it (test
+databases), made modern the default style and measured the budget with real models.
 
 Method (as in P1 to P3): measure first, change one thing, measure again, report with numbers and
 before / after screenshots, stop for review and commit after each step.
@@ -118,6 +119,23 @@ Answers for P5.5 (user, 2026-12-01):
     is reported** after the restyle (e.g. "2 pieces kept: Sofa (no room for the modern one), Bed
     (no modern bed)"). Nothing is moved to another spot.
 
+Answers for P5.6 (user, 2026-12-03):
+
+17. **Storage setup:** the realistic catalog goes to the public bucket `xplor-catalog` (r2.dev
+    address in `CATALOG_PUBLIC_URL`). User uploads stay on the local driver for now; a separate
+    **private** uploads bucket is a deployment (P7) decision. All keys are rotated before going
+    live (the R2 token's values were printed into a session by mistake; CLAUDE.md reminder).
+18. **No project style = realistic pieces first** (option b; changes answer 11's "no style = as
+    today"): suggestions in an unstyled project rank any modern / Scandinavian / classic piece
+    before the Kenney kit. Asked because seeding the realistic items made every item rank the
+    same without a style.
+19. Don't cut anything short for the demo: deadline trade-offs are the user's call.
+20. **Keep a default style** (refines 18): **modern** (best coverage of the three), applied to
+    **new and unstyled** projects: a new project (empty, image import, DXF import) is stored in
+    modern; an existing project without a style keeps its document but gets suggestions ranked
+    as modern.
+21. R2's CORS rule allows the e2e origin `localhost:5273` too (set by the user 2026-12-03).
+
 ## Steps (each ends in a stop for review and commit)
 
 | Step | Status | What |
@@ -128,7 +146,7 @@ Answers for P5.5 (user, 2026-12-01):
 | P5.3 Sourcing | ✅ done 2026-12-01 (see "P5.3 results") | curate items role by role, report gaps per role to the user |
 | P5.4 Styles | ✅ done 2026-12-01 (see "P5.4 results") | style tags + material sets; project style; library filter; suggestions prefer the style |
 | P5.5 Restyle | ✅ done 2026-12-01 (see "P5.5 results") | swap a room's / project's pieces for same-role pieces of a style, one `@xplor/home` command (one undo), same rules (no new conflict) |
-| P5.6 Storage, budget, done | not started | catalog on R2 (public URL); budget per mode with real models; full DoD; docs |
+| P5.6 Storage, budget, done | ✅ done 2026-12-03 (see "P5.6 results"); main database seeded 2026-12-03 | catalog on R2 (public URL); budget per mode with real models; full DoD; docs |
 
 ## P5.0 results (2026-11-30)
 
@@ -540,7 +558,78 @@ every piece with "no … match". The swaps are covered by the planner's unit tes
 catalog) and the client test (a served plan applied as one step). P5.6 seeds the realistic
 items; a swap e2e belongs there.
 
+## P5.6 results (2026-12-03)
+
+Built:
+- **Catalog on R2:** `npm run catalog:publish` (server, `scripts/publishCatalog.ts`, pure parts in
+  `scripts/pipeline/publish.ts` + tests): the 95 built items' models and thumbnails (190 files,
+  40.7 MB) are in the public bucket `xplor-catalog` under content-hashed names (immutable
+  cache), each one checked over the public r2.dev address; re-running uploads nothing. It
+  writes the committed `server/scripts/furniture-catalog-xplor.json` (source `xplor`,
+  `baseUrl` = the public folder). Never deletes. User uploads stay on the local driver
+  (answer 17).
+- **Seeding both catalogs:** `seed:assets`, the integration and e2e setups read both catalog
+  files (`CATALOG_FILES`); a catalog with a `baseUrl` links its files there. The test and e2e
+  databases hold 215 items (120 Kenney + 95 realistic). **Main database seeded 2026-12-03
+  with the user's yes** (`seed:assets`: 120 + 95 seeded, 0 removed).
+- **Default style modern** (answers 18 and 20): `@xplor/home` `DEFAULT_STYLE` +
+  `withDefaultStyle`; new projects (empty, 3D dialog, image import, DXF import) are stored in
+  modern; `styleRank` ranks an unstyled home as modern.
+- **Export with compressed textures:** both exporters use three's own `GLTFExporter` (three-stdlib's
+  decompress shader calls the removed `LinearTosRGB`) with `setTextureUtils(WebGLTextureUtils)`
+  (without it three rejects every KTX2 texture, so the GLB / GLTF export of any scene with P2
+  surfaces or realistic furniture failed with a "Could not export" toast). Found by e2e.
+- **e2e:** `restyle.spec` does a real swap (models load from R2 through the Draco / KTX2
+  loader); `style.spec` starts on modern; `editor3d-keys` exports a restyled scene (28.5 MB
+  GLB, textures as images) and copies a Kenney plant moved clear of the middle wall; specs
+  that pick a Kenney piece by name show All styles first. R2 CORS allows `localhost:5173` and
+  `:5273` (answer 21).
+- **Perf:** `PERF_STYLE=modern|scandinavian|classic` restyles the realism scene through the
+  real API before measuring (`perf/measure.ts`); `load` counts R2 files too.
+
+Budget with real models (realism scene, Quadro P6000, 1920 × 1080 at 1×, `fps` project; median
+fps, draw calls / triangles; Kenney measured the same day; restyle swapped 11 / 9 / 8 pieces):
+
+| mode | Kenney | modern | Scandinavian | classic |
+|---|---|---|---|---|
+| High overview | 482 fps, 104 / 4,061 | 487, 96 / 152,452 | 478, 102 / 122,597 | 537, 89 / 132,755 |
+| High inside | 571, 35 / 757 | 528, 34 / 26,196 | 526, 34 / 9,911 | 525, 34 / 23,288 |
+| High walk mode | 394, 59 / 2,021 | 379, 52 / 5,023 | 375, 58 / 2,151 | 378, 52 / 42,264 |
+| High dollhouse | 563, 93 / 3,874 | 500, 85 / 152,265 | 488, 91 / 122,410 | 557, 78 / 132,568 |
+| Low overview | 787, 75 / 3,794 | 737, 68 / 152,189 | 695, 73 / 122,330 | 795, 61 / 132,492 |
+| Low walk mode | 1,076, 40 / 1,874 | 982, 34 / 4,880 | 956, 39 / 2,004 | 1,074, 34 / 42,121 |
+
+Every mode stays inside the e2e ceilings (300 draw calls, 500k triangles; worst 152k). p95
+frame times 1.2 to 2.4 ms in all. GPU textures 34 (Kenney) → 62 to 66 (High).
+
+Load (`load` project, 3 opens with the cache off, median; models from R2 over the internet,
+the app on localhost):
+
+| | models (13 files) | thumbnails | models' download window | ready |
+|---|---|---|---|---|
+| Kenney | 0.19 MB | 18 files, 76 kB | 26 ms | 3.8 s |
+| modern | 4.02 MB | 20 files, 115 kB | 1.34 s | 4.4 s |
+| Scandinavian | 3.84 MB | 20 files, 108 kB | 1.07 s | 5.0 s |
+| classic | 4.37 MB | 21 files, 135 kB | 1.44 s | 4.9 s |
+
+Checks: server `npm run check` 334 passed + 5 skipped / 47 files (P5.5: 327 + 5 / 46); client
+`npm run check` 332 tests / 52 files, coverage 99.35 / 94.75 / 99.3 / 99.83 (unchanged);
+`npm run build` OK (Editor3D 232 kB, Editor2D 342 kB); `npm run e2e` 35/35 (7.7 min), every
+look / walk / dollhouse / style baseline matched unchanged; `@xplor/home` check 115 tests,
+coverage 98.83 / 93.39 / 100 / 99.76; perf `load` + `fps` for Kenney and the three styles (above).
+Not run: `fps-hidpi`, `perf:stability` (SwiftShader), a slower GPU or a phone (real models on
+weak GPUs are unmeasured); `db:check-migrations` (no schema change).
+
 ## Findings
+
+- **P5.6: the 3D Save button uploads a GLB copy of the scene** (existing behaviour, best effort).
+  With realistic furniture the textures are written decompressed, so one Save uploads ~28 MB
+  (Kenney scene: far less). Under the 50 MB cap, but heavy on a slow connection and on storage.
+- **P5.6: the drop point of a dragged piece is the canvas centre's floor point**, which in the
+  e2e two-room plan lies near the middle wall: a paste right next to it is refused ("would be
+  inside a wall"), correctly.
+- **P5.6: R2 CORS must list every frontend origin.** The deployed site's origin has to be added
+  to the bucket's CORS rule at deployment (P7), or every realistic model falls back to a box.
 
 - **P5.5: a restyle is planned on the home as sent.** An edit made while the plan is on its
   way is checked again on apply: if the plan no longer fits, the rules refuse it whole (a

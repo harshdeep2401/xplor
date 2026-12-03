@@ -10,10 +10,14 @@
 import type { Response } from '@playwright/test'
 import { test } from '../e2e/fixtures'
 import { openRealismScene } from '../e2e/scene3d'
-import { gpuName, writeResult } from './measure'
+import { applyPerfStyle, gpuName, writeResult } from './measure'
 
 const RUNS = 3
-const KINDS = { models: '/static/furniture/models/', previews: '/static/furniture/previews/' }
+// The Kenney files (/static/furniture/...) and the realistic ones (R2, /catalog/...).
+const KINDS = {
+  models: /\/(furniture|catalog)\/models\//,
+  previews: /\/(furniture|catalog)\/previews\//,
+}
 
 interface Download {
   files: number
@@ -27,6 +31,7 @@ test('furniture download and load time of the realism scene', async ({
 }, info) => {
   test.setTimeout(180_000)
   const projectId = await openRealismScene(page, api)
+  const furniture = await applyPerfStyle(api, projectId)
   const gpu = await gpuName(page)
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Network.enable')
@@ -38,8 +43,8 @@ test('furniture download and load time of the realism scene', async ({
     // Model downloads' window: first request sent → last response finished.
     const windows: Promise<[number, number]>[] = []
     const onResponse = (response: Response) => {
-      for (const [kind, prefix] of Object.entries(KINDS) as [keyof typeof KINDS, string][]) {
-        if (!new URL(response.url()).pathname.startsWith(prefix)) continue
+      for (const [kind, pattern] of Object.entries(KINDS) as [keyof typeof KINDS, RegExp][]) {
+        if (!pattern.test(new URL(response.url()).pathname)) continue
         seen[kind].push(response.body().then((b) => b.length))
         if (kind === 'models') {
           windows.push(
@@ -79,12 +84,13 @@ test('furniture download and load time of the realism scene', async ({
     runs.map((r) => r[key]).sort((a, b) => a - b)[Math.floor(RUNS / 2)]
   const data = {
     project: info.project.name,
+    furniture,
     gpu,
     medianReadyMs: median('readyMs'),
     medianModelsMs: median('modelsMs'),
     runs,
   }
-  const file = writeResult(`load-${Date.now()}.json`, data)
+  const file = writeResult(`load-${furniture}-${Date.now()}.json`, data)
   console.log(`${gpu} → ${file}`)
   console.log(JSON.stringify(data, null, 1))
 })

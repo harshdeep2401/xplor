@@ -51,6 +51,7 @@ describe('POST /api/projects/:id/import-dxf', () => {
 
     const doc = (await api().get(`/api/projects/${id}/document`).set(user.auth).expect(200)).body
     expect(doc).toMatchObject({ version: 1, derived: false })
+    expect((doc.document as HomeV1).style).toBe('modern') // the default style (P5.6)
     const level = (doc.document as HomeV1).levels[0]
     const rooms = describeLevel(level).rooms.map((r) => r.name)
     expect(rooms).toEqual(['Bed room', 'Living Room'])

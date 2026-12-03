@@ -3,16 +3,15 @@
 import fs from 'fs'
 import { PrismaClient } from '@prisma/client'
 import type { TestProject } from 'vitest/node'
-import { catalogInStep, readCatalog, seedCatalog } from '../../services/catalogSeed'
+import { seedCatalogsIfNeeded } from '../../services/catalogSeed'
 
 export default async function setup(project: TestProject) {
   const { DATABASE_URL, UPLOAD_DIR } = project.config.env as Record<string, string>
   const prisma = new PrismaClient({ datasourceUrl: DATABASE_URL })
   try {
-    // Suggestions and the asset list need the real furniture catalog. Seed it
-    // only when it's out of step (seeding is ~120 round trips).
-    const catalog = readCatalog()
-    if (!(await catalogInStep(prisma, catalog))) await seedCatalog(prisma, catalog)
+    // Suggestions and the asset list need the real furniture catalogs (Kenney
+    // and the realistic items). Seeded only when out of step (~200 round trips).
+    await seedCatalogsIfNeeded(prisma)
   } finally {
     await prisma.$disconnect()
   }

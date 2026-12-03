@@ -1,5 +1,5 @@
 import type { Job, Prisma } from '@prisma/client'
-import { legacyToHome } from '@xplor/home'
+import { legacyToHome, withDefaultStyle } from '@xplor/home'
 import { z } from 'zod'
 import { prisma } from '../../config/db'
 import { processFloorPlan } from '../aiService'
@@ -78,7 +78,8 @@ export async function runFloorPlanJob(
     )
   }
 
-  const home = legacyToHome({ canvas }).home
+  // A new project's plan, in the default style (P5.6).
+  const home = withDefaultStyle(legacyToHome({ canvas }).home)
   const problem = homeProblem(home)
   if (problem) throw new PermanentJobError('INVALID_DOCUMENT', problem)
 

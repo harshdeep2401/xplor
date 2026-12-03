@@ -101,7 +101,7 @@ Pure logic lives in `client/src/editor/`, hooks in `client/src/pages/<area>/`, r
 `client/src/components/`. Tests: Vitest unit + integration (server, Supertest), RTL + MSW (client),
 Playwright e2e. Details in `docs/05`.
 
-## State (as of 2026-11-30)
+## State (as of 2026-12-03)
 
 **Foundations F1–F9 are done** (code committed through F9 H5). **P1 (accurate plan import,
 `docs/plans/product-plan.md` §P1): minimum done 2026-11-29** (eval on stored plans, wall clean-up,
@@ -121,7 +121,10 @@ Haven + Sketchfab, not seeded yet (style `classic` added; Sketchfab fetched once
 `SKETCHFAB_API_TOKEN`, never a runtime dependency); P5.4 styles done 2026-12-01 (home-v1
 `style` + `setStyle`, library filter, style-first suggestions, floor + wall paint per style);
 P5.5 restyle done 2026-12-01 (`POST /:id/restyle` plans one batch command, one undo; kept
-pieces reported); next P5.6 R2 + seeding + budget). The Progress table in
+pieces reported); P5.6 done 2026-12-03 (catalog on the public R2 bucket via
+`npm run catalog:publish`, both catalogs seeded in test DBs, default style `modern`, budget
+with real models inside the ceilings). **Main DB seeded with both catalogs 2026-12-03 (user's yes).**
+Next per the order: P6 suggestions v2). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).
@@ -153,6 +156,9 @@ pieces reported); next P5.6 R2 + seeding + budget). The Progress table in
   `Project.canvas` column and `Scene` table later (keep them read-only for now: dropping deletes data).
 - Production refuses to start without `MAIL_DRIVER=resend`, `RESEND_API_KEY`, a real `MAIL_FROM`
   and `APP_URL`.
+- **Before going live (user's reminder, 2026-12-03): rotate EVERY key and secret** (R2 token: its
+  values were printed into a Claude session on 2026-12-03; Sketchfab, Firebase, Resend, JWT,
+  `FASTAPI_SECRET`, database passwords). Remind the user when P7 / launch work starts.
 - Open items for the user: check git history for a committed real `.env` (rotate anything that leaked);
   the local `JWT_SECRET` is weak (production refuses it); a CI `TEST_DATABASE_URL` secret may not be set.
 - Known gap (in docs/05): an unconfirmed local account can be linked by a later Google sign-in for

@@ -162,6 +162,7 @@ describe('POST /api/projects/:id/upload-floor-plan', () => {
     expect(project).toMatchObject({ canvasWidth: 640, canvasHeight: 480, documentVersion: 1 })
     const doc = (await api().get(`/api/projects/${id}/document`).set(user.auth).expect(200)).body
     expect(doc).toMatchObject({ derived: false, version: 1 })
+    expect(doc.document.style).toBe('modern') // the default style (P5.6)
     expect(doc.document.levels[0].walls).toHaveLength(2)
     // In metres: the detection's 400 image px at the project's 40 px/m are 10 m.
     expect(doc.document.levels[0].walls[0].end.x).toBe(10)

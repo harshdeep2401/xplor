@@ -33,6 +33,13 @@ export const catalogItemSchema = z.object({
 export const catalogSchema = z.object({
   // Asset ids are "<source>-<slug>"; seeding owns every row of its source.
   source: z.string().regex(/^[a-z0-9-]+$/),
+  // Where the files are served from: a public https folder holding models/ and
+  // previews/ (the realistic catalog on R2, written by `npm run catalog:publish`).
+  // Without it the files ship with the server in public/furniture (/static).
+  baseUrl: z
+    .url({ protocol: /^https$/ })
+    .refine((u) => !u.endsWith('/'), 'baseUrl must not end with /')
+    .optional(),
   // Defaults for every item (a kit from one author, in one style).
   credit: creditSchema.optional(),
   styles: z.array(z.enum(STYLES)).min(1),
@@ -42,7 +49,12 @@ export type Catalog = z.infer<typeof catalogSchema>
 
 // services/ → server root.
 const SERVER_ROOT = path.join(__dirname, '..')
+// The Kenney kit (style "simple"; files in the repo, the offline / test fallback).
 export const CATALOG_FILE = path.join(SERVER_ROOT, 'scripts', 'furniture-catalog.json')
+// The realistic items (P5.3), files on R2 (catalog:publish writes this file).
+export const REMOTE_CATALOG_FILE = path.join(SERVER_ROOT, 'scripts', 'furniture-catalog-xplor.json')
+// Every catalog that is seeded, in order.
+export const CATALOG_FILES = [CATALOG_FILE, REMOTE_CATALOG_FILE]
 const FURNITURE_DIR = path.join(SERVER_ROOT, 'public', 'furniture')
 
 // Read and check the catalog file. Throws with every schema problem listed.
@@ -55,8 +67,10 @@ export function readCatalog(file = CATALOG_FILE): Catalog {
   return parsed.data
 }
 
+export const readCatalogs = (files = CATALOG_FILES): Catalog[] => files.map((f) => readCatalog(f))
+
 // Checks the schema can't express: unique slugs, a credit for every item, and
-// that the files exist.
+// that the files exist (local files only: catalog:publish checks remote ones).
 export function catalogProblems(catalog: Catalog): string[] {
   const problems: string[] = []
   const slugs = new Set<string>()
@@ -65,6 +79,7 @@ export function catalogProblems(catalog: Catalog): string[] {
     if (slugs.has(item.slug)) problems.push(`${where}: duplicate slug`)
     if (!item.credit && !catalog.credit) problems.push(`${where}: no credit (author, licence, url)`)
     slugs.add(item.slug)
+    if (catalog.baseUrl) continue
     if (!fs.existsSync(path.join(FURNITURE_DIR, 'models', item.model))) {
       problems.push(`${where}: missing model file models/${item.model}`)
     }
@@ -88,6 +103,7 @@ export interface AssetRow {
 
 // The Asset rows a catalog seeds (the item's credit and styles, else the file's).
 export function assetRows(catalog: Catalog): AssetRow[] {
+  const base = catalog.baseUrl ?? '/static/furniture'
   return catalog.items.map((item) => {
     const metadata: AssetMetadata = {
       dimensions: item.dimensions,
@@ -103,8 +119,8 @@ export function assetRows(catalog: Catalog): AssetRow[] {
       id: assetId(catalog, item.slug),
       name: item.name,
       category: item.category,
-      fileUrl: `/static/furniture/models/${item.model}`,
-      thumbnailUrl: item.preview ? `/static/furniture/previews/${item.preview}` : null,
+      fileUrl: `${base}/models/${item.model}`,
+      thumbnailUrl: item.preview ? `${base}/previews/${item.preview}` : null,
       metadata,
     }
   })
@@ -126,6 +142,21 @@ export async function seedCatalog(
     where: { id: { startsWith: `${catalog.source}-`, notIn: ids } },
   })
   return { seeded: ids.length, removed: removed.count }
+}
+
+// The test setups: seed each catalog only when it is out of step. Returns the
+// sources that were seeded.
+export async function seedCatalogsIfNeeded(
+  prisma: PrismaClient,
+  catalogs: Catalog[] = readCatalogs(),
+): Promise<string[]> {
+  const seeded: string[] = []
+  for (const catalog of catalogs) {
+    if (await catalogInStep(prisma, catalog)) continue
+    await seedCatalog(prisma, catalog)
+    seeded.push(catalog.source)
+  }
+  return seeded
 }
 
 // Does the database already hold exactly this catalog (rows, names, files and

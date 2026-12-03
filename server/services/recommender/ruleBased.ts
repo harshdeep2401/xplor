@@ -4,6 +4,7 @@ import { pointInPolygon, roomTypeFromShape } from '../converter/roomSemantics'
 import { type Box, polygonArea } from './geometry'
 import { type RoomSpace, place, boxOfPlacement } from './placement'
 import { KITS, ROLES, fillsRole, type Role } from './rules'
+import { DEFAULT_STYLE } from '@xplor/home'
 import type { Style } from '../catalog'
 import type { CatalogItem, Recommender, RecommendInput, RoomSuggestions, Suggestion } from './types'
 
@@ -15,11 +16,13 @@ import type { CatalogItem, Recommender, RecommendInput, RoomSuggestions, Suggest
 const DEFAULT_LIMIT = 8
 
 // How well an item matches the home's style (P5.4, the user's answer: style
-// first, then the simple kit, then other styles): 0 = the home's style (or no
-// style chosen), 1 = 'simple' (the Kenney kit; rows seeded before P5.1 carry no
-// style and are Kenney too), 2 = another style. Lower is picked first.
-export function styleRank(item: CatalogItem, style?: Style): number {
-  if (!style || item.styles.includes(style)) return 0
+// first, then the simple kit, then other styles): 0 = the home's style, 1 =
+// 'simple' (the Kenney kit; rows seeded before P5.1 carry no style and are
+// Kenney too), 2 = another style. A home with no style is ranked as the
+// default style (P5.6, the user's choice: modern), so its rooms get one
+// consistent realistic look. Lower is picked first.
+export function styleRank(item: CatalogItem, style: Style = DEFAULT_STYLE): number {
+  if (item.styles.includes(style)) return 0
   if (item.styles.length === 0 || item.styles.includes('simple')) return 1
   return 2
 }

@@ -11,8 +11,17 @@ vi.mock('../config/db', () => ({ prisma: { asset: { findMany, upsert, deleteMany
 
 const { listCatalog, creditLines } = await import('./catalog')
 const { logger } = await import('../config/logger')
-const { readCatalog, catalogProblems, seedCatalog, assetRows, catalogInStep, CATALOG_FILE } =
-  await import('./catalogSeed')
+const {
+  readCatalog,
+  readCatalogs,
+  catalogProblems,
+  seedCatalog,
+  seedCatalogsIfNeeded,
+  assetRows,
+  catalogInStep,
+  CATALOG_FILE,
+  REMOTE_CATALOG_FILE,
+} = await import('./catalogSeed')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -81,6 +90,32 @@ describe('the catalog file', () => {
     const catalog = readCatalog()
     expect(catalog.items.length).toBeGreaterThanOrEqual(100)
     expect(catalogProblems(catalog)).toEqual([])
+  })
+
+  test('the realistic catalog is valid, credited and served from its public https folder', () => {
+    const remote = readCatalog(REMOTE_CATALOG_FILE)
+    expect(remote.source).toBe('xplor')
+    expect(remote.baseUrl).toMatch(/^https:\/\/.+\/catalog$/)
+    expect(remote.items.length).toBeGreaterThanOrEqual(90)
+    expect(catalogProblems(remote)).toEqual([])
+    // Content-named files: "<slug>-<12 hex>.glb".
+    for (const item of remote.items) {
+      expect(item.model).toMatch(new RegExp(`^${item.slug}-[0-9a-f]{12}\\.glb$`))
+      expect(item.preview).toMatch(new RegExp(`^${item.slug}-[0-9a-f]{12}\\.webp$`))
+    }
+    // Both catalogs are seeded, Kenney first, and no asset id is used twice.
+    const all = readCatalogs()
+    expect(all.map((c) => c.source)).toEqual(['kenney', 'xplor'])
+    const ids = all.flatMap((c) => assetRows(c).map((r) => r.id))
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  test('baseUrl must be https and not end with a slash', () => {
+    const bad = path.join(tmp, 'base.json')
+    for (const baseUrl of ['http://cdn.example.com/catalog', 'https://cdn.example.com/catalog/']) {
+      fs.writeFileSync(bad, JSON.stringify({ source: 'x', styles: ['simple'], baseUrl, items: [] }))
+      expect(() => readCatalog(bad), baseUrl).toThrow(/base\.json is invalid/)
+    }
   })
 
   test('schema problems are listed; duplicate slugs and missing files are caught', () => {
@@ -181,6 +216,39 @@ describe('assetRows', () => {
     // A file without a credit seeds items without one (catalogProblems refuses it first).
     const none = assetRows({ ...real, credit: undefined, items: [a] })
     expect(none[0].metadata).not.toHaveProperty('credit')
+  })
+
+  test('a catalog with a baseUrl links its files there; their existence is not checked locally', () => {
+    const real = readCatalog()
+    const remote = {
+      ...real,
+      baseUrl: 'https://cdn.example.com/catalog',
+      items: [{ ...real.items[0], model: 'not-here.glb', preview: 'not-here.webp' }],
+    }
+    expect(assetRows(remote)[0]).toMatchObject({
+      fileUrl: 'https://cdn.example.com/catalog/models/not-here.glb',
+      thumbnailUrl: 'https://cdn.example.com/catalog/previews/not-here.webp',
+    })
+    expect(catalogProblems(remote)).toEqual([])
+  })
+})
+
+describe('seedCatalogsIfNeeded', () => {
+  test('seeds only the catalogs that are out of step', async () => {
+    const kenney = readCatalog()
+    const remote = readCatalog(REMOTE_CATALOG_FILE)
+    // The database holds Kenney exactly and none of the realistic items.
+    const fake = {
+      asset: {
+        findMany: async ({ where }: { where: { id: { startsWith: string } } }) =>
+          where.id.startsWith === 'kenney-' ? assetRows(kenney) : [],
+        upsert,
+        deleteMany,
+      },
+    } as never
+    deleteMany.mockResolvedValue({ count: 0 })
+    expect(await seedCatalogsIfNeeded(fake, [kenney, remote])).toEqual(['xplor'])
+    expect(upsert).toHaveBeenCalledTimes(remote.items.length)
   })
 })
 

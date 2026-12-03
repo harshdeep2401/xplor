@@ -40,7 +40,8 @@ describe('GET /api/projects/:id/document', () => {
     const projectId = await createProject(user)
     const res = await getDocument(user, projectId)
     expect(res.body).toMatchObject({ version: 0, lastView: '2d', derived: true, notes: [] })
-    expect(res.body.document).toMatchObject({ version: 'home-v1' })
+    // A new project starts in the default style (P5.6).
+    expect(res.body.document).toMatchObject({ version: 'home-v1', style: 'modern' })
     expect(res.body.document.levels[0]).toMatchObject({ walls: [], items: [], wallHeight: 2.7 })
   })
 

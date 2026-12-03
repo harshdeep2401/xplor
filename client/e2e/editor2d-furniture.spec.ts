@@ -7,6 +7,7 @@ import { expect, type Page } from '@playwright/test'
 import { describeLevel, type Level } from '@xplor/home'
 import { test } from './fixtures'
 import { drag, tool, waitForSave } from './plan2d'
+import { showAllStyles } from './scene3d'
 
 const distance = (level: Level, a: string, b: string) => {
   const p = level.items.find((i) => i.id === a)!.position
@@ -52,6 +53,7 @@ test('place furniture from the 2D plan: each piece its own size, never overlappi
   await expect(page.locator('.save-status')).toHaveText('Saved')
 
   const furniture = page.getByRole('region', { name: 'Furniture' })
+  await showAllStyles(furniture)
   await furniture.getByRole('searchbox', { name: 'Search furniture' }).fill('bed')
 
   // Click: a double bed, then a single bed, both asked for the middle of the

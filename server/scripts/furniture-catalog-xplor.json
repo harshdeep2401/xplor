@@ -1,0 +1,1717 @@
+{
+  "source": "xplor",
+  "baseUrl": "https://pub-b56a7305037a471bbb132c37fdf85d25.r2.dev/catalog",
+  "styles": ["classic", "modern", "scandinavian"],
+  "items": [
+    {
+      "slug": "sofa-tufted-leather",
+      "name": "Tufted leather sofa",
+      "category": "Living",
+      "model": "sofa-tufted-leather-2ab530764b0a.glb",
+      "dimensions": { "x": 1.807, "y": 0.709, "z": 0.818 },
+      "roomTypes": ["living"],
+      "tags": ["sofa", "couch", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Sofa 02",
+        "author": "Kirill Sannikov",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/sofa_02"
+      },
+      "styles": ["classic"],
+      "preview": "sofa-tufted-leather-660abc23d14e.webp"
+    },
+    {
+      "slug": "sofa-victorian-carved",
+      "name": "Carved Victorian sofa",
+      "category": "Living",
+      "model": "sofa-victorian-carved-5fe0e2ed5491.glb",
+      "dimensions": { "x": 2.731, "y": 1.118, "z": 0.925 },
+      "roomTypes": ["living"],
+      "tags": ["sofa", "couch", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Sofa 03",
+        "author": "Fran Calvente",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/sofa_03"
+      },
+      "styles": ["classic"],
+      "preview": "sofa-victorian-carved-966b1feec81f.webp"
+    },
+    {
+      "slug": "sofa-grey-curved",
+      "name": "Grey curved-back sofa",
+      "category": "Living",
+      "model": "sofa-grey-curved-4af8209416e4.glb",
+      "dimensions": { "x": 1.571, "y": 0.797, "z": 0.658 },
+      "roomTypes": ["living"],
+      "tags": ["sofa", "couch", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Sofa 01",
+        "author": "Kirill Sannikov",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/Sofa_01"
+      },
+      "styles": ["classic"],
+      "preview": "sofa-grey-curved-a194a5f59daf.webp"
+    },
+    {
+      "slug": "armchair-oak-leather",
+      "name": "Oak armchair",
+      "category": "Living",
+      "model": "armchair-oak-leather-41a715aabb0a.glb",
+      "dimensions": { "x": 0.82, "y": 1.023, "z": 0.987 },
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["armchair", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Modern Arm Chair 01",
+        "author": "Vibrant Nordic",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/modern_arm_chair_01"
+      },
+      "styles": ["scandinavian"],
+      "preview": "armchair-oak-leather-0560ac938796.webp"
+    },
+    {
+      "slug": "armchair-mid-century-lounge",
+      "name": "Mid-century lounge chair",
+      "category": "Living",
+      "model": "armchair-mid-century-lounge-a6d9302bb01f.glb",
+      "dimensions": { "x": 1.009, "y": 1.169, "z": 1.19 },
+      "roomTypes": ["living", "bedroom", "office"],
+      "tags": ["armchair", "seating", "lounge"],
+      "placement": "floor",
+      "credit": {
+        "title": "Mid Century Lounge Chair",
+        "author": "Kuutti Siitonen",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/mid_century_lounge_chair"
+      },
+      "styles": ["modern"],
+      "preview": "armchair-mid-century-lounge-03a1953bc317.webp"
+    },
+    {
+      "slug": "armchair-grey-classic",
+      "name": "Grey classic armchair",
+      "category": "Living",
+      "model": "armchair-grey-classic-bd8518f4abcf.glb",
+      "dimensions": { "x": 0.848, "y": 1.065, "z": 0.766 },
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["armchair", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Arm Chair 01",
+        "author": "Kirill Sannikov",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/ArmChair_01"
+      },
+      "styles": ["classic"],
+      "preview": "armchair-grey-classic-95758f8ef1bf.webp"
+    },
+    {
+      "slug": "armchair-green-carved",
+      "name": "Green carved armchair",
+      "category": "Living",
+      "model": "armchair-green-carved-048acb4b96bb.glb",
+      "dimensions": { "x": 0.673, "y": 1.059, "z": 0.664 },
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["armchair", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Green Chair 01",
+        "author": "Kirill Sannikov",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/GreenChair_01"
+      },
+      "styles": ["classic"],
+      "preview": "armchair-green-carved-5d89fbc01e2b.webp"
+    },
+    {
+      "slug": "coffee-table-stone",
+      "name": "Stone coffee table",
+      "category": "Living",
+      "model": "coffee-table-stone-168546ad68f0.glb",
+      "dimensions": { "x": 1.202, "y": 0.39, "z": 0.6 },
+      "roomTypes": ["living"],
+      "tags": ["coffee table", "table"],
+      "placement": "floor",
+      "credit": {
+        "title": "Modern Coffee Table 01",
+        "author": "Amin",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/modern_coffee_table_01"
+      },
+      "styles": ["modern"],
+      "preview": "coffee-table-stone-aa601c1a4ad0.webp"
+    },
+    {
+      "slug": "coffee-table-square-inlay",
+      "name": "Square inlaid coffee table",
+      "category": "Living",
+      "model": "coffee-table-square-inlay-37bc97e39236.glb",
+      "dimensions": { "x": 1.199, "y": 0.369, "z": 1.2 },
+      "roomTypes": ["living"],
+      "tags": ["coffee table", "table", "square"],
+      "placement": "floor",
+      "credit": {
+        "title": "Modern Coffee Table 02",
+        "author": "Amin",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/modern_coffee_table_02"
+      },
+      "styles": ["modern"],
+      "preview": "coffee-table-square-inlay-e174e4c10d84.webp"
+    },
+    {
+      "slug": "coffee-table-round-marble",
+      "name": "Round marble coffee table",
+      "category": "Living",
+      "model": "coffee-table-round-marble-983ddc6f843f.glb",
+      "dimensions": { "x": 1.301, "y": 0.491, "z": 1.301 },
+      "roomTypes": ["living"],
+      "tags": ["coffee table", "table", "round"],
+      "placement": "floor",
+      "credit": {
+        "title": "Coffee Table Round 01",
+        "author": "Ulan Cabanilla",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/coffee_table_round_01"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "coffee-table-round-marble-3bd6708f1bb8.webp"
+    },
+    {
+      "slug": "coffee-table-gothic",
+      "name": "Gothic coffee table",
+      "category": "Living",
+      "model": "coffee-table-gothic-565949ed780b.glb",
+      "dimensions": { "x": 1.443, "y": 0.559, "z": 1.443 },
+      "roomTypes": ["living"],
+      "tags": ["coffee table", "table", "square"],
+      "placement": "floor",
+      "credit": {
+        "title": "Gothic Coffee Table",
+        "author": "Ulan Cabanilla",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/gothic_coffee_table"
+      },
+      "styles": ["classic"],
+      "preview": "coffee-table-gothic-40a32413ccf3.webp"
+    },
+    {
+      "slug": "tv-stand-slatted-oak",
+      "name": "Slatted oak TV unit",
+      "category": "Living",
+      "model": "tv-stand-slatted-oak-ccfe72917399.glb",
+      "dimensions": { "x": 2.44, "y": 0.68, "z": 0.52 },
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["tv stand", "media", "cabinet"],
+      "placement": "floor",
+      "credit": {
+        "title": "Modern Wooden Cabinet",
+        "author": "Patrik Pangerl",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/modern_wooden_cabinet"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "tv-stand-slatted-oak-564eda44f687.webp"
+    },
+    {
+      "slug": "tv-crt-retro",
+      "name": "Retro CRT television",
+      "category": "Electronics",
+      "model": "tv-crt-retro-ec5a0ed0f79d.glb",
+      "dimensions": { "x": 0.4, "y": 0.411, "z": 0.35 },
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["tv", "television", "retro"],
+      "placement": "surface",
+      "credit": {
+        "title": "Television 02",
+        "author": "Benny Weimer",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/television_02"
+      },
+      "styles": ["classic"],
+      "preview": "tv-crt-retro-138ddea05796.webp"
+    },
+    {
+      "slug": "bookcase-oak-cubes",
+      "name": "Oak cube shelves",
+      "category": "Storage",
+      "model": "bookcase-oak-cubes-de82686d8d06.glb",
+      "dimensions": { "x": 1.078, "y": 1.556, "z": 0.372 },
+      "roomTypes": ["living", "office", "bedroom", "other"],
+      "tags": ["bookcase", "shelves"],
+      "placement": "floor",
+      "credit": {
+        "title": "Wooden Display Shelves 01",
+        "author": "James Ray Cock",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/wooden_display_shelves_01"
+      },
+      "styles": ["scandinavian"],
+      "preview": "bookcase-oak-cubes-c8d506a8033d.webp"
+    },
+    {
+      "slug": "bookcase-steel-frame",
+      "name": "Steel-frame shelving",
+      "category": "Storage",
+      "model": "bookcase-steel-frame-99a904b1a3f0.glb",
+      "dimensions": { "x": 2.351, "y": 2.312, "z": 0.721 },
+      "roomTypes": ["living", "office", "other"],
+      "tags": ["bookcase", "shelves"],
+      "placement": "floor",
+      "credit": {
+        "title": "Steel Frame Shelves 03",
+        "author": "Ulan Cabanilla",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/steel_frame_shelves_03"
+      },
+      "styles": ["modern"],
+      "preview": "bookcase-steel-frame-c117e626638e.webp"
+    },
+    {
+      "slug": "bookcase-drawers-oak",
+      "name": "Oak shelves with drawers",
+      "category": "Storage",
+      "model": "bookcase-drawers-oak-e81236de849b.glb",
+      "dimensions": { "x": 1.141, "y": 1.881, "z": 0.488 },
+      "roomTypes": ["living", "office", "bedroom", "other"],
+      "tags": ["bookcase", "shelves", "drawers"],
+      "placement": "floor",
+      "credit": {
+        "title": "Drawer Cabinet",
+        "author": "Ulan Cabanilla",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/drawer_cabinet"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "bookcase-drawers-oak-4c6672a41939.webp"
+    },
+    {
+      "slug": "pendant-metal-dome",
+      "name": "Metal dome pendant",
+      "category": "Lighting",
+      "model": "pendant-metal-dome-ef0481f8f257.glb",
+      "dimensions": { "x": 0.432, "y": 0.952, "z": 0.432 },
+      "roomTypes": ["living", "bedroom", "kitchen", "dining", "office", "hallway", "other"],
+      "tags": ["pendant", "ceiling light", "light"],
+      "placement": "ceiling",
+      "credit": {
+        "title": "Modern Ceiling Lamp 01",
+        "author": "James Ray Cock",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/modern_ceiling_lamp_01"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "pendant-metal-dome-249eedc43caa.webp"
+    },
+    {
+      "slug": "pendant-chandelier-brass",
+      "name": "Brass chandelier",
+      "category": "Lighting",
+      "model": "pendant-chandelier-brass-6571b26738fa.glb",
+      "dimensions": { "x": 0.746, "y": 0.798, "z": 0.816 },
+      "roomTypes": ["living", "bedroom", "dining", "hallway", "other"],
+      "tags": ["pendant", "ceiling light", "chandelier", "light"],
+      "placement": "ceiling",
+      "credit": {
+        "title": "Chandelier 01",
+        "author": "Kirill Sannikov",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/Chandelier_01"
+      },
+      "styles": ["classic"],
+      "preview": "pendant-chandelier-brass-19661a8cf3d4.webp"
+    },
+    {
+      "slug": "plant-tree-terracotta",
+      "name": "Potted tree",
+      "category": "Decor",
+      "model": "plant-tree-terracotta-1d1ba46ccae2.glb",
+      "dimensions": { "x": 0.587, "y": 1.336, "z": 0.634 },
+      "roomTypes": ["living", "office", "hallway", "bedroom", "dining"],
+      "tags": ["plant", "pot"],
+      "placement": "floor",
+      "credit": {
+        "title": "Potted Plant 01",
+        "author": "Rico Cilliers",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/potted_plant_01"
+      },
+      "styles": ["modern", "scandinavian", "classic"],
+      "preview": "plant-tree-terracotta-843a7c221a2c.webp"
+    },
+    {
+      "slug": "plant-leafy-clay",
+      "name": "Leafy plant in clay pot",
+      "category": "Decor",
+      "model": "plant-leafy-clay-5b4fd8126d3f.glb",
+      "dimensions": { "x": 0.701, "y": 0.841, "z": 0.657 },
+      "roomTypes": ["living", "office", "hallway", "bedroom", "dining"],
+      "tags": ["plant", "pot"],
+      "placement": "floor",
+      "credit": {
+        "title": "Potted Plant 02",
+        "author": "Rico Cilliers",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/potted_plant_02"
+      },
+      "styles": ["modern", "scandinavian", "classic"],
+      "preview": "plant-leafy-clay-899893e1bcbc.webp"
+    },
+    {
+      "slug": "bed-gothic-double",
+      "name": "Gothic double bed",
+      "category": "Bedroom",
+      "model": "bed-gothic-double-bd24d9f8e165.glb",
+      "dimensions": { "x": 1.494, "y": 1.534, "z": 2.04 },
+      "roomTypes": ["bedroom"],
+      "tags": ["bed", "double"],
+      "placement": "floor",
+      "credit": {
+        "title": "Gothic Bed 01",
+        "author": "Kirill Sannikov",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/GothicBed_01"
+      },
+      "styles": ["classic"],
+      "preview": "bed-gothic-double-5a7c6c56971b.webp"
+    },
+    {
+      "slug": "nightstand-carved-open",
+      "name": "Carved open nightstand",
+      "category": "Bedroom",
+      "model": "nightstand-carved-open-f38f04da9083.glb",
+      "dimensions": { "x": 0.568, "y": 0.7, "z": 0.424 },
+      "roomTypes": ["bedroom"],
+      "tags": ["nightstand", "bedside"],
+      "placement": "floor",
+      "credit": {
+        "title": "Classic Nightstand 01",
+        "author": "Kirill Sannikov",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/ClassicNightstand_01"
+      },
+      "styles": ["classic"],
+      "preview": "nightstand-carved-open-0b987ce2fff2.webp"
+    },
+    {
+      "slug": "nightstand-painted-drawer",
+      "name": "Painted nightstand",
+      "category": "Bedroom",
+      "model": "nightstand-painted-drawer-5947d5b8dc17.glb",
+      "dimensions": { "x": 0.505, "y": 0.616, "z": 0.509 },
+      "roomTypes": ["bedroom"],
+      "tags": ["nightstand", "bedside", "drawers"],
+      "placement": "floor",
+      "credit": {
+        "title": "Painted Wooden Nightstand",
+        "author": "Kirill Sannikov",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/painted_wooden_nightstand"
+      },
+      "styles": ["classic"],
+      "preview": "nightstand-painted-drawer-b973657e24f1.webp"
+    },
+    {
+      "slug": "nightstand-oak-shelves",
+      "name": "Oak side table",
+      "category": "Bedroom",
+      "model": "nightstand-oak-shelves-e2ef41978249.glb",
+      "dimensions": { "x": 0.55, "y": 0.551, "z": 0.45 },
+      "roomTypes": ["bedroom", "living"],
+      "tags": ["nightstand", "bedside", "side table"],
+      "placement": "floor",
+      "credit": {
+        "title": "Side Table 01",
+        "author": "James Ray Cock",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/side_table_01"
+      },
+      "styles": ["scandinavian", "modern"],
+      "preview": "nightstand-oak-shelves-1be02f0d947e.webp"
+    },
+    {
+      "slug": "wardrobe-gothic",
+      "name": "Gothic wardrobe",
+      "category": "Bedroom",
+      "model": "wardrobe-gothic-a70d3670a2a6.glb",
+      "dimensions": { "x": 1.719, "y": 2.361, "z": 1.117 },
+      "roomTypes": ["bedroom"],
+      "tags": ["wardrobe", "storage"],
+      "placement": "floor",
+      "credit": {
+        "title": "Gothic Cabinet 01",
+        "author": "Kirill Sannikov",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/GothicCabinet_01"
+      },
+      "styles": ["classic"],
+      "preview": "wardrobe-gothic-291aaecad0f2.webp"
+    },
+    {
+      "slug": "table-lamp-arm",
+      "name": "Arm desk lamp",
+      "category": "Lighting",
+      "model": "table-lamp-arm-baac3568fd0e.glb",
+      "dimensions": { "x": 0.202, "y": 0.893, "z": 0.614 },
+      "roomTypes": ["bedroom", "living", "office"],
+      "tags": ["table lamp", "lamp", "light"],
+      "placement": "surface",
+      "credit": {
+        "title": "Desk Lamp Arm 01",
+        "author": "Yann Kervran, Kuutti Siitonen",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/desk_lamp_arm_01"
+      },
+      "styles": ["modern"],
+      "preview": "table-lamp-arm-8b82a187b6ed.webp"
+    },
+    {
+      "slug": "table-lamp-oil",
+      "name": "Floral oil lamp",
+      "category": "Lighting",
+      "model": "table-lamp-oil-8c77e9c959ca.glb",
+      "dimensions": { "x": 0.22, "y": 0.802, "z": 0.22 },
+      "roomTypes": ["bedroom", "living", "office"],
+      "tags": ["table lamp", "lamp", "light"],
+      "placement": "surface",
+      "credit": {
+        "title": "Vintage Oil Lamp",
+        "author": "Monsta3D",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/vintage_oil_lamp"
+      },
+      "styles": ["classic"],
+      "preview": "table-lamp-oil-f8242b4d791b.webp"
+    },
+    {
+      "slug": "dining-table-round-pedestal",
+      "name": "Round pedestal dining table",
+      "category": "Dining",
+      "model": "dining-table-round-pedestal-c0a2183c64cc.glb",
+      "dimensions": { "x": 1.05, "y": 0.754, "z": 1.05 },
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["dining table", "table", "round"],
+      "placement": "floor",
+      "credit": {
+        "title": "Round Wooden Table 01",
+        "author": "Ulan Cabanilla",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/round_wooden_table_01"
+      },
+      "styles": ["classic"],
+      "preview": "dining-table-round-pedestal-b4e902ab65f0.webp"
+    },
+    {
+      "slug": "dining-chair-leather",
+      "name": "Leather dining chair",
+      "category": "Dining",
+      "model": "dining-chair-leather-e2dcede2bbef.glb",
+      "dimensions": { "x": 0.434, "y": 0.973, "z": 0.576 },
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["chair", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Dining Chair 02",
+        "author": "James Ray Cock",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/dining_chair_02"
+      },
+      "styles": ["classic"],
+      "preview": "dining-chair-leather-e47a07fe2b08.webp"
+    },
+    {
+      "slug": "dining-chair-white-painted",
+      "name": "White painted chair",
+      "category": "Dining",
+      "model": "dining-chair-white-painted-9bee72f6ab20.glb",
+      "dimensions": { "x": 0.432, "y": 0.956, "z": 0.54 },
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["chair", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Painted Wooden Chair 01",
+        "author": "Kuutti Siitonen",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/painted_wooden_chair_01"
+      },
+      "styles": ["scandinavian"],
+      "preview": "dining-chair-white-painted-dd6a9213c679.webp"
+    },
+    {
+      "slug": "dining-chair-blue-painted",
+      "name": "Blue painted chair",
+      "category": "Dining",
+      "model": "dining-chair-blue-painted-b0259a87483e.glb",
+      "dimensions": { "x": 0.512, "y": 1.011, "z": 0.53 },
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["chair", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Painted Wooden Chair 02",
+        "author": "Kirill Sannikov",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/painted_wooden_chair_02"
+      },
+      "styles": ["classic"],
+      "preview": "dining-chair-blue-painted-704a217fd799.webp"
+    },
+    {
+      "slug": "console-carved",
+      "name": "Carved console table",
+      "category": "Living",
+      "model": "console-carved-f095eab63b1a.glb",
+      "dimensions": { "x": 1.543, "y": 0.949, "z": 0.589 },
+      "roomTypes": ["hallway", "dining", "living"],
+      "tags": ["console", "side table"],
+      "placement": "floor",
+      "credit": {
+        "title": "Classic Console 01",
+        "author": "Kirill Sannikov",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/ClassicConsole_01"
+      },
+      "styles": ["classic"],
+      "preview": "console-carved-e4f05c13b195.webp"
+    },
+    {
+      "slug": "sideboard-hutch",
+      "name": "Display hutch",
+      "category": "Dining",
+      "model": "sideboard-hutch-cd15b121f345.glb",
+      "dimensions": { "x": 2.022, "y": 2.235, "z": 0.67 },
+      "roomTypes": ["dining", "living"],
+      "tags": ["console", "sideboard", "cabinet"],
+      "placement": "floor",
+      "credit": {
+        "title": "Vintage Cabinet 01",
+        "author": "Rico Cilliers",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/vintage_cabinet_01"
+      },
+      "styles": ["classic"],
+      "preview": "sideboard-hutch-420d6870187f.webp"
+    },
+    {
+      "slug": "desk-metal-office",
+      "name": "Metal office desk",
+      "category": "Office",
+      "model": "desk-metal-office-c7418a9b89c5.glb",
+      "dimensions": { "x": 2, "y": 0.788, "z": 0.947 },
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["desk", "table"],
+      "placement": "floor",
+      "credit": {
+        "title": "Metal Office Desk",
+        "author": "Ulan Cabanilla",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/metal_office_desk"
+      },
+      "styles": ["modern"],
+      "preview": "desk-metal-office-9bb1e916cd64.webp"
+    },
+    {
+      "slug": "stove-white-electric",
+      "name": "White electric stove",
+      "category": "Kitchen",
+      "model": "stove-white-electric-56cb9e30fb11.glb",
+      "dimensions": { "x": 0.503, "y": 0.859, "z": 0.648 },
+      "roomTypes": ["kitchen"],
+      "tags": ["stove", "oven", "cooker"],
+      "placement": "floor",
+      "credit": {
+        "title": "Electric Stove",
+        "author": "Kuutti Siitonen",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/electric_stove"
+      },
+      "styles": ["classic"],
+      "preview": "stove-white-electric-c1712b1fbe43.webp"
+    },
+    {
+      "slug": "microwave-retro",
+      "name": "Retro microwave",
+      "category": "Kitchen",
+      "model": "microwave-retro-22cb25b28929.glb",
+      "dimensions": { "x": 0.505, "y": 0.247, "z": 0.35 },
+      "roomTypes": ["kitchen"],
+      "tags": ["microwave"],
+      "placement": "surface",
+      "credit": {
+        "title": "Vintage Microwave",
+        "author": "Adam Nekola",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/vintage_microwave"
+      },
+      "styles": ["classic"],
+      "preview": "microwave-retro-276098f27701.webp"
+    },
+    {
+      "slug": "mirror-ornate",
+      "name": "Ornate mirror",
+      "category": "Bathroom",
+      "model": "mirror-ornate-27ba4c9c7b48.glb",
+      "dimensions": { "x": 0.486, "y": 0.744, "z": 0.026 },
+      "roomTypes": ["bathroom", "hallway", "bedroom"],
+      "tags": ["mirror"],
+      "placement": "wall",
+      "credit": {
+        "title": "Ornate Mirror 01",
+        "author": "James Ray Cock",
+        "license": "CC0-1.0",
+        "url": "https://polyhaven.com/a/ornate_mirror_01"
+      },
+      "styles": ["classic"],
+      "preview": "mirror-ornate-5394346ff325.webp"
+    },
+    {
+      "slug": "toilet-white",
+      "name": "White toilet",
+      "category": "Bathroom",
+      "model": "toilet-white-75c1c3b2c3e9.glb",
+      "dimensions": { "x": 0.478, "y": 0.744, "z": 0.607 },
+      "roomTypes": ["bathroom"],
+      "tags": ["toilet"],
+      "placement": "floor",
+      "credit": {
+        "title": "Toilet",
+        "author": "HippoStance",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/toilet-132a8ee2af3a40d39d270fbed3d3666c"
+      },
+      "styles": ["modern", "scandinavian", "classic"],
+      "preview": "toilet-white-3426b4c0e9da.webp"
+    },
+    {
+      "slug": "basin-pedestal",
+      "name": "Pedestal basin",
+      "category": "Bathroom",
+      "model": "basin-pedestal-d52c2018af8e.glb",
+      "dimensions": { "x": 0.357, "y": 0.9, "z": 0.47 },
+      "roomTypes": ["bathroom"],
+      "tags": ["sink", "basin"],
+      "placement": "floor",
+      "credit": {
+        "title": "Sink",
+        "author": "lagesnpiet",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/sink-a278d63585494921906ab3500c421ff7"
+      },
+      "styles": ["classic", "scandinavian"],
+      "preview": "basin-pedestal-74b6273a21a3.webp"
+    },
+    {
+      "slug": "basin-wall-round",
+      "name": "Round wall basin",
+      "category": "Bathroom",
+      "model": "basin-wall-round-54843b96595e.glb",
+      "dimensions": { "x": 0.611, "y": 0.567, "z": 0.511 },
+      "roomTypes": ["bathroom"],
+      "tags": ["sink", "basin"],
+      "placement": "wall",
+      "credit": {
+        "title": "Unseen: Bathroom Sink",
+        "author": "JmCVoyager",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/unseen-bathroom-sink-6f5a66deecf348c1a6ebed0ce38b810d"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "basin-wall-round-f6f099007581.webp"
+    },
+    {
+      "slug": "basin-vanity-granite",
+      "name": "Granite vanity unit",
+      "category": "Bathroom",
+      "model": "basin-vanity-granite-dc6e49c4703e.glb",
+      "dimensions": { "x": 1.22, "y": 0.881, "z": 0.603 },
+      "roomTypes": ["bathroom"],
+      "tags": ["sink", "basin", "vanity", "cabinet"],
+      "placement": "floor",
+      "credit": {
+        "title": "Bathroom Sink Cabinet",
+        "author": "jimbogies",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/bathroom-sink-cabinet-e5cf10304ffb4c11bc7841b584ccd706"
+      },
+      "styles": ["classic"],
+      "preview": "basin-vanity-granite-dae8e9ba4d3c.webp"
+    },
+    {
+      "slug": "bathtub-clawfoot",
+      "name": "Clawfoot bathtub",
+      "category": "Bathroom",
+      "model": "bathtub-clawfoot-a82eff4267da.glb",
+      "dimensions": { "x": 1.862, "y": 0.714, "z": 0.893 },
+      "roomTypes": ["bathroom"],
+      "tags": ["bath", "bathtub"],
+      "placement": "floor",
+      "credit": {
+        "title": "Bathtub",
+        "author": "3ddominator",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/bathtub-3350f81025974c53808a2efd2b31d4fd"
+      },
+      "styles": ["classic"],
+      "preview": "bathtub-clawfoot-02ffdffbcade.webp"
+    },
+    {
+      "slug": "bathtub-roll-top",
+      "name": "Roll-top bathtub",
+      "category": "Bathroom",
+      "model": "bathtub-roll-top-b6c0cbf3c507.glb",
+      "dimensions": { "x": 1.7, "y": 0.645, "z": 0.681 },
+      "roomTypes": ["bathroom"],
+      "tags": ["bath", "bathtub"],
+      "placement": "floor",
+      "credit": {
+        "title": "Photorealistic Bathtub",
+        "author": "Igrium",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/photorealistic-bathtub-ba60ba7d0a4a4b6899021741f450395b"
+      },
+      "styles": ["classic", "scandinavian"],
+      "preview": "bathtub-roll-top-a5b4a7d45ab4.webp"
+    },
+    {
+      "slug": "shower-glass-cabin",
+      "name": "Glass shower cabin",
+      "category": "Bathroom",
+      "model": "shower-glass-cabin-2ea15f36c4e4.glb",
+      "dimensions": { "x": 1.152, "y": 2, "z": 0.927 },
+      "roomTypes": ["bathroom"],
+      "tags": ["shower"],
+      "placement": "floor",
+      "credit": {
+        "title": "Shower Cabin",
+        "author": "Heliona",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/shower-cabin-e2c6a8dd490e4e4398378e1f6c9121a8"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "shower-glass-cabin-03fcbe4dac39.webp"
+    },
+    {
+      "slug": "washer-front-loader",
+      "name": "Front-loading washer",
+      "category": "Laundry",
+      "model": "washer-front-loader-0598667ed8ed.glb",
+      "dimensions": { "x": 0.638, "y": 0.85, "z": 0.933 },
+      "roomTypes": ["bathroom", "kitchen"],
+      "tags": ["washing machine", "appliance"],
+      "placement": "floor",
+      "credit": {
+        "title": "Washing Machine",
+        "author": "Zlat",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/washing-machine-a27aa928a6664473a0ebfbe2c7f72b23"
+      },
+      "styles": ["modern", "scandinavian", "classic"],
+      "preview": "washer-front-loader-b0f63763c74b.webp"
+    },
+    {
+      "slug": "washer-white-open",
+      "name": "White washing machine",
+      "category": "Laundry",
+      "model": "washer-white-open-09151c8612dc.glb",
+      "dimensions": { "x": 0.58, "y": 0.85, "z": 0.856 },
+      "roomTypes": ["bathroom", "kitchen"],
+      "tags": ["washing machine", "appliance"],
+      "placement": "floor",
+      "credit": {
+        "title": "Washing Machine",
+        "author": "Francesco Coldesina",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/washing-machine-67549616d13246cfb1a540f9d6969078"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "washer-white-open-030b52673ab9.webp"
+    },
+    {
+      "slug": "kitchen-unit-sink-oven",
+      "name": "Sink and oven unit",
+      "category": "Kitchen",
+      "model": "kitchen-unit-sink-oven-8521a9c16f52.glb",
+      "dimensions": { "x": 0.616, "y": 0.982, "z": 1.61 },
+      "roomTypes": ["kitchen"],
+      "tags": ["sink", "base cabinet", "cabinet"],
+      "placement": "floor",
+      "credit": {
+        "title": "Small Kitchen with Oven",
+        "author": "AleixoAlonso",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/small-kitchen-with-oven-e783d6d64f8c453ab534bdde715b210d"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "kitchen-unit-sink-oven-c661ec1a300b.webp"
+    },
+    {
+      "slug": "kitchen-wall-cabinet-wood",
+      "name": "Wooden wall cabinet",
+      "category": "Kitchen",
+      "model": "kitchen-wall-cabinet-wood-474f55866b19.glb",
+      "dimensions": { "x": 0.892, "y": 0.7, "z": 0.356 },
+      "roomTypes": ["kitchen"],
+      "tags": ["wall cabinet", "cabinet"],
+      "placement": "wall",
+      "credit": {
+        "title": "Wooden Wall Cabinet - PBR & Game-Ready",
+        "author": "skw1r",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/wooden-wall-cabinet-pbr-game-ready-1271e258afde413e82734019eb3a0e1c"
+      },
+      "styles": ["classic", "scandinavian"],
+      "preview": "kitchen-wall-cabinet-wood-e1ce20d4a188.webp"
+    },
+    {
+      "slug": "hood-chimney-steel",
+      "name": "Steel chimney hood",
+      "category": "Kitchen",
+      "model": "hood-chimney-steel-f8601bdf1c32.glb",
+      "dimensions": { "x": 0.762, "y": 0.762, "z": 0.505 },
+      "roomTypes": ["kitchen"],
+      "tags": ["extractor", "hood"],
+      "placement": "wall",
+      "credit": {
+        "title": "Range Hood (Kitchen Hood)",
+        "author": "govindu94",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/range-hood-kitchen-hood-e846cb48e88446808af55976ff76b1da"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "hood-chimney-steel-52fac869be1c.webp"
+    },
+    {
+      "slug": "bin-metal-lid",
+      "name": "Metal bin",
+      "category": "Kitchen",
+      "model": "bin-metal-lid-0fb9742f5a44.glb",
+      "dimensions": { "x": 0.65, "y": 0.6, "z": 0.538 },
+      "roomTypes": ["kitchen", "bathroom", "office"],
+      "tags": ["bin", "trash"],
+      "placement": "floor",
+      "credit": {
+        "title": "Trash Can 02",
+        "author": "katykate",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/trash-can-02-a4ca1a1764e841cc9ce9259e699aebd9"
+      },
+      "styles": ["classic"],
+      "preview": "bin-metal-lid-06e62a9dbbf0.webp"
+    },
+    {
+      "slug": "wardrobe-glazed-walnut",
+      "name": "Glazed walnut wardrobe",
+      "category": "Bedroom",
+      "model": "wardrobe-glazed-walnut-efb2a9eb2bb9.glb",
+      "dimensions": { "x": 0.592, "y": 2, "z": 0.988 },
+      "roomTypes": ["bedroom"],
+      "tags": ["wardrobe", "storage"],
+      "placement": "floor",
+      "credit": {
+        "title": "Antique Wardrobe",
+        "author": "matejbiskup97",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/antique-wardrobe-9e194868da754d55afc876127dc8f74b"
+      },
+      "styles": ["classic"],
+      "preview": "wardrobe-glazed-walnut-c6ea023d4d63.webp"
+    },
+    {
+      "slug": "office-chair-black-mesh",
+      "name": "Black office chair",
+      "category": "Office",
+      "model": "office-chair-black-mesh-df3dba950ee7.glb",
+      "dimensions": { "x": 0.72, "y": 0.966, "z": 0.76 },
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["office chair", "chair", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Office Chair Modern",
+        "author": "thethieme",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/office-chair-modern-675f34f7304e4d92812a41e9750539aa"
+      },
+      "styles": ["modern"],
+      "preview": "office-chair-black-mesh-ff8502ec9468.webp"
+    },
+    {
+      "slug": "office-chair-blue",
+      "name": "Blue task chair",
+      "category": "Office",
+      "model": "office-chair-blue-5f152f565b23.glb",
+      "dimensions": { "x": 0.678, "y": 1.062, "z": 0.722 },
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["office chair", "chair", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Office chair",
+        "author": "AK STUDIO",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/office-chair-af2f07d06f6349158c1d24d87f5ceb95"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "office-chair-blue-f93a8b59c015.webp"
+    },
+    {
+      "slug": "monitor-keyboard-set",
+      "name": "Monitor and keyboard",
+      "category": "Electronics",
+      "model": "monitor-keyboard-set-9552ff00dd45.glb",
+      "dimensions": { "x": 1.002, "y": 0.654, "z": 0.652 },
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["monitor", "screen", "computer"],
+      "placement": "surface",
+      "credit": {
+        "title": "Desktop Computer",
+        "author": "Tytan",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/desktop-computer-561abc2fc95941609fc7bc6f232895c2"
+      },
+      "styles": ["modern", "scandinavian", "classic"],
+      "preview": "monitor-keyboard-set-ac12694c10fd.webp"
+    },
+    {
+      "slug": "keyboard-mechanical",
+      "name": "Mechanical keyboard",
+      "category": "Electronics",
+      "model": "keyboard-mechanical-1cc36bf47631.glb",
+      "dimensions": { "x": 0.32, "y": 0.023, "z": 0.113 },
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["keyboard"],
+      "placement": "surface",
+      "credit": {
+        "title": "Mechanical Keyboard - Aesthetic",
+        "author": "M.Reslan",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/mechanical-keyboard-aesthetic-44bb12d306864e2cb4256a61d4168942"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "keyboard-mechanical-ceb1d7087069.webp"
+    },
+    {
+      "slug": "floor-lamp-reading",
+      "name": "Reading floor lamp",
+      "category": "Lighting",
+      "model": "floor-lamp-reading-cddfb7afd577.glb",
+      "dimensions": { "x": 0.548, "y": 1.5, "z": 0.316 },
+      "roomTypes": ["living", "bedroom", "office"],
+      "tags": ["floor lamp", "lamp", "light"],
+      "placement": "floor",
+      "credit": {
+        "title": "floor lamp",
+        "author": "Jack John",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/floor-lamp-3e2a60cb3d2c42e5bdfab33d396f85e2"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "floor-lamp-reading-c50d231420f0.webp"
+    },
+    {
+      "slug": "floor-lamp-shade-classic",
+      "name": "Classic shade floor lamp",
+      "category": "Lighting",
+      "model": "floor-lamp-shade-classic-603656d15103.glb",
+      "dimensions": { "x": 0.414, "y": 1.6, "z": 0.414 },
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["floor lamp", "lamp", "light"],
+      "placement": "floor",
+      "credit": {
+        "title": "Floor Lamp",
+        "author": "bilgehan.korkmaz",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/floor-lamp-33eb258d9873435690254cfbb0ea46ec"
+      },
+      "styles": ["classic"],
+      "preview": "floor-lamp-shade-classic-9120467f7f11.webp"
+    },
+    {
+      "slug": "rug-persian",
+      "name": "Persian rug",
+      "category": "Decor",
+      "model": "rug-persian-1cd723ef432b.glb",
+      "dimensions": { "x": 1.6, "y": 0.011, "z": 2.781 },
+      "roomTypes": ["living", "bedroom", "dining"],
+      "tags": ["rug", "carpet"],
+      "placement": "floor",
+      "credit": {
+        "title": "Persian Rug",
+        "author": "Nicholas Record",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/persian-rug-fe13eecfc9b8405dab1fe76c5dd28a4c"
+      },
+      "styles": ["classic"],
+      "preview": "rug-persian-d3b4a86f97a4.webp"
+    },
+    {
+      "slug": "coat-stand-bentwood",
+      "name": "Bentwood coat stand",
+      "category": "Hallway",
+      "model": "coat-stand-bentwood-aeabdec13b3c.glb",
+      "dimensions": { "x": 0.697, "y": 1.889, "z": 0.698 },
+      "roomTypes": ["hallway", "bedroom"],
+      "tags": ["coat", "coat stand"],
+      "placement": "floor",
+      "credit": {
+        "title": "CC0 - Coat Hanger",
+        "author": "plaggy",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/cc0-coat-hanger-ac64f37d1ece47f99fe5b50fdba1b1cf"
+      },
+      "styles": ["classic"],
+      "preview": "coat-stand-bentwood-bd46202f5f83.webp"
+    },
+    {
+      "slug": "coat-stand-oak",
+      "name": "Oak coat stand",
+      "category": "Hallway",
+      "model": "coat-stand-oak-46410cbaf6a9.glb",
+      "dimensions": { "x": 0.414, "y": 1.59, "z": 0.414 },
+      "roomTypes": ["hallway", "bedroom"],
+      "tags": ["coat", "coat stand"],
+      "placement": "floor",
+      "credit": {
+        "title": "Simple Modern Coat Rack",
+        "author": "AlyStation",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/simple-modern-coat-rack-e1c5361df6fd4e0eb28e753a13758e76"
+      },
+      "styles": ["scandinavian"],
+      "preview": "coat-stand-oak-693fa1b01022.webp"
+    },
+    {
+      "slug": "coat-stand-black",
+      "name": "Black coat stand",
+      "category": "Hallway",
+      "model": "coat-stand-black-c3b1465be8e6.glb",
+      "dimensions": { "x": 0.626, "y": 1.8, "z": 0.546 },
+      "roomTypes": ["hallway", "bedroom"],
+      "tags": ["coat", "coat stand"],
+      "placement": "floor",
+      "credit": {
+        "title": "Tripod Coat Stand | Crafted by jerovdl",
+        "author": "Jerovdl",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/tripod-coat-stand-crafted-by-jerovdl-8da273bf2d864e108a959c8cce655a94"
+      },
+      "styles": ["modern"],
+      "preview": "coat-stand-black-3acf8c08c345.webp"
+    },
+    {
+      "slug": "doormat-welcome",
+      "name": "Welcome doormat",
+      "category": "Hallway",
+      "model": "doormat-welcome-ee901ff02f95.glb",
+      "dimensions": { "x": 0.94, "y": 0.028, "z": 0.506 },
+      "roomTypes": ["hallway"],
+      "tags": ["doormat", "mat"],
+      "placement": "floor",
+      "credit": {
+        "title": "Welcome mat",
+        "author": "Rylae Shylna",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/welcome-mat-3b34ee3787584cb39301384ac45f63a8"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "doormat-welcome-1873c058bfe6.webp"
+    },
+    {
+      "slug": "doormat-coir-iron",
+      "name": "Coir and iron doormat",
+      "category": "Hallway",
+      "model": "doormat-coir-iron-41f36c9e36bd.glb",
+      "dimensions": { "x": 0.65, "y": 0.008, "z": 0.418 },
+      "roomTypes": ["hallway"],
+      "tags": ["doormat", "mat"],
+      "placement": "floor",
+      "credit": {
+        "title": "Doormat with beautiful design - Scanned - Free",
+        "author": "Tijerín Art Studio",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/doormat-with-beautiful-design-scanned-free-3991f8d62f8c41ceb717966bdd00e852"
+      },
+      "styles": ["classic"],
+      "preview": "doormat-coir-iron-b568019fc7ea.webp"
+    },
+    {
+      "slug": "sofa-tweed-cushions",
+      "name": "Tweed sofa",
+      "category": "Living",
+      "model": "sofa-tweed-cushions-b9f7044e3773.glb",
+      "dimensions": { "x": 2.2, "y": 0.94, "z": 1.016 },
+      "roomTypes": ["living"],
+      "tags": ["sofa", "couch", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Mid Century Modern Sofa",
+        "author": "Tom Seddon",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/mid-century-modern-sofa-1f9f52ae17d642b582d0c5ccf9dd64b3"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "sofa-tweed-cushions-c8e4020f7d96.webp"
+    },
+    {
+      "slug": "sofa-teal-mid-century",
+      "name": "Teal mid-century sofa",
+      "category": "Living",
+      "model": "sofa-teal-mid-century-f8feb3f5f54c.glb",
+      "dimensions": { "x": 2, "y": 0.723, "z": 0.676 },
+      "roomTypes": ["living"],
+      "tags": ["sofa", "couch", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Couch - midcentury modern",
+        "author": "MozillaHubs",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/couch-midcentury-modern-f8def3c5f656454c935fe3d626ed9fab"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "sofa-teal-mid-century-51b674624b5f.webp"
+    },
+    {
+      "slug": "sofa-charcoal-low",
+      "name": "Low charcoal sofa",
+      "category": "Living",
+      "model": "sofa-charcoal-low-39aba60cdbb6.glb",
+      "dimensions": { "x": 2.2, "y": 0.759, "z": 0.857 },
+      "roomTypes": ["living"],
+      "tags": ["sofa", "couch", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Sofa",
+        "author": "iyzyken",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/sofa-71a3f0ba37b54ed58f74125c8773bbdd"
+      },
+      "styles": ["scandinavian", "modern"],
+      "preview": "sofa-charcoal-low-ac842d9c4d4e.webp"
+    },
+    {
+      "slug": "armchair-oak-fabric",
+      "name": "Oak fabric armchair",
+      "category": "Living",
+      "model": "armchair-oak-fabric-d036ed39b19a.glb",
+      "dimensions": { "x": 0.634, "y": 0.883, "z": 0.671 },
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["armchair", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Worn Mid-Century Modern Chair - 4096px²",
+        "author": "Mark Peters",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/worn-mid-century-modern-chair-4096px2-13ddf6e97abb4effa0c3810fd831cbba"
+      },
+      "styles": ["scandinavian"],
+      "preview": "armchair-oak-fabric-7d9a0b630c34.webp"
+    },
+    {
+      "slug": "dining-chair-tub-cream",
+      "name": "Cream upholstered dining chair",
+      "category": "Dining",
+      "model": "dining-chair-tub-cream-3d8cac485deb.glb",
+      "dimensions": { "x": 0.592, "y": 0.739, "z": 0.537 },
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["chair", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Modern Upholstered Dining Chair",
+        "author": "SaretiX",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/modern-upholstered-dining-chair-16974357da424390b48d9ad2eff6e07f"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "dining-chair-tub-cream-f0b82a250646.webp"
+    },
+    {
+      "slug": "bed-oak-upholstered",
+      "name": "Oak bed, padded headboard",
+      "category": "Bedroom",
+      "model": "bed-oak-upholstered-223922f20a49.glb",
+      "dimensions": { "x": 1.9, "y": 1.148, "z": 1.829 },
+      "roomTypes": ["bedroom"],
+      "tags": ["bed", "double"],
+      "placement": "floor",
+      "credit": {
+        "title": "Bed 01",
+        "author": "5th Dimension",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/bed-01-d4f3bf907138447cbdcee83f838228d5"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "bed-oak-upholstered-25026f243d01.webp"
+    },
+    {
+      "slug": "bed-low-platform",
+      "name": "Low platform bed",
+      "category": "Bedroom",
+      "model": "bed-low-platform-9a42b04707dc.glb",
+      "dimensions": { "x": 2.22, "y": 0.811, "z": 2.399 },
+      "roomTypes": ["bedroom"],
+      "tags": ["bed", "double"],
+      "placement": "floor",
+      "credit": {
+        "title": "Poliform_Bed",
+        "author": "Alexis Ramos",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/poliform-bed-16070c2e6faa405391ab7ada8bb0aed6"
+      },
+      "styles": ["modern"],
+      "preview": "bed-low-platform-313fab302414.webp"
+    },
+    {
+      "slug": "tv-flat-55",
+      "name": "Flat-screen TV",
+      "category": "Electronics",
+      "model": "tv-flat-55-ec9e6f00c7db.glb",
+      "dimensions": { "x": 1.161, "y": 0.716, "z": 0.366 },
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["tv", "television", "screen"],
+      "placement": "surface",
+      "credit": {
+        "title": "Flat Screen Television",
+        "author": "HippoStance",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/flat-screen-television-f90d4fb91dd34b6791e8d66d00f96591"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "tv-flat-55-10d89d4da5a8.webp"
+    },
+    {
+      "slug": "tv-flat-wide",
+      "name": "Wide flat-screen TV",
+      "category": "Electronics",
+      "model": "tv-flat-wide-79ffacfa8fcc.glb",
+      "dimensions": { "x": 1.45, "y": 0.818, "z": 0.053 },
+      "roomTypes": ["living", "bedroom"],
+      "tags": ["tv", "television", "screen"],
+      "placement": "surface",
+      "credit": {
+        "title": "Flat Screen Television",
+        "author": "abdillaamy",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/flat-screen-television-c91f9ac4de274b5aad362e0f19c3f16b"
+      },
+      "styles": ["modern"],
+      "preview": "tv-flat-wide-ecda296fb626.webp"
+    },
+    {
+      "slug": "dining-table-oak",
+      "name": "Oak dining table",
+      "category": "Dining",
+      "model": "dining-table-oak-b9fd826905ad.glb",
+      "dimensions": { "x": 1.6, "y": 0.75, "z": 0.8 },
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["dining table", "table"],
+      "placement": "floor",
+      "credit": {
+        "title": "Table",
+        "author": "Арсений Круглов",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/table-f46aef15d75f4ae2886dd688d6c15c68"
+      },
+      "styles": ["scandinavian", "modern"],
+      "preview": "dining-table-oak-59fec87aa683.webp"
+    },
+    {
+      "slug": "dining-table-square-steel",
+      "name": "Square steel-leg dining table",
+      "category": "Dining",
+      "model": "dining-table-square-steel-6f3cf1ec7ff8.glb",
+      "dimensions": { "x": 1.168, "y": 0.754, "z": 1.008 },
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["dining table", "table", "square"],
+      "placement": "floor",
+      "credit": {
+        "title": "Modern Coffee Table",
+        "author": "Spectrality Studios",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/modern-coffee-table-24dcef8d06f2456b82b93da1cf241c99"
+      },
+      "styles": ["modern"],
+      "preview": "dining-table-square-steel-1aeb884c9b1e.webp"
+    },
+    {
+      "slug": "dining-chair-walnut",
+      "name": "Walnut dining chair",
+      "category": "Dining",
+      "model": "dining-chair-walnut-8adf1885412a.glb",
+      "dimensions": { "x": 0.774, "y": 0.8, "z": 0.796 },
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["chair", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Mid-Century Modern Chair",
+        "author": "rcaicedo",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/mid-century-modern-chair-afc4b601ed2d434982959be87526909f"
+      },
+      "styles": ["scandinavian", "modern"],
+      "preview": "dining-chair-walnut-4d894e14e735.webp"
+    },
+    {
+      "slug": "dining-chair-shell-white",
+      "name": "White shell chair",
+      "category": "Dining",
+      "model": "dining-chair-shell-white-d9e6d165a960.glb",
+      "dimensions": { "x": 0.433, "y": 0.82, "z": 0.538 },
+      "roomTypes": ["dining", "kitchen"],
+      "tags": ["chair", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "🪑modern dining chair low poly🪑",
+        "author": "gulvtaepper",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/modern-dining-chair-low-poly-4a23f8a59ca143cd9d95b631b47e4d80"
+      },
+      "styles": ["scandinavian", "modern"],
+      "preview": "dining-chair-shell-white-fbd3fd407784.webp"
+    },
+    {
+      "slug": "sideboard-teak-mid-century",
+      "name": "Teak sideboard",
+      "category": "Dining",
+      "model": "sideboard-teak-mid-century-4964236cb88d.glb",
+      "dimensions": { "x": 1.8, "y": 0.849, "z": 0.525 },
+      "roomTypes": ["dining", "living"],
+      "tags": ["console", "sideboard", "cabinet"],
+      "placement": "floor",
+      "credit": {
+        "title": "Mid Century Teak Sideboard Credenza",
+        "author": "calebkung",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/mid-century-teak-sideboard-credenza-3028ba44d1f245b886c12eadc934f722"
+      },
+      "styles": ["scandinavian", "modern"],
+      "preview": "sideboard-teak-mid-century-910dc18cea77.webp"
+    },
+    {
+      "slug": "sideboard-white",
+      "name": "White sideboard",
+      "category": "Dining",
+      "model": "sideboard-white-3f416ace6533.glb",
+      "dimensions": { "x": 1.54, "y": 0.615, "z": 0.387 },
+      "roomTypes": ["dining", "living"],
+      "tags": ["console", "sideboard", "cabinet"],
+      "placement": "floor",
+      "credit": {
+        "title": "Noir Sideboard",
+        "author": "Santiago Design Studio",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/noir-sideboard-398263dc9de040bdaddee0e61367542d"
+      },
+      "styles": ["modern"],
+      "preview": "sideboard-white-f48fddaf1f10.webp"
+    },
+    {
+      "slug": "console-white-legs",
+      "name": "White console",
+      "category": "Living",
+      "model": "console-white-legs-78dac8126e5c.glb",
+      "dimensions": { "x": 1.518, "y": 0.8, "z": 0.346 },
+      "roomTypes": ["hallway", "dining", "living"],
+      "tags": ["console", "cabinet"],
+      "placement": "floor",
+      "credit": {
+        "title": "Elise Sideboard – 3D Furniture",
+        "author": "Kmirp99",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/elise-sideboard-3d-furniture-6a0704c5dd0e42b8ba0227baf56af438"
+      },
+      "styles": ["scandinavian", "modern"],
+      "preview": "console-white-legs-24661c93b3f4.webp"
+    },
+    {
+      "slug": "desk-oak-white",
+      "name": "Oak and white desk",
+      "category": "Office",
+      "model": "desk-oak-white-499ff1a9cbf7.glb",
+      "dimensions": { "x": 1.32, "y": 0.75, "z": 0.58 },
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["desk", "table"],
+      "placement": "floor",
+      "credit": {
+        "title": "Simple Modern Desk",
+        "author": "Bazdy",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/simple-modern-desk-9b925372278e4a47b6cbbe8005cbef11"
+      },
+      "styles": ["scandinavian"],
+      "preview": "desk-oak-white-3f6715b59317.webp"
+    },
+    {
+      "slug": "nightstand-oak-white",
+      "name": "Oak and white nightstand",
+      "category": "Bedroom",
+      "model": "nightstand-oak-white-5b9e7519ce1b.glb",
+      "dimensions": { "x": 0.45, "y": 0.54, "z": 0.32 },
+      "roomTypes": ["bedroom"],
+      "tags": ["nightstand", "bedside", "drawers"],
+      "placement": "floor",
+      "credit": {
+        "title": "Modern Nightstand",
+        "author": "Blaž Mraz",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/modern-nightstand-65bf302726be4dbdb31fc9394cd83746"
+      },
+      "styles": ["scandinavian"],
+      "preview": "nightstand-oak-white-092515a66dae.webp"
+    },
+    {
+      "slug": "fridge-grey-top-freezer",
+      "name": "Grey top-freezer fridge",
+      "category": "Kitchen",
+      "model": "fridge-grey-top-freezer-d4b3499dd798.glb",
+      "dimensions": { "x": 0.871, "y": 1.75, "z": 0.752 },
+      "roomTypes": ["kitchen"],
+      "tags": ["fridge", "refrigerator"],
+      "placement": "floor",
+      "credit": {
+        "title": "Refrigerator - Grey Polished Metal",
+        "author": "Glowbox 3D",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/refrigerator-grey-polished-metal-2071bda681b642218b6829b82e4fd93b"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "fridge-grey-top-freezer-75ca69c04b11.webp"
+    },
+    {
+      "slug": "fridge-french-door-steel",
+      "name": "Stainless French-door fridge",
+      "category": "Kitchen",
+      "model": "fridge-french-door-steel-3dae2220f9bd.glb",
+      "dimensions": { "x": 0.96, "y": 1.818, "z": 0.621 },
+      "roomTypes": ["kitchen"],
+      "tags": ["fridge", "refrigerator"],
+      "placement": "floor",
+      "credit": {
+        "title": "French Door Refrigerator - Stainless",
+        "author": "Smokahontas",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/french-door-refrigerator-stainless-ebe62ed6dd9b446a9c9b7d7d6a8086e7"
+      },
+      "styles": ["modern"],
+      "preview": "fridge-french-door-steel-c2b0581e8ce0.webp"
+    },
+    {
+      "slug": "fridge-retro-cream",
+      "name": "Retro cream fridge",
+      "category": "Kitchen",
+      "model": "fridge-retro-cream-39b24eb6ef8a.glb",
+      "dimensions": { "x": 0.895, "y": 1.5, "z": 0.865 },
+      "roomTypes": ["kitchen"],
+      "tags": ["fridge", "refrigerator", "retro"],
+      "placement": "floor",
+      "credit": {
+        "title": "Retro Fridge",
+        "author": "dylanheyes",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/retro-fridge-3b130f0ba4304966a101c82be2429cc7"
+      },
+      "styles": ["scandinavian", "classic"],
+      "preview": "fridge-retro-cream-992f81c6a2e8.webp"
+    },
+    {
+      "slug": "fridge-vintage-white",
+      "name": "Vintage white fridge",
+      "category": "Kitchen",
+      "model": "fridge-vintage-white-1ae201e00749.glb",
+      "dimensions": { "x": 0.713, "y": 1.798, "z": 0.752 },
+      "roomTypes": ["kitchen"],
+      "tags": ["fridge", "refrigerator"],
+      "placement": "floor",
+      "credit": {
+        "title": "Fridge",
+        "author": "lagesnpiet",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/fridge-c383302237e140668e0a52a9df1a10de"
+      },
+      "styles": ["classic"],
+      "preview": "fridge-vintage-white-21a2582de572.webp"
+    },
+    {
+      "slug": "stove-electric-range-steel",
+      "name": "Stainless electric range",
+      "category": "Kitchen",
+      "model": "stove-electric-range-steel-031901ab6406.glb",
+      "dimensions": { "x": 0.893, "y": 1.063, "z": 0.911 },
+      "roomTypes": ["kitchen"],
+      "tags": ["stove", "oven", "cooker"],
+      "placement": "floor",
+      "credit": {
+        "title": "HAIVEN Electric Range & Oven",
+        "author": "strakacher21",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/haiven-electric-range-oven-3221658d746043fe87cf3ef198147045"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "stove-electric-range-steel-4cfe8c2aa6de.webp"
+    },
+    {
+      "slug": "stove-range-black",
+      "name": "Black range oven",
+      "category": "Kitchen",
+      "model": "stove-range-black-f3f820f7ef2b.glb",
+      "dimensions": { "x": 0.617, "y": 0.95, "z": 0.567 },
+      "roomTypes": ["kitchen"],
+      "tags": ["stove", "oven", "cooker"],
+      "placement": "floor",
+      "credit": {
+        "title": "Range Oven",
+        "author": "EmilSan08",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/range-oven-1a7a8f8584484f128c3022c691003f7b"
+      },
+      "styles": ["modern"],
+      "preview": "stove-range-black-e071882bddba.webp"
+    },
+    {
+      "slug": "stove-gas-old",
+      "name": "Old gas stove",
+      "category": "Kitchen",
+      "model": "stove-gas-old-7ad03b6be3b0.glb",
+      "dimensions": { "x": 0.621, "y": 0.9, "z": 0.574 },
+      "roomTypes": ["kitchen"],
+      "tags": ["stove", "oven", "cooker"],
+      "placement": "floor",
+      "credit": {
+        "title": "Old Gas Stove and Oven",
+        "author": "Glowbox 3D",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/old-gas-stove-and-oven-d98dd28d47424d7aaedfd33685af0427"
+      },
+      "styles": ["classic"],
+      "preview": "stove-gas-old-2b69526bf772.webp"
+    },
+    {
+      "slug": "wardrobe-white-modern",
+      "name": "White wardrobe",
+      "category": "Bedroom",
+      "model": "wardrobe-white-modern-1db8623fd149.glb",
+      "dimensions": { "x": 1.094, "y": 2, "z": 0.579 },
+      "roomTypes": ["bedroom"],
+      "tags": ["wardrobe", "storage"],
+      "placement": "floor",
+      "credit": {
+        "title": "Modern Wardrobe IKEA Style (White colors)",
+        "author": "Igor Piotrowiak",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/modern-wardrobe-ikea-style-white-colors-b1c75cea276f4239b65d08d34c5eabe5"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "wardrobe-white-modern-853db054aa3b.webp"
+    },
+    {
+      "slug": "wardrobe-two-door-wood",
+      "name": "Two-door wood wardrobe",
+      "category": "Bedroom",
+      "model": "wardrobe-two-door-wood-1195cf56a760.glb",
+      "dimensions": { "x": 1.9, "y": 1.9, "z": 0.961 },
+      "roomTypes": ["bedroom"],
+      "tags": ["wardrobe", "storage"],
+      "placement": "floor",
+      "credit": {
+        "title": "2 door wardrobe",
+        "author": "YapGamedev",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/2-door-wardrobe-e7f050b9f4cf452f8b33e2f246c23fce"
+      },
+      "styles": ["scandinavian"],
+      "preview": "wardrobe-two-door-wood-1f7cd44625c7.webp"
+    },
+    {
+      "slug": "wardrobe-mid-century-print",
+      "name": "Mid-century printed wardrobe",
+      "category": "Bedroom",
+      "model": "wardrobe-mid-century-print-ea9aad3df3c6.glb",
+      "dimensions": { "x": 1.054, "y": 1.6, "z": 0.453 },
+      "roomTypes": ["bedroom"],
+      "tags": ["wardrobe", "storage"],
+      "placement": "floor",
+      "credit": {
+        "title": "Wardrobe - Like if you download please",
+        "author": "VRA",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/wardrobe-like-if-you-download-please-9430c925d4234ec689f9fb5dd214ec20"
+      },
+      "styles": ["modern"],
+      "preview": "wardrobe-mid-century-print-3dfc5217d65f.webp"
+    },
+    {
+      "slug": "bathtub-freestanding-oval",
+      "name": "Freestanding oval bathtub",
+      "category": "Bathroom",
+      "model": "bathtub-freestanding-oval-7015168e46d8.glb",
+      "dimensions": { "x": 1.7, "y": 0.603, "z": 0.965 },
+      "roomTypes": ["bathroom"],
+      "tags": ["bath", "bathtub"],
+      "placement": "floor",
+      "credit": {
+        "title": "Bathtub 3D Unwrapped model",
+        "author": "SR Studios Kerala",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/bathtub-3d-unwrapped-model-4a9fe5d709064aed97eb0ca7573bb740"
+      },
+      "styles": ["modern", "scandinavian"],
+      "preview": "bathtub-freestanding-oval-2fc99c06f3f4.webp"
+    },
+    {
+      "slug": "bathtub-cast-iron-modern",
+      "name": "Modern cast-iron bathtub",
+      "category": "Bathroom",
+      "model": "bathtub-cast-iron-modern-49f4d2934710.glb",
+      "dimensions": { "x": 1.7, "y": 0.523, "z": 0.763 },
+      "roomTypes": ["bathroom"],
+      "tags": ["bath", "bathtub"],
+      "placement": "floor",
+      "credit": {
+        "title": "TOTO Cast Iron Nexus Bathtub - low poly",
+        "author": "martagarzia",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/toto-cast-iron-nexus-bathtub-low-poly-ae82dd790dfb4876a74ae4e48aedfb53"
+      },
+      "styles": ["modern"],
+      "preview": "bathtub-cast-iron-modern-efd8f2bad5ac.webp"
+    },
+    {
+      "slug": "desk-antique-bureau",
+      "name": "Antique bureau",
+      "category": "Office",
+      "model": "desk-antique-bureau-8d881f98c6cb.glb",
+      "dimensions": { "x": 1.348, "y": 1.15, "z": 0.564 },
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["desk", "bureau"],
+      "placement": "floor",
+      "credit": {
+        "title": "Antique bureau",
+        "author": "Agitek Softworks Inc.",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/antique-bureau-1848fbfb2b45462680ef97f327654056"
+      },
+      "styles": ["classic"],
+      "preview": "desk-antique-bureau-1503636bf760.webp"
+    },
+    {
+      "slug": "office-chair-wooden-swivel",
+      "name": "Wooden swivel office chair",
+      "category": "Office",
+      "model": "office-chair-wooden-swivel-75a33ff80d53.glb",
+      "dimensions": { "x": 0.721, "y": 1, "z": 0.721 },
+      "roomTypes": ["office", "bedroom"],
+      "tags": ["office chair", "chair", "seating"],
+      "placement": "floor",
+      "credit": {
+        "title": "Wooden Office Chair",
+        "author": "M. Zamzam",
+        "license": "CC-BY-4.0",
+        "url": "https://sketchfab.com/3d-models/wooden-office-chair-f415e04f4bb24221854198727b8f0352"
+      },
+      "styles": ["classic"],
+      "preview": "office-chair-wooden-swivel-145583f65117.webp"
+    }
+  ]
+}

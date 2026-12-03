@@ -21,3 +21,13 @@ export const STYLE_NAMES: Record<Style, string> = {
 
 export const isStyle = (value: unknown): value is Style =>
   typeof value === 'string' && (STYLES as readonly string[]).includes(value)
+
+// The default style (P5.6, the user's choice): a new project starts in it
+// (stored, so the picker shows it and it can be changed or undone), and a home
+// without a style gets furniture suggestions as if it had it (its document is
+// left as it is).
+export const DEFAULT_STYLE: Style = 'modern'
+
+// A newly made home in the default style (an existing style is kept).
+export const withDefaultStyle = (home: HomeV1): HomeV1 =>
+  home.style ? home : { ...home, style: DEFAULT_STYLE }

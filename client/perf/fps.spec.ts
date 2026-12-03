@@ -13,7 +13,7 @@ import { openRealismScene } from '../e2e/scene3d'
 import { EYE_HEIGHT, WALK_SPEED } from '@xplor/home'
 import { summarizeFrames, type OrbitPath, type WalkRoute } from '../src/editor/scene/probe'
 import { QUALITY_KEY } from '../src/pages/editor3d/useRenderQuality'
-import { gpuName, writeResult } from './measure'
+import { applyPerfStyle, gpuName, writeResult } from './measure'
 
 const PATHS: Record<string, OrbitPath> = {
   overview: { target: [4.3, 0, 3.25], radius: 15, height: 9.5, seconds: 10 },
@@ -27,6 +27,7 @@ const RUNS = 3
 test('frame rate of the realism scene', async ({ page, api, user: _user }, info) => {
   test.setTimeout(300_000)
   const projectId = await openRealismScene(page, api)
+  const furniture = await applyPerfStyle(api, projectId)
   const gpu = await gpuName(page)
   const viewport = page.viewportSize()
   const dpr = await page.evaluate(() => window.devicePixelRatio)
@@ -89,8 +90,8 @@ test('frame rate of the realism scene', async ({ page, api, user: _user }, info)
     results[`${quality} dollhouse`] = { medianFps: fps[Math.floor(fps.length / 2)], runs, stats }
   }
 
-  const data = { project: info.project.name, gpu, viewport, dpr, results }
-  const file = writeResult(`fps-${info.project.name}-${Date.now()}.json`, data)
+  const data = { project: info.project.name, furniture, gpu, viewport, dpr, results }
+  const file = writeResult(`fps-${info.project.name}-${furniture}-${Date.now()}.json`, data)
   console.log(`${gpu}, ${viewport?.width}×${viewport?.height} @${dpr} → ${file}`)
   console.log(JSON.stringify(results, null, 1))
 })

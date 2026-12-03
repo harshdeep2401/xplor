@@ -5,7 +5,13 @@ import { test as base, expect, type APIRequestContext, type Page } from '@playwr
 type Cookie = Parameters<ReturnType<Page['context']>['addCookies']>[0][number]
 import fs from 'fs'
 import path from 'path'
-import type { HomeV1, Level } from '@xplor/home'
+import {
+  applyHomeCommand,
+  type HomeCommand,
+  type HomeV1,
+  type Level,
+  type Style,
+} from '@xplor/home'
 import { API_URL, serverEnv } from '../playwright.config'
 
 export { expect }
@@ -102,6 +108,24 @@ export class Api {
       data: { document: change(document), version },
     })
     expect(saved.status(), await saved.text()).toBe(200)
+  }
+
+  // Restyle the whole project through the API (P5.5) and save the result, as
+  // the editor would: the server plans one command, applied here by the same
+  // rules. Returns how many pieces were swapped.
+  async restyle(projectId: string, style: Style): Promise<number> {
+    const home = await this.home(projectId)
+    const res = await this.request.post(`${API_URL}/projects/${projectId}/restyle`, {
+      data: { home, style },
+    })
+    expect(res.status(), await res.text()).toBe(200)
+    const plan = (await res.json()) as { command: HomeCommand | null; swapped: unknown[] }
+    if (plan.command) {
+      const applied = applyHomeCommand(home, plan.command)
+      if (!applied.ok) throw new Error(`restyle refused: ${JSON.stringify(applied)}`)
+      await this.editDocument(projectId, () => applied.doc)
+    }
+    return plan.swapped.length
   }
 
   // The view the project opens in next time.

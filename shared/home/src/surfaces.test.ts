@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { levelRooms } from './describe'
 import { home, room4x3, wall } from './fixtures/home'
 import { homeToSceneV1 } from './scene'
-import { STYLES, STYLE_NAMES, isStyle } from './styles'
+import { DEFAULT_STYLE, STYLES, STYLE_NAMES, isStyle, withDefaultStyle } from './styles'
 import {
   ALL_SURFACE_MATERIAL_IDS,
   SURFACE_MATERIALS,
@@ -100,6 +100,15 @@ describe('styles (P5.4)', () => {
     expect(isStyle('modern')).toBe(true)
     expect(isStyle('baroque')).toBe(false)
     expect(isStyle(3)).toBe(false)
+  })
+
+  test('the default style (P5.6): modern, given to a new home without one', () => {
+    expect(DEFAULT_STYLE).toBe('modern')
+    const plain = home()
+    expect(withDefaultStyle(plain)).toEqual({ ...plain, style: 'modern' })
+    expect(plain).not.toHaveProperty('style')
+    const classic = { ...plain, style: 'classic' as const }
+    expect(withDefaultStyle(classic)).toBe(classic)
   })
 
   test('no style and simple keep the default set; others change wall paint and wood only', () => {

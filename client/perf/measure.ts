@@ -2,8 +2,21 @@
 import fs from 'fs'
 import path from 'path'
 import type { Page } from '@playwright/test'
+import { isStyle } from '@xplor/home'
+import type { Api } from '../e2e/fixtures'
 
 export const RESULTS_DIR = path.join(import.meta.dirname, 'results')
+
+// PERF_STYLE=modern|scandinavian|classic measures the realism scene restyled to
+// that style (P5.6: the realistic catalog's models, from R2) instead of Kenney.
+export async function applyPerfStyle(api: Api, projectId: string): Promise<string> {
+  const style = process.env.PERF_STYLE
+  if (!style) return 'kenney'
+  if (!isStyle(style)) throw new Error(`PERF_STYLE: unknown style ${style}`)
+  const swapped = await api.restyle(projectId, style)
+  console.log(`restyled to ${style}: ${swapped} pieces swapped`)
+  return style
+}
 
 export function writeResult(name: string, data: unknown): string {
   fs.mkdirSync(RESULTS_DIR, { recursive: true })

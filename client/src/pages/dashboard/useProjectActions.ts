@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { emptyHome } from '@xplor/home'
+import { emptyHome, withDefaultStyle } from '@xplor/home'
 import apiClient from '../../services/apiClient'
 import { getApiErrorMessage } from '../../services/errors'
 import { toast } from '../../components/toast/toast'
@@ -81,11 +81,14 @@ export function useProjectActions() {
         type: '3d',
       })
       // The room it starts as: an empty home of the chosen size and wall
-      // height. Best effort: without it the project opens at its canvas size.
-      const document = emptyHome({
-        wallHeight: Number(height),
-        area: { width: Number(gridWidth), length: Number(gridLength) },
-      })
+      // height, in the default style (P5.6). Best effort: without it the
+      // project opens at its canvas size (still in the default style).
+      const document = withDefaultStyle(
+        emptyHome({
+          wallHeight: Number(height),
+          area: { width: Number(gridWidth), length: Number(gridLength) },
+        }),
+      )
       await apiClient
         .put(`/projects/${data.project.id}/document`, { document, version: 0 })
         .catch(() => {})

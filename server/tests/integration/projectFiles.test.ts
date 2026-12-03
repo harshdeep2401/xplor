@@ -118,11 +118,17 @@ describe('POST /api/projects/:id/suggestions', () => {
       'living',
     ])
     const living = res.body.rooms.find((r: { type: string }) => r.type === 'living')
+    // No style in the home (P5.6): ranked as the default style, modern (files on R2).
     expect(living.suggestions[0]).toMatchObject({
       role: 'sofa',
-      item: { id: expect.stringMatching(/^kenney-/), dimensions: expect.any(Object) },
+      item: {
+        id: expect.stringMatching(/^xplor-/),
+        fileUrl: expect.stringMatching(/^https:\/\/.+\/catalog\/models\/.+\.glb$/),
+        dimensions: expect.any(Object),
+      },
       placement: { position: expect.any(Object), rotationY: expect.any(Number) },
     })
+    expect(living.suggestions[0].item.styles).toContain('modern')
   })
 
   test('honours roomId and limit, and counts unsaved furniture', async () => {
@@ -152,7 +158,7 @@ describe('POST /api/projects/:id/suggestions', () => {
     expect(living.suggestions.map((s: { role: string }) => s.role)).not.toContain('sofa')
   })
 
-  test("a home's style is read (P5.4): no item in it, the simple kit fills in", async () => {
+  test("a home's style is read (P5.4): its pieces first, the simple kit where it has none", async () => {
     const user = await signUp()
     const { projectId, home } = await planProject(user)
     const res = await api()
@@ -161,10 +167,11 @@ describe('POST /api/projects/:id/suggestions', () => {
       .send({ home: { ...home, style: 'modern' } })
       .expect(200)
     const living = res.body.rooms.find((r: { type: string }) => r.type === 'living')
-    expect(living.suggestions[0]).toMatchObject({
-      role: 'sofa',
-      item: { id: expect.stringMatching(/^kenney-/), styles: ['simple'] },
-    })
+    expect(living.suggestions[0]).toMatchObject({ role: 'sofa', item: { id: /^xplor-/ } })
+    expect(living.suggestions[0].item.styles).toContain('modern')
+    // No modern rug in the catalog (P5.3 gaps): the simple kit's.
+    const rug = living.suggestions.find((s: { role: string }) => s.role === 'rug')
+    if (rug) expect(rug.item.styles).toEqual(['simple'])
     await api()
       .post(`/api/projects/${projectId}/suggestions`)
       .set(user.auth)
@@ -196,7 +203,7 @@ describe('POST /api/projects/:id/suggestions', () => {
 })
 
 describe('POST /api/projects/:id/restyle', () => {
-  test("plans a restyle: the test catalog has no modern sofa, so it is kept; the home's style is set", async () => {
+  test("plans a restyle: the Kenney sofa becomes a modern one; the home's style is set", async () => {
     const user = await signUp()
     const { projectId, home } = await planProject(user)
     const res = await api()
@@ -204,10 +211,34 @@ describe('POST /api/projects/:id/restyle', () => {
       .set(user.auth)
       .send({ home: withSofa(home), style: 'modern' })
       .expect(200)
-    expect(res.body).toEqual({
+    expect(res.body).toMatchObject({
+      swapped: [{ itemId: 'sofa-1', from: 'Sofa', role: 'sofa' }],
+      kept: [],
+      alreadyInStyle: 0,
+    })
+    const commands = res.body.command.commands as { type: string; items?: { source: string }[] }[]
+    expect(commands.at(-1)).toEqual({ type: 'setStyle', style: 'modern' })
+    const added = commands.find((c) => c.type === 'addItems')
+    expect(added?.items?.[0].source).toMatch(/^https:\/\/.+\/catalog\/models\/.+\.glb$/)
+
+    // A piece that isn't from the catalog (an imported model) is never touched.
+    const odd = withSofa(home)
+    odd.levels[0].items[0] = {
+      ...odd.levels[0].items[0],
+      id: 'thing-1',
+      name: 'Thing',
+      catalogId: undefined,
+      source: '/static/furniture/models/not-in-the-catalog.glb',
+    }
+    const none = await api()
+      .post(`/api/projects/${projectId}/restyle`)
+      .set(user.auth)
+      .send({ home: odd, style: 'modern' })
+      .expect(200)
+    expect(none.body).toEqual({
       command: { type: 'batch', commands: [{ type: 'setStyle', style: 'modern' }] },
       swapped: [],
-      kept: [{ itemId: 'sofa-1', name: 'Sofa', role: 'sofa', reason: 'noMatch' }],
+      kept: [],
       alreadyInStyle: 0,
     })
   })

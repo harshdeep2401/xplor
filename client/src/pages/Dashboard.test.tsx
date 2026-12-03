@@ -176,7 +176,8 @@ describe('Dashboard create dialogs', () => {
     expect(sent).toMatchObject({ canvasWidth: 6, canvasHeight: 4, type: '3d' })
     expect(document).toMatchObject({
       version: 0,
-      document: { levels: [{ wallHeight: 2.7, area: { width: 6, length: 4 } }] },
+      // In the default style (P5.6).
+      document: { style: 'modern', levels: [{ wallHeight: 2.7, area: { width: 6, length: 4 } }] },
     })
   })
 

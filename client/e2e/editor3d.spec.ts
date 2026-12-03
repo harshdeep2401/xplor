@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { test } from './fixtures'
-import { openPlanIn3D, savedItems } from './scene3d'
+import { openPlanIn3D, savedItems, showAllStyles } from './scene3d'
 
 test('add a suggested piece; it is saved, and still there after a reload', async ({
   page,
@@ -10,7 +10,8 @@ test('add a suggested piece; it is saved, and still there after a reload', async
 }) => {
   const { projectId, objects, suggestions, room } = await openPlanIn3D(page, api)
 
-  // The living room's first suggestion is a sofa.
+  // The living room's first suggestion is a sofa: with no project style, a
+  // realistic one (P5.6), its model loaded from R2.
   const living = room.locator('option', { hasText: 'Living room' })
   await room.selectOption((await living.getAttribute('value'))!)
   const add = suggestions.getByRole('button', { name: /^Add .*sofa/i }).first()
@@ -23,7 +24,8 @@ test('add a suggested piece; it is saved, and still there after a reload', async
     .poll(async () => (await savedItems(api, projectId)).map((i) => i.name), { timeout: 15_000 })
     .toEqual([sofaName])
   const [sofa] = await savedItems(api, projectId)
-  expect(sofa.catalogId).toMatch(/^kenney-/)
+  expect(sofa.catalogId).toMatch(/^xplor-/)
+  expect(sofa.source).toMatch(/^https:\/\/.+\/catalog\/models\/.+\.glb$/)
   expect(sofa.position.x).toBeLessThan(5) // the living room is x 0..5 m
 
   await page.reload()
@@ -37,6 +39,7 @@ test('add a suggested piece; it is saved, and still there after a reload', async
 test('drag furniture from the library into the scene', async ({ page, api, user: _user }) => {
   const { projectId, objects } = await openPlanIn3D(page, api)
 
+  await showAllStyles(page)
   await page.getByRole('searchbox', { name: 'Search furniture' }).fill('bookcase')
   const item = page.locator('[draggable="true"]', { hasText: /^Bookcase/ }).first()
   await expect(item).toBeVisible()

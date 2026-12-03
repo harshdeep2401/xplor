@@ -2,8 +2,8 @@
 // view, stored in the home document (one undo step), the library starts
 // filtered to it with All one click away, and in 3D the floors and wall paint
 // follow it, each project downloading only its own style's textures.
-// The e2e catalog is the Kenney kit only (style 'simple'); the realistic items
-// reach the database in P5.6.
+// The e2e catalog holds the Kenney kit (style 'simple') and, since P5.6, the
+// realistic items (modern / Scandinavian / classic, files on R2).
 import { expect, type Page } from '@playwright/test'
 import { STYLES, type Style } from '@xplor/home'
 import { test } from './fixtures'
@@ -34,27 +34,30 @@ test('pick a style in 2D: stored, undone, filters the library, carried to 3D', a
   const picker = furniture.getByRole('combobox', { name: 'Project style' })
   const chip = (name: string) =>
     furniture.getByRole('group', { name: 'Style filter' }).getByRole('button', { name })
-  await expect(picker).toHaveValue('')
-  await expect(chip('All')).toHaveAttribute('aria-pressed', 'true')
-  await expect(furniture.getByRole('button', { name: 'Add Double bed' })).toBeVisible()
 
-  // Modern: the library starts on it. No modern piece is seeded yet, so it says
-  // so and offers All.
-  await picker.selectOption('modern')
+  // A new project starts in the default style (P5.6): Modern, stored; the
+  // library starts on it and shows the modern pieces only (thumbnails from
+  // R2), with All one click away.
+  await expect(picker).toHaveValue('modern')
+  expect((await api.home(projectId)).style).toBe('modern')
   await expect(chip('Modern')).toHaveAttribute('aria-pressed', 'true')
-  await expect(furniture.getByText('No modern pieces yet.')).toBeVisible()
+  await expect(furniture.getByRole('button', { name: 'Add Low platform bed' })).toBeVisible()
+  await expect(furniture.getByRole('button', { name: 'Add Double bed' })).toHaveCount(0)
   await expect(furniture.getByText(/^\d+ more in other styles\./)).toBeVisible()
-  await expect.poll(async () => (await api.home(projectId)).style).toBe('modern')
 
   await furniture.getByRole('button', { name: 'Show all' }).click()
   await expect(chip('All')).toHaveAttribute('aria-pressed', 'true')
   await expect(furniture.getByRole('button', { name: 'Add Double bed' })).toBeVisible()
 
-  // One undo step, saved like any edit.
+  // No style: the library shows everything; one undo step brings Modern back,
+  // saved like any edit.
+  await picker.selectOption('')
+  await expect.poll(async () => (await api.home(projectId)).style).toBeUndefined()
+  await expect(chip('All')).toHaveAttribute('aria-pressed', 'true')
   await picker.blur()
   await page.keyboard.press('Control+z')
-  await expect(picker).toHaveValue('')
-  await expect.poll(async () => (await api.home(projectId)).style).toBeUndefined()
+  await expect(picker).toHaveValue('modern')
+  await expect.poll(async () => (await api.home(projectId)).style).toBe('modern')
 
   // Classic, then the 3D view: the same style above its library.
   await picker.selectOption('classic')

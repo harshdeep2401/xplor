@@ -3,7 +3,7 @@
 // project that has none yet: those are read-only since F9), and save it with an
 // optimistic version.
 import type { Prisma, Project } from '@prisma/client'
-import { homeIntegrityProblem, legacyToHome, type HomeV1 } from '@xplor/home'
+import { homeIntegrityProblem, legacyToHome, withDefaultStyle, type HomeV1 } from '@xplor/home'
 import { prisma } from '../config/db'
 import { ConflictError, UnprocessableError } from '../errors'
 import { formatErrors, normalizeCanvas, validateHomeV1 } from './converter'
@@ -72,7 +72,9 @@ export async function loadHome(project: ProjectForHome): Promise<LoadedHome> {
     return { home: project.document, version: project.documentVersion, derived: false, notes: [] }
   }
   const { home, notes } = await deriveHome(project)
-  return { home, version: project.documentVersion, derived: true, notes }
+  // Nothing stored yet: a new project, which starts in the default style (P5.6).
+  // (Every project made before F9 was migrated to a stored document.)
+  return { home: withDefaultStyle(home), version: project.documentVersion, derived: true, notes }
 }
 
 // Links in the document (uploaded models, textures) are stored as references;

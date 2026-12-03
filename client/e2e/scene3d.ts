@@ -22,6 +22,16 @@ export async function openPlanIn3D(page: Page, api: Api) {
   return { projectId, objects, suggestions, room }
 }
 
+// The furniture library lists every style (a new project's library starts on
+// its default style, P5.6): for tests that pick a Kenney piece by name.
+export async function showAllStyles(scope: Page | ReturnType<Page['getByRole']>) {
+  const all = scope
+    .getByRole('group', { name: 'Style filter' })
+    .getByRole('button', { name: 'All' })
+  await all.click()
+  await expect(all).toHaveAttribute('aria-pressed', 'true')
+}
+
 // The furniture as saved in the home document.
 export const savedItems = async (api: Api, projectId: string) => (await api.level(projectId)).items
 
@@ -29,7 +39,9 @@ export const savedItems = async (api: Api, projectId: string) => (await api.leve
 // hook (VITE_E2E) ready: every model loaded and a few frames drawn.
 export async function openRealismScene(page: Page, api: Api, style?: Style) {
   const projectId = await api.createProject({ name: 'Realism scene' })
-  await api.editDocument(projectId, (doc) => ({
+  // No style unless asked: the look baselines are the unstyled surfaces (a new
+  // project starts in the default style since P5.6).
+  await api.editDocument(projectId, ({ style: _default, ...doc }) => ({
     ...doc,
     levels: [{ ...doc.levels[0], ...realismScene }],
     ...(style ? { style } : {}),
