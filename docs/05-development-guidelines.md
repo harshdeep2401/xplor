@@ -732,6 +732,29 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     recommender picked, in ONE `addItems` command (one undo step; the rules take all or
     none), and the first piece is selected. While a new answer loads, nothing can be added
     (the spots may be stale).
+  - **AI editor (P8)** (`server/services/assistant/`; plan and decisions in
+    `docs/plans/continue-p8.md`). **The model never edits the home**: it answers with one small
+    **intent** (`intent.ts`, `intent-v1`: `add`, `move`, `rotate`, `delete`, `recolor`, `restyle`,
+    `renameRoom`, `suggest`, or `none` with a reason), one flat JSON object. `checkIntent` parses it
+    (Zod), checks what each action needs and refuses ids the home doesn't have. `askForIntent` asks
+    once more, saying what was wrong, when an answer can't be used. The model sees a short text
+    summary of the home (`summary.ts`: rooms, their furniture, windows and doors under short ids
+    `r1` / `i1` / `o1`, the style and the selection), never the document; `refs` maps the short
+    ids back. It never gives coordinates: `add` names a recommender role (`what`, one of
+    `rules.ts` `ROLES`), and placement is the server's (P8.1).
+    - **The model** is any OpenAI-compatible chat-completions server (`provider.ts`
+      `openAiCompatible`: Gemini's compatible endpoint, Ollama, llama.cpp, vLLM...), chosen by
+      `LLM_BASE_URL` + `LLM_MODEL` (+ `LLM_API_KEY`) in the server's env: off unless both are
+      set, and nothing goes to a model they don't name (no fallback). JSON is asked for with
+      `LLM_RESPONSE_FORMAT` (a JSON Schema by default); the answer is checked anyway. Errors are
+      `LlmUnavailableError` (unreachable, timeout `LLM_TIMEOUT_MS`, an error status) and
+      `LlmRateLimitedError` (429). Gemini's free API is for development and demos only.
+    - **Measure every change** of model, prompt (`prompt.ts`, `PROMPT_VERSION`) or intent shape
+      with `npm run eval:assistant` (server; `-- --model <name>` for another model at the same
+      address, `--delay-ms` for free tiers, `--save-baseline`): ~50 requests on two hand-built
+      homes (`scripts/assistant-cases.json`, `scripts/assistantEvalHomes.ts`) with the intent
+      expected; it reports accuracy, invalid answers before and after the repair, errors and
+      latency against `scripts/assistant-baseline.json` (one entry per model).
   - **One editor page, two views** (H4). `/editor/:projectId` (`pages/EditorPage.tsx`) loads the
     document once (`useHomeDocument` + `useProjectHome`) and shows `pages/Editor2D` or
     `pages/Editor3D` with a 2D / 3D switch in the top bar (`components/Editor/ViewToggle`): one

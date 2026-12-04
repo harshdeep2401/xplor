@@ -101,3 +101,13 @@ test('error tracking is off without a DSN; its environment defaults to NODE_ENV'
   assert.throws(() => loadEnv({ ...base, SENTRY_DSN: 'not a url' }), /SENTRY_DSN/)
   assert.equal(env.AUDIT_RETENTION_DAYS, 90)
 })
+
+test('the AI editor model needs both its address and its name', async () => {
+  const { loadEnv } = await import('./env')
+  assert.equal(loadEnv(base).LLM_BASE_URL, undefined)
+  const on = loadEnv({ ...base, LLM_BASE_URL: 'http://localhost:11434/v1', LLM_MODEL: 'qwen' })
+  assert.equal(on.LLM_RESPONSE_FORMAT, 'json_schema')
+  assert.equal(on.LLM_TIMEOUT_MS, 20_000)
+  assert.throws(() => loadEnv({ ...base, LLM_BASE_URL: 'http://localhost:11434/v1' }), /LLM_MODEL/)
+  assert.throws(() => loadEnv({ ...base, LLM_MODEL: 'qwen' }), /LLM_BASE_URL/)
+})

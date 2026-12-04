@@ -70,8 +70,8 @@ export default defineConfig({
       // registry.ts `answer`, is tested on this one).
       exclude: ['**/*.test.ts', 'config/db.ts', 'services/recommender/worker.ts'],
       reporter: ['text-summary', 'text', 'html'],
-      // Floors raised in P6.0 to the level reached (95.74 / 85.88 / 97.01 / 96.82); raise them as tests are added.
-      thresholds: { statements: 95, branches: 85, functions: 97, lines: 96 },
+      // Floors raised in P8.0 to the level reached (96.7 / 87.57 / 97.76 / 97.9); raise them as tests are added.
+      thresholds: { statements: 96.5, branches: 87.5, functions: 97.5, lines: 97.5 },
     },
     projects: [
       {

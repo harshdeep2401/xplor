@@ -119,6 +119,19 @@ const schema = z
 
     // Which furniture recommender to use (services/recommender).
     RECOMMENDER: z.string().optional(),
+
+    // The AI editor's model (services/assistant), any OpenAI-compatible
+    // chat-completions server: Gemini's compatible endpoint, Ollama,
+    // llama.cpp, vLLM... Off unless LLM_BASE_URL and LLM_MODEL are both set;
+    // nothing is sent to a model they don't name.
+    LLM_BASE_URL: z.url().optional(),
+    LLM_MODEL: z.string().optional(),
+    LLM_API_KEY: z.string().optional(),
+    // How to ask for JSON: json_schema (most servers), json_object, or none.
+    LLM_RESPONSE_FORMAT: z.enum(['json_schema', 'json_object', 'none']).default('json_schema'),
+    // OpenAI's reasoning_effort for models that think first (none, low...).
+    LLM_REASONING_EFFORT: z.string().optional(),
+    LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
   })
   .superRefine((env, ctx) => {
     const demand = (ok: boolean, path: string, message: string) => {
@@ -144,6 +157,10 @@ const schema = z
     if (env.MAIL_DRIVER === 'resend') {
       demand(Boolean(env.RESEND_API_KEY), 'RESEND_API_KEY', 'is required when MAIL_DRIVER=resend')
       demand(!env.MAIL_FROM.includes('localhost'), 'MAIL_FROM', 'must be a real sender address')
+    }
+    if (Boolean(env.LLM_BASE_URL) !== Boolean(env.LLM_MODEL)) {
+      const missing = env.LLM_BASE_URL ? 'LLM_MODEL' : 'LLM_BASE_URL'
+      demand(false, missing, 'is required when the other LLM_ setting is set')
     }
     if (env.NODE_ENV !== 'production') return
     // Reset and verification links are secrets: never leave them in logs or files.

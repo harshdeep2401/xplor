@@ -135,8 +135,10 @@ pieces); P6.3 panel done 2026-12-04: set cards + "Add all" (one `addItems`) abov
 in 2D and 3D; walls reaching into a room are obstacles, 0 refused adds on the eval); **P6.4 done
 2026-12-04: P6 minimum done** (`rules-v2` the default, `RECOMMENDER=rules-v1` for comparison;
 suggestions run on a worker thread, `services/recommender/thread.ts`; style share measured, the
-user chose clean layout before style). **Next: P8 small AI editor** (the user's order; design and answers agreed 2026-12-04 in
-**`docs/plans/continue-p8.md`**, nothing built yet). The Progress table in
+user chose clean layout before style). **Now: P8 small AI editor** (the user's order; live handoff **`docs/plans/continue-p8.md`**;
+P8.0 measure done 2026-12-04: intent-v1, `services/assistant/` with the `openai-compatible`
+adapter (`LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY`), `npm run eval:assistant` (56 requests),
+baseline `gemini-3.5-flash-lite` 98.2%; `gemini-3.5-flash` free tier = 20 requests/day). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).

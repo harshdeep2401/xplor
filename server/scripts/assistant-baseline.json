@@ -1,0 +1,59 @@
+{
+  "about": "npm run eval:assistant -- --save-baseline",
+  "runs": {
+    "openai-compatible gemini-3.5-flash-lite": {
+      "cases": 56,
+      "accuracy": 0.982,
+      "actionAccuracy": 1,
+      "invalidFirst": 0,
+      "invalidFinal": 0,
+      "errors": 0,
+      "p50Ms": 3245,
+      "p95Ms": 6671,
+      "byAction": {
+        "add": {
+          "cases": 15,
+          "correct": 15
+        },
+        "move": {
+          "cases": 7,
+          "correct": 7
+        },
+        "move|rotate": {
+          "cases": 1,
+          "correct": 1
+        },
+        "rotate": {
+          "cases": 5,
+          "correct": 4
+        },
+        "delete": {
+          "cases": 6,
+          "correct": 6
+        },
+        "recolor": {
+          "cases": 4,
+          "correct": 4
+        },
+        "restyle": {
+          "cases": 4,
+          "correct": 4
+        },
+        "renameRoom": {
+          "cases": 3,
+          "correct": 3
+        },
+        "suggest": {
+          "cases": 4,
+          "correct": 4
+        },
+        "none": {
+          "cases": 7,
+          "correct": 7
+        }
+      },
+      "intent": "intent-v1",
+      "prompt": "prompt-v1"
+    }
+  }
+}

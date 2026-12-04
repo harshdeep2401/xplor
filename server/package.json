@@ -29,7 +29,8 @@
     "contracts:types": "tsx scripts/contractTypes.ts",
     "user:role": "tsx scripts/setRole.ts",
     "home:migrate": "tsx scripts/migrateHome.ts",
-    "eval:suggestions": "tsx scripts/evalSuggestions.ts"
+    "eval:suggestions": "tsx scripts/evalSuggestions.ts",
+    "eval:assistant": "tsx scripts/evalAssistant.ts"
   },
   "keywords": [],
   "author": "",
