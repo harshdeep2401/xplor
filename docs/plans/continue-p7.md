@@ -36,6 +36,14 @@ sharing, legal pages and monitoring (P7.3+) not started. Order fixed by the user
   (`googleSignInEnabled`: no button without the `VITE_FIREBASE_` settings).
 - `render.yaml` (Blueprint; secrets `sync: false`), `docs/guides/deploy-render.md`,
   `docs/guides/ai-hosting.md` points to Funnel.
+- **Back after a power cut** (user's question 2026-12-05): `Ai-service/scripts/start-host.ps1` (uvicorn
+  on 127.0.0.1:8000, docs off, re-applies `tailscale funnel --bg`, restarts the service 10 s after it
+  stops, UTF-8 log in `Ai-service/logs/` readable while running) and `install-autostart.ps1` (admin,
+  once: scheduled task "XPLOR AI service" at startup + 30 s, S4U = no one logged in, no stored
+  password). Plus, by the user: BIOS "Restore on AC Power Loss" = Power On, Tailscale "Run
+  unattended". Measured on port 8001: health 200 on cuda, log readable while running, back after a
+  killed process. Not yet measured: the scheduled task itself (S4U + GPU + uv's profile) and a real
+  reboot without logging in.
 - `db:deploy` is **not** a build step: main has every migration; run it by hand (direct host, user's
   yes) after a schema change.
 

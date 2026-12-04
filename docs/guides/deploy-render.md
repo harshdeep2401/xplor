@@ -23,27 +23,61 @@ fails with `RETRIES_EXHAUSTED` and the user can try again later. Everything else
 
 ## 1. The AI service on the GPU PC
 
-1. `Ai-service/.env`: the new `FASTAPI_SECRET` (identical to the server's), `ENABLE_DOCS=false`
-   (the API docs must not be public).
-2. Start it, listening on this PC only:
-   ```
-   cd Ai-service
-   uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
-   ```
-   `http://127.0.0.1:8000/health` should answer 200.
-3. Tailscale (personal account, **not** a university/work tailnet): admin console
-   (login.tailscale.com/admin) → **DNS** → MagicDNS on, **HTTPS Certificates** enabled. Then:
+1. `Ai-service/.env`: the new `FASTAPI_SECRET` (identical to the server's). The start script below
+   turns the API docs off whatever `.env` says.
+2. Tailscale (personal account, **not** a university/work tailnet): admin console
+   (login.tailscale.com/admin) → **DNS** → MagicDNS on, **HTTPS Certificates** enabled. Then, in a
+   terminal:
    ```
    tailscale funnel --bg 8000
    tailscale funnel status
    ```
    The first time, the command may print a link to allow Funnel: open it and approve. `status` shows
    the public address, `https://<pc-name>.<tailnet>.ts.net`. It stays the same across restarts.
-4. The server's `FASTAPI_WEBHOOK_URL` is that address + `/process-floor-plan`.
+3. The server's `FASTAPI_WEBHOOK_URL` is that address + `/process-floor-plan`.
+4. Start the AI service: **§1b** (automatic, recommended), or by hand for a quick try:
+   ```
+   cd Ai-service
+   .\scripts\start-host.ps1
+   ```
+   It listens on `127.0.0.1:8000` only (Funnel is the one way in), restarts the service if it stops,
+   and logs to `Ai-service\logs\host-<date>.log`. `http://127.0.0.1:8000/health` should answer 200
+   with `"device":"cuda"`.
 5. To stop exposing the PC: `tailscale funnel reset` (check with `tailscale funnel status`).
 
 The address is public: `FASTAPI_SECRET` is the lock. Keep it long (32+ random characters) and never
 commit it.
+
+## 1b. Come back by itself after a power cut (once)
+
+Three layers; all three are needed.
+
+1. **The PC turns itself on.** Restart → enter the BIOS/UEFI (usually **Del** or **F2** while it
+   starts) → look under Power / Advanced / ACPI for **"Restore on AC Power Loss"** (also "AC Back",
+   "After Power Failure", "AC Recovery") → **Power On** → save and exit (**F10**). Without it the PC
+   stays off until someone presses the button.
+2. **Tailscale runs with no one logged in.** Tray icon (bottom right, near the clock) → **Preferences**
+   (or Settings) → tick **Run unattended**. By default Windows Tailscale disconnects when nobody is
+   logged in, and Funnel with it.
+3. **The AI service starts at boot.** PowerShell **as Administrator** (Start → type PowerShell →
+   right-click → Run as administrator):
+   ```
+   cd C:\xplor\Ai-service
+   .\scripts\install-autostart.ps1
+   ```
+   It creates the scheduled task **"XPLOR AI service"**: runs `start-host.ps1` 30 s after every
+   startup, as your user, whether you are logged in or not, without storing your password. It
+   starts it at once too. Don't also run `start-host.ps1` or `uvicorn` by hand (port 8000 would be
+   taken). Remove it with `.\scripts\install-autostart.ps1 -Remove`; stop it for now with
+   `Stop-ScheduledTask -TaskName 'XPLOR AI service'`.
+
+**Test it once:** restart the PC and **don't log in**. After ~2 minutes, open
+`https://<pc-name>.<tailnet>.ts.net/health` on your phone (mobile data, not Wi-Fi): it should answer
+`{"status":"ok", ... "device":"cuda"}`.
+
+Covered this way: power cuts, Windows Update restarts, crashes of the service (back in ~10 s).
+Not covered: no internet at the PC, or the PC off for long. Then plan import fails cleanly and the
+rest of the site works.
 
 ## 2. Create the Render service (Blueprint)
 
