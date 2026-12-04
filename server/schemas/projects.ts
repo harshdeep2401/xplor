@@ -44,6 +44,23 @@ export const restyleBody = z.object({
 })
 export type RestyleBody = z.infer<typeof restyleBody>
 
+// POST /api/projects/:id/assistant (P8.2): the home as the editor shows it now,
+// what the user typed, and what is selected (so "this" means it).
+export const ASSISTANT_MESSAGE_MAX = 500
+export const assistantBody = z.object({
+  home: contract<HomeV1>(validateHomeV1, 'home-v1'),
+  message: z
+    .string()
+    .trim()
+    .min(1, { error: 'Type what you would like to change.' })
+    .max(ASSISTANT_MESSAGE_MAX, {
+      error: `Keep it under ${ASSISTANT_MESSAGE_MAX} characters.`,
+    }),
+  selectedItemId: z.string().min(1).max(200).optional(),
+  selectedRoomId: z.string().min(1).max(200).optional(),
+})
+export type AssistantBody = z.infer<typeof assistantBody>
+
 // PUT /api/projects/:id/document: the whole home, and the version it was loaded at.
 export const saveDocumentBody = z.object({
   document: contract<HomeV1>(validateHomeV1, 'home-v1'),

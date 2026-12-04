@@ -111,3 +111,13 @@ test('the AI editor model needs both its address and its name', async () => {
   assert.throws(() => loadEnv({ ...base, LLM_BASE_URL: 'http://localhost:11434/v1' }), /LLM_MODEL/)
   assert.throws(() => loadEnv({ ...base, LLM_MODEL: 'qwen' }), /LLM_BASE_URL/)
 })
+
+test('the fallback model needs a main model, and its own address or key need its name', async () => {
+  const { loadEnv } = await import('./env')
+  const main = { ...base, LLM_BASE_URL: 'http://localhost:11434/v1', LLM_MODEL: 'qwen' }
+  assert.equal(loadEnv({ ...main, LLM_FALLBACK_MODEL: 'gemma' }).LLM_FALLBACK_MODEL, 'gemma')
+  assert.equal(loadEnv({ ...main, LLM_FALLBACK_BASE_URL: '' }).LLM_FALLBACK_BASE_URL, undefined)
+  assert.throws(() => loadEnv({ ...base, LLM_FALLBACK_MODEL: 'gemma' }), /LLM_MODEL/)
+  assert.throws(() => loadEnv({ ...main, LLM_FALLBACK_API_KEY: 'k' }), /LLM_FALLBACK_MODEL/)
+  assert.throws(() => loadEnv({ ...main, LLM_FALLBACK_BASE_URL: 'not a url' }), /LLM_FALLBACK/)
+})

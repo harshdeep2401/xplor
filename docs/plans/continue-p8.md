@@ -4,9 +4,11 @@ If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §P8, `docs/plans/continue-p6.md` (the recommender and its
 placement, which P8 reuses), then this file.
 
-**State (2026-12-04): P8.0 and P8.1 done** (intent-v2, the `openai-compatible` adapter, `npm run
+**State (2026-12-04): P8.0, P8.1, P8.2 and P8.2b (fallback model) done** (intent-v2, the `openai-compatible` adapter, `npm run
 eval:assistant` at 56 / 56 on `gemini-3.5-flash-lite`; `resolve.ts` turns intents into checked
-home commands; results and findings below). Next: P8.2 API. Order fixed by the user: P6, then P8,
+home commands; `POST /api/projects/:id/assistant` with a time budget, a quota and "not available";
+results and findings below; P8.2b: `gemini-3.1-flash-lite` answers when the main model is not
+available). Next: P8.3 panel. Order fixed by the user: P6, then P8,
 then P7. Method as in P1 to P6: measure first, change one thing, measure again, stop for review
 and commit after each step.
 
@@ -40,9 +42,12 @@ and commit after each step.
    building, local or paid for users.
 2. **Switching = server config + restart** (`LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY`); no
    admin UI, keys never stored in the database.
-3. **No fallback:** when the configured model is unreachable (the GPU PC off), the assistant
+3. ~~**No fallback**~~ **Changed by the user 2026-12-04 (after P8.2): there should be a fallback
+   model.** When the main model can't answer, the request goes to a second configured model.
+   Built in P8.2b (details: answer 11).
+   (Was: when the configured model is unreachable (the GPU PC off), the assistant
    says it's not available right now; the rest of the editor works. Nothing goes to a hosted
-   API the configuration didn't name.
+   API the configuration didn't name.)
 4. **Panel in 2D and 3D** (as the suggestions panel in P6), the preview drawn in the open view.
 
 5. **(P8.1) Keep all 8 actions** of intent-v1 (add, move, rotate, delete, recolor, restyle,
@@ -56,7 +61,20 @@ and commit after each step.
    and for `none`; when the server refuses (no space at all, unknown item, would conflict) it
    shows its own fixed sentence, so a model can never claim a change that didn't happen.
 
+9. **(P8.2) Quota until P7:** 50 answered assistant requests per user per hour
+   (`ASSISTANT_LIMIT_PER_HOUR`).
+
+10. **(P8.2) The chat panel is always shown** in the editor; every message goes to the model
+    the server is configured with (Gemini now). No status check to hide it.
+
+11. **(P8.2b) The fallback model** (user, 2026-12-04): **another Gemini lite model only**;
+    used on **availability failures only** (unreachable, timeout, 503, 429), never for an
+    unusable answer; built as its own step before P8.3; whether a hosted fallback is allowed
+    for real beta users is **decided at P7** with the main model (answer 1).
+
 ## Still open (ask when the step comes)
+
+- Hosted models (main and fallback) for real beta users: at P7 (answers 1 and 11).
 
 - The local model and how it runs on the GPU PC (Ollama or llama.cpp; a 7–8B instruct model,
   e.g. Qwen 2.5 7B, next to the segmentation model in memory, or loaded on demand): P8.4.
@@ -69,7 +87,8 @@ and commit after each step.
 |---|---|---|
 | P8.0 Measure | done 2026-12-04 | intent schema v1, ~50 test requests with expected intents, `eval:assistant`, the `openai-compatible` adapter; Gemini baseline (accuracy, invalid JSON, latency) |
 | P8.1 Resolve | done 2026-12-04 | intents → `@xplor/home` commands, deterministic, tested with no model (names → ids, placement from the recommender, refusals) |
-| P8.2 API | not started | `POST /api/projects/:id/assistant`, quota, timeouts, "not available" |
+| P8.2 API | done 2026-12-04 | `POST /api/projects/:id/assistant`, quota, timeouts, "not available" |
+| P8.2b Fallback | done 2026-12-04 | a second model (`LLM_FALLBACK_MODEL`) when the main one is not available |
 | P8.3 Panel | not started | chat panel in 2D and 3D, preview, Apply (one undo) / Discard, e2e with a fake model |
 | P8.4 Local model | not started | the GPU PC's model through the tunnel; the eval compared with Gemini |
 | P8.5 Done | not started | full DoD, docs |
@@ -149,3 +168,81 @@ Findings and choices made while building (the user may want to revisit):
 - Placing one piece takes ~60 ms (the whole 56-case check runs in well under a second), so P8.2
   can call it on the request thread; to re-check there with a big home.
 - Placement uses the rules-v2 placer whatever `RECOMMENDER` says (v1 has no scoring).
+
+## P8.2 results (2026-12-04)
+
+Built: `POST /api/projects/:id/assistant` (`controllers/assistantController.ts`; body
+`assistantBody`: `{ home, message (trimmed, 1–500 chars), selectedItemId?, selectedRoomId? }`),
+`services/assistant/answer.ts` `answerRequest` (summary → `askForIntent` → `resolveIntent`, plus
+facts for the log), `assistantLimiter`, `replaceAssistantProvider` for tests.
+
+- **Answer:** 200 with the resolution as P8.1 defined it (`change` + command + `select`,
+  `suggest` + `roomId`, `refuse` + `reason` + `reply`), plus `refuse` / `unclear` with the
+  server's sentence when even the repaired answer can't be used. Nothing is stored.
+- **Time:** `LLM_TIMEOUT_MS` (20 s) is now the budget of the whole request: the first question
+  gets all of it, the repair what is left, and no repair under 1 s left (then `unclear`). Before,
+  a slow model plus a repair could take 40 s.
+- **Not available:** no model configured → 503 `ASSISTANT_OFF`; unreachable, too slow, an error
+  status or the provider's 429 → 503 `ASSISTANT_UNAVAILABLE` "The assistant is not available
+  right now. Please try again in a few minutes; everything else works as usual." No retry (the
+  user can ask again) and never another model.
+- **Quota:** `assistantLimiter`, per user, `ASSISTANT_LIMIT_PER_HOUR` (default 50, the user's choice 2026-12-04) counted in
+  the rate-limit store (memory or Redis). Only answered requests count (`successesOnly`, new in
+  `createLimiter`): a 503 or a bad body spends nothing. A placeholder number until P7 sets quotas.
+- **Logs:** provider name, action, attempts, model and resolve ms, outcome and reason; a failure
+  logs the status and the start of the provider's message. Never the user's words.
+- **Resolve stays on the request thread:** timed on the 10 biggest test plans furnished by the
+  recommender (110–146 pieces, up to 146 walls, 26 rooms): p50 54 ms, max 314 ms (the first call,
+  warm-up included), against ~3 s for the model.
+- **Live check** (the eval's synthetic flat, `gemini-3.5-flash-lite`, 5 requests through
+  `answerRequest`): 4 answered in 3.1–4.8 s (an armchair "next to the window" placed elsewhere in
+  the bedroom with the server's sentence; desk turned; sofa recoloured; a grand piano refused as
+  not in the library), every change accepted by `applyHomeCommand`; 1 got Google's 503 "high
+  demand" after 4.1 s, which the API turns into `ASSISTANT_UNAVAILABLE`. The free tier's
+  capacity is the main risk for a live demo on it.
+- Tests: `answer.test.ts` (5), `index.test.ts` budget (2), `security.test.ts` `successesOnly`
+  (1), `tests/integration/assistant.test.ts` (5: a library add whose command the home accepts,
+  suggest / model refusal / unclear, off, unavailable ×3, body / owner / signed out).
+
+For P8.3: the panel is always shown (answer 10); `ASSISTANT_OFF` only shows as a message if a
+server is ever started without `LLM_*`.
+
+## P8.2b results (2026-12-04): the fallback model
+
+Built: env `LLM_FALLBACK_MODEL` (+ optional `LLM_FALLBACK_BASE_URL` / `LLM_FALLBACK_API_KEY`,
+else the main model's), `index.ts` `getFallbackProvider` / `getAssistantModels` / `askModels`
+/ `BothUnavailableError`; `answerRequest` and the controller take `{ main, fallback? }`
+(`replaceAssistantModels` in tests, was `replaceAssistantProvider`).
+
+- **When:** the main model throws `LlmUnavailableError` (unreachable, timeout, an error status,
+  429). The whole ask (first question + repair) runs once on the fallback; the repair stays
+  with the model that answered first. An unusable answer, or any other error, never goes to
+  the fallback. Both down: 503 `ASSISTANT_UNAVAILABLE` as before.
+- **Time:** with a fallback, the main model gets 60% of `LLM_TIMEOUT_MS` (12 of 20 s;
+  flash-lite's p95 was 8.9 s), the fallback what is left (≥ 8 s after a hang, nearly all of it
+  after a quick 503 / 429); none under 1 s left → 503. Choice made while building: a main
+  model that hangs must not use up the fallback's time.
+- **Logs:** `model` (the one that answered), `fallback: true` and a warning with the main
+  model's status / message when it was passed over; both failures logged when both are down.
+- **Which model (measured, `npm run eval:assistant -- --model ...`, one run each):**
+
+| Model (same free key) | Correct | Invalid | Errors | p50 / p95 |
+|---|---|---|---|---|
+| `gemini-3.1-flash-lite` (**the fallback**) | 55 / 56 (98.2%), actions 100% | 0% | 0 | 1.4 s / 12.0 s |
+| `gemini-2.5-flash-lite` | closed to new keys (404 "no longer available to new users") | | | |
+
+  Its one miss is the one flash-lite had before prompt-v2: "turn the dining table around" →
+  90°. Also listed for the key: `gemini-3.1-flash-lite-preview` and `gemini-flash-lite-latest`
+  (probably an alias of the main model, so the same capacity; not used). Not saved to
+  `assistant-baseline.json` (that would spend another 56 requests).
+- `server/.env` now has `LLM_FALLBACK_MODEL=gemini-3.1-flash-lite` (same address and key).
+- **Live check:** the main model set to a name that doesn't exist (404) and the real fallback,
+  3 requests through `answerRequest`: all answered by `gemini-3.1-flash-lite` (2 changes, the
+  piano refused), 1.7–5.0 s each.
+- Not checked: both Gemini models busy at the same moment (Google's 503s are per model, but
+  one bad hour may hit both); the fallback's own free-tier daily quota (no quota hit in this
+  session).
+- Tests: `index.test.ts` +7 (config, address / key, askModels: main answers, fallback answers
+  with what is left, an unusable answer is not a reason, both down / no fallback / a bug, a
+  hang), `env.test.ts` +1, `answer.test.ts` +1, `tests/integration/assistant.test.ts` +1
+  (fallback answers 200; both down 503).

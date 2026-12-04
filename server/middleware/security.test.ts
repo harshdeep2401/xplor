@@ -61,6 +61,25 @@ describe('rate limits', () => {
     )
   })
 
+  test('successesOnly: failed requests (a model that is down) never use up the quota', async () => {
+    const app = appWith(
+      createLimiter({
+        name: 't',
+        what: 'assistant requests',
+        limit: 2,
+        windowMs: 60 * 60_000,
+        successesOnly: true,
+      }),
+    )
+    for (let i = 0; i < 5; i++) await request(app).get('/fail').expect(401)
+    await request(app).get('/ok').expect(200)
+    await request(app).get('/ok').expect(200)
+    const blocked = await request(app).get('/ok').expect(429)
+    expect(blocked.body.message).toBe(
+      'Too many assistant requests. Please wait 60 minutes and try again.',
+    )
+  })
+
   test('RATE_LIMIT=off switches every limiter off', async () => {
     mutableEnv.RATE_LIMIT = 'off'
     const app = appWith(createLimiter({ name: 't', what: 'tries', limit: 1, windowMs: 60_000 }))

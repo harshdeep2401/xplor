@@ -123,7 +123,7 @@ const schema = z
     // The AI editor's model (services/assistant), any OpenAI-compatible
     // chat-completions server: Gemini's compatible endpoint, Ollama,
     // llama.cpp, vLLM... Off unless LLM_BASE_URL and LLM_MODEL are both set;
-    // nothing is sent to a model they don't name.
+    // nothing is sent to a model they (or the LLM_FALLBACK_ ones) don't name.
     LLM_BASE_URL: z.url().optional(),
     LLM_MODEL: z.string().optional(),
     LLM_API_KEY: z.string().optional(),
@@ -131,7 +131,16 @@ const schema = z
     LLM_RESPONSE_FORMAT: z.enum(['json_schema', 'json_object', 'none']).default('json_schema'),
     // OpenAI's reasoning_effort for models that think first (none, low...).
     LLM_REASONING_EFFORT: z.string().optional(),
+    // The most one assistant request may wait for the model, a repair included
+    // (the API then says "not available right now").
     LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
+    // A second model, asked only when the main one is not available (P8.2b).
+    // Same address and key as the main model unless these two are set.
+    LLM_FALLBACK_MODEL: z.string().optional(),
+    LLM_FALLBACK_BASE_URL: z.url().optional(),
+    LLM_FALLBACK_API_KEY: z.string().optional(),
+    // Answered assistant requests per user per hour (P8.2; real quotas in P7).
+    ASSISTANT_LIMIT_PER_HOUR: z.coerce.number().int().positive().default(50),
   })
   .superRefine((env, ctx) => {
     const demand = (ok: boolean, path: string, message: string) => {
@@ -161,6 +170,13 @@ const schema = z
     if (Boolean(env.LLM_BASE_URL) !== Boolean(env.LLM_MODEL)) {
       const missing = env.LLM_BASE_URL ? 'LLM_MODEL' : 'LLM_BASE_URL'
       demand(false, missing, 'is required when the other LLM_ setting is set')
+    }
+    const fallbackSet = Boolean(env.LLM_FALLBACK_BASE_URL || env.LLM_FALLBACK_API_KEY)
+    if (fallbackSet && !env.LLM_FALLBACK_MODEL) {
+      demand(false, 'LLM_FALLBACK_MODEL', 'is required when another LLM_FALLBACK_ setting is set')
+    }
+    if (env.LLM_FALLBACK_MODEL && !env.LLM_MODEL) {
+      demand(false, 'LLM_MODEL', 'is required when LLM_FALLBACK_MODEL is set')
     }
     if (env.NODE_ENV !== 'production') return
     // Reset and verification links are secrets: never leave them in logs or files.

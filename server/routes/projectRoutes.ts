@@ -19,11 +19,13 @@ import { suggestFurniture } from '../controllers/suggestionController'
 import { restyleFurniture } from '../controllers/restyleController'
 import { getDocument, saveDocument, setView } from '../controllers/homeController'
 import { importDxf } from '../controllers/dxfController'
+import { askAssistant } from '../controllers/assistantController'
 
 import { validate } from '../middleware/validate'
-import { detectionLimiter, uploadLimiter } from '../middleware/security'
+import { assistantLimiter, detectionLimiter, uploadLimiter } from '../middleware/security'
 import { idParams } from '../schemas/common'
 import {
+  assistantBody,
   createProjectBody,
   importDxfBody,
   restyleBody,
@@ -73,5 +75,7 @@ router.post(
 )
 router.post('/:id/suggestions', validate({ body: suggestionsBody }), suggestFurniture)
 router.post('/:id/restyle', validate({ body: restyleBody }), restyleFurniture)
+// The AI editor (P8.2): quota first, so a flood never reaches the model.
+router.post('/:id/assistant', assistantLimiter, validate({ body: assistantBody }), askAssistant)
 
 export default router

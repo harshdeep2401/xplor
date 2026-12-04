@@ -59,6 +59,8 @@ export interface LimitOptions {
   windowMs: number
   // Count only failed requests (status >= 400): e.g. wrong passwords.
   failuresOnly?: boolean
+  // Count only answered requests (status < 400): e.g. a quota on work done.
+  successesOnly?: boolean
   // Where the counts live. Default: RATE_LIMIT_STORE (memory or Redis).
   store?: Store
 }
@@ -71,6 +73,7 @@ export function createLimiter({
   limit,
   windowMs,
   failuresOnly = false,
+  successesOnly = false,
   store = limiterStore(name),
 }: LimitOptions) {
   const minutes = Math.ceil(windowMs / 60_000)
@@ -81,6 +84,7 @@ export function createLimiter({
     legacyHeaders: false,
     keyGenerator: clientKey,
     skipSuccessfulRequests: failuresOnly,
+    skipFailedRequests: successesOnly,
     ...(store ? { store } : {}),
     skip: () => env.RATE_LIMIT === 'off',
     handler: (_req, res, next) => {
@@ -130,6 +134,17 @@ export const detectionLimiter: RequestHandler = createLimiter({
   what: 'floor-plan uploads',
   limit: 20,
   windowMs: 60 * MINUTE,
+})
+
+// The AI editor (P8.2): each request is one or two model calls. Only answered
+// requests count: when the model is down (503) or the body is wrong, nothing
+// was spent. The number is config (ASSISTANT_LIMIT_PER_HOUR) until P7 sets quotas.
+export const assistantLimiter: RequestHandler = createLimiter({
+  name: 'assistant',
+  what: 'assistant requests',
+  limit: env.ASSISTANT_LIMIT_PER_HOUR,
+  windowMs: 60 * MINUTE,
+  successesOnly: true,
 })
 
 // Other uploads (models, textures, GLB exports on save).

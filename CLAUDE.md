@@ -140,7 +140,11 @@ P8.0 measure done 2026-12-04: intent-v1, `services/assistant/` with the `openai-
 adapter (`LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY`), `npm run eval:assistant` (56 requests),
 baseline `gemini-3.5-flash-lite` 98.2%; `gemini-3.5-flash` free tier = 20 requests/day;
 P8.1 resolve done 2026-12-04: `services/assistant/resolve.ts`, intent-v2 / prompt-v2 (`what:
-other` refused by name), eval 56 / 56; next P8.2 API). The Progress table in
+other` refused by name), eval 56 / 56; P8.2 API done 2026-12-04: `POST /api/projects/:id/assistant`,
+`LLM_TIMEOUT_MS` = whole-request budget, 503 `ASSISTANT_OFF` / `ASSISTANT_UNAVAILABLE`, quota
+`ASSISTANT_LIMIT_PER_HOUR` (answered requests only, 50/hour); P8.2b fallback done 2026-12-04:
+`LLM_FALLBACK_MODEL` (`gemini-3.1-flash-lite`, 55 / 56) asked only when the main model is not
+available, main gets 60% of the budget; panel always shown; next P8.3 panel). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).

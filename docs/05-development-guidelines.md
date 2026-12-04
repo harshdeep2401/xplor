@@ -759,10 +759,27 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     - **The model** is any OpenAI-compatible chat-completions server (`provider.ts`
       `openAiCompatible`: Gemini's compatible endpoint, Ollama, llama.cpp, vLLM...), chosen by
       `LLM_BASE_URL` + `LLM_MODEL` (+ `LLM_API_KEY`) in the server's env: off unless both are
-      set, and nothing goes to a model they don't name (no fallback). JSON is asked for with
+      set, and nothing goes to a model they (or the fallback's settings) don't name. JSON is asked for with
       `LLM_RESPONSE_FORMAT` (a JSON Schema by default); the answer is checked anyway. Errors are
       `LlmUnavailableError` (unreachable, timeout `LLM_TIMEOUT_MS`, an error status) and
       `LlmRateLimitedError` (429). Gemini's free API is for development and demos only.
+    - **The API (P8.2)**: `POST /api/projects/:id/assistant` `{ home, message (1–500 chars),
+      selectedItemId?, selectedRoomId? }` (`controllers/assistantController.ts`,
+      `services/assistant/answer.ts` `answerRequest`) answers 200 with the resolution (`change` /
+      `suggest` / `refuse`; `refuse` with `reason: 'unclear'` when even the repaired answer was
+      unusable). Nothing is stored: the editor previews, then applies the command and autosaves.
+      `LLM_TIMEOUT_MS` is the budget of the whole request (the repair gets what is left, and is
+      skipped under 1 s). No model configured: 503 `ASSISTANT_OFF`; the model unreachable, too
+      slow or rate-limited: the **fallback model** (P8.2b, `LLM_FALLBACK_MODEL`, same address
+      and key unless `LLM_FALLBACK_BASE_URL` / `LLM_FALLBACK_API_KEY`; `index.ts` `askModels`)
+      is asked once with what is left of the budget (with a fallback the main model gets 60% of
+      it, so one that hangs still leaves time), the repair on the same model; never for an
+      unusable answer. No fallback, or it fails too: 503 `ASSISTANT_UNAVAILABLE` ("not
+      available right now"), no retry. Quota: `assistantLimiter`, `ASSISTANT_LIMIT_PER_HOUR` answered
+      requests per user (failed ones don't count; real numbers in P7). Logs carry the provider,
+      action, attempts, the model that answered (`fallback: true` + a warning with the main
+      model's failure), times and outcome, never the user's words. Tests swap the models with
+      `replaceAssistantModels` (`tests/integration/assistant.test.ts`).
     - **Measure every change** of model, prompt (`prompt.ts`, `PROMPT_VERSION`) or intent shape
       with `npm run eval:assistant` (server; `-- --model <name>` for another model at the same
       address, `--delay-ms` for free tiers, `--save-baseline`): ~50 requests on two hand-built

@@ -1,8 +1,9 @@
 // The AI editor's model behind one interface (P8). One adapter speaks the
 // OpenAI chat-completions API, which covers Gemini (its OpenAI-compatible
 // endpoint), Ollama, llama.cpp server, vLLM, LM Studio, OpenRouter and Groq.
-// Which one is server config (LLM_BASE_URL, LLM_MODEL, LLM_API_KEY): nothing
-// is sent anywhere the configuration didn't name, and there is no fallback.
+// Which one is server config (LLM_BASE_URL, LLM_MODEL, LLM_API_KEY, and the
+// LLM_FALLBACK_ ones for the second model, index.ts): nothing is sent anywhere
+// the configuration didn't name.
 import type { ChatMessage } from './prompt'
 
 export interface CompleteOptions {
