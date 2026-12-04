@@ -69,11 +69,23 @@ export const furnitureSuggestionSchema = z.object({
 })
 export type FurnitureSuggestion = z.infer<typeof furnitureSuggestionSchema>
 
+// A set of pieces that go together (P6.2), added with one click as one undo step.
+export const suggestionGroupSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  reason: z.string(),
+  score: z.number(),
+  pieces: z.array(furnitureSuggestionSchema).min(1),
+})
+export type SuggestionGroup = z.infer<typeof suggestionGroupSchema>
+
 export const roomSuggestionsSchema = z.object({
   roomId: z.string(),
   name: z.string().optional(),
   type: z.string(),
   area: z.number(),
+  // Groups first in the panel, best first (P6.3).
+  groups: z.array(suggestionGroupSchema).default([]),
   suggestions: z.array(furnitureSuggestionSchema),
 })
 export type RoomSuggestions = z.infer<typeof roomSuggestionsSchema>

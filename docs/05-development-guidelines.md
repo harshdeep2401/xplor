@@ -507,9 +507,10 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     metres), `editor/scene/*`, each with a `*.test.ts`; document rules and commands in `@xplor/home`;
   - *state and behaviour* (hooks, one concern each): `client/src/pages/home/` — the document and its
     undo history (`useHomeDocument`), loading, autosave and the view a project opens in
-    (`useProjectHome`) — `client/src/pages/editor2d/` — selection, viewport, pointer tools,
-    shortcuts, export — and `client/src/pages/editor3d/` — the scene objects, suggestions, placing
-    things, keyboard, exports;
+    (`useProjectHome`), and what both views share: adding furniture and suggestions
+    (`useAddFurniture`), the suggestions list (`useSuggestions`), restyle — then
+    `client/src/pages/editor2d/` — selection, viewport, pointer tools, shortcuts, export — and
+    `client/src/pages/editor3d/` — the scene objects, placing things, keyboard, exports;
   - *rendering*: `client/src/components/Editor2D/` — top bar, tool palette, properties sidebar, and
     the Konva stage with one file per kind of shape (`shapes/`); `client/src/components/Editor/` for 3D.
   - The 3D canvas (`components/Editor/EditorCanvas.tsx`) is thin: grid geometry (`editor/scene/grid.ts`)
@@ -705,6 +706,18 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     must-haves left out; what the room already has is not repeated and anchors the rest.
     It is meant to be added as ONE `addItems` command (one undo step); the eval measures that
     too (`… groups` rows).
+  - **Walls inside a room** (P6.3). The placers keep pieces `wallMargin` off the room's
+    outline, which doesn't show a wall sticking into the room (a half wall, a stub the
+    outline runs across). Such walls (`reachesInto`) are obstacles too, as the solid pieces
+    the home's own rule gives (`wallBoxes` over `wallSolids`: around doors, below a sill,
+    above a head), so the home never refuses a suggestion as "inside a wall".
+  - **The panel** (P6.3). `components/Editor/SuggestionsPanel` is in both views: the right
+    column in 3D, the top of the right sidebar in 2D (not while measuring or calibrating).
+    Per room, its groups come first as cards ("Add all"), then the single pieces. Both views
+    add through `useAddFurniture().addSuggestions(pieces)`: every piece on the spot the
+    recommender picked, in ONE `addItems` command (one undo step; the rules take all or
+    none), and the first piece is selected. While a new answer loads, nothing can be added
+    (the spots may be stale).
   - **One editor page, two views** (H4). `/editor/:projectId` (`pages/EditorPage.tsx`) loads the
     document once (`useHomeDocument` + `useProjectHome`) and shows `pages/Editor2D` or
     `pages/Editor3D` with a 2D / 3D switch in the top bar (`components/Editor/ViewToggle`): one

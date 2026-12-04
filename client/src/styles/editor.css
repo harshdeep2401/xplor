@@ -277,7 +277,10 @@
 }
 
 /* ── Right Sidebar Properties ── */
+/* Wider than the tools: it holds the furniture suggestions too (P6.3). */
 .right-sidebar {
+  width: 264px;
+  min-width: 264px;
   overflow-y: auto;
 }
 

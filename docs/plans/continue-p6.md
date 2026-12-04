@@ -7,7 +7,8 @@ then this file.
 **State (2026-12-03): started. Order fixed by the user: P6, then P8, then P7 ("Do not change this
 order please").** Questions answered (below). **P6.0 measure done 2026-12-04** (v1 baseline
 below); **P6.1 scoring done 2026-12-04** (`rules-v2` beats v1 on every metric, see "P6.1
-results"); **P6.2 groups done 2026-12-04** (see "P6.2 results"); next: P6.3 panel.
+results"); **P6.2 groups done 2026-12-04** (see "P6.2 results"); **P6.3 panel done
+2026-12-04** (see "P6.3 results"); next: P6.4 done (v1 vs v2, v2 the default, full DoD).
 
 Method (as in P1 to P5): measure first, change one thing, measure again, report with numbers and
 before / after screenshots, stop for review and commit after each step.
@@ -82,7 +83,7 @@ Stretch: an optimiser over the score, "rearrange this room", learning from what 
 | P6.0 Measure | ✅ done 2026-12-04 (see "P6.0 results") | metrics script on the fixed room set: coverage of essentials, overlaps, blocked doors / windows, missing clearances, unreachable spots; v1 baseline numbers |
 | P6.1 Scoring | ✅ done 2026-12-04 (see "P6.1 results") | candidate set per piece + layout score (paths, clearances, facing, openings, wall alignment); deterministic; v2 single pieces |
 | P6.2 Groups | ✅ done 2026-12-04 (see "P6.2 results") | groups per room type placed as one unit; API answer carries groups |
-| P6.3 Panel | not started | group card + "Add all" (one `addItems`, one undo) above the single pieces; the panel in 2D as well as 3D (answers 1, 2) |
+| P6.3 Panel | ✅ done 2026-12-04 (see "P6.3 results") | group card + "Add all" (one `addItems`, one undo) above the single pieces; the panel in 2D as well as 3D (answers 1, 2) |
 | P6.4 Done | not started | v1 vs v2 metrics, e2e, full DoD, docs |
 
 ## P6.0 results (2026-12-04)
@@ -275,3 +276,57 @@ coverage 96.46 / 86.92 / 97.80 / 97.67 (P6.1: 96.23 / 86.37 / 97.61 / 97.48; flo
 runs each. Not run: client checks, build and e2e (no client code changed; the client's
 schema drops the new `groups` field); `db:check-migrations` (no schema change); no screenshots
 (nothing visible changes until P6.3's panel).
+
+## P6.3 results (2026-12-04)
+
+Built:
+- **Walls inside a room first** (P6.2's open finding: "Add all" must never fail). A diagnostic
+  over the 399 plans showed every refusal, set or single, v1 or v2, was the home's "would be
+  inside a wall" against a wall reaching into the room (a half wall, a stub the room's outline
+  runs across): the placers keep pieces off the outline only. Such walls
+  (`ruleBased.ts` `reachesInto`) are now obstacles, as the solid pieces the home's own rule
+  gives (`wallBoxes` over `@xplor/home` `wallSolids`: around doors, below a sill, above a
+  head), so they also block v2's walk grid. Test: a half wall in a living room, a bedroom and a
+  kitchen, both recommenders, groups and singles (fails without the fix: "Modern sofa in the
+  wall").
+- **Panel** (`components/Editor/SuggestionsPanel.tsx`): per room, its groups first as cards
+  (label, what's in it, a picture of each different piece, "Add all"), then "Single pieces",
+  each with "Add" as before. While a new answer loads nothing can be added (stale spots).
+- **One command:** both views add through `useAddFurniture().addSuggestions(pieces)` (shared,
+  `pages/home/`): every piece on the recommender's spot, ONE `addItems` (one undo step; the
+  rules take all or none), the first piece (the set's anchor) selected. `usePlacement`'s
+  single-piece add is gone (it used the same path).
+- **2D too** (answer 2): `useSuggestions` moved to `pages/home/`; in 2D the panel is at the
+  top of the right sidebar (widened 200 → 264 px), above properties / shortcuts, hidden
+  while measuring or calibrating.
+- Client schema reads `groups` (default `[]`).
+
+**Eval with the wall fix** (399 plans; in brackets: P6.2):
+
+| | refused | pieces | essentials | rooms complete | windows blocked | clearance missed | cut off | doors cut | facing |
+|---|---|---|---|---|---|---|---|---|---|
+| rules-v1 | **0** (21) | 19,297 (19,278) | 87.2% | 84.4% | 48.9% | 47.5% | 34.5% (34.4%) | 0.3% | 41.8% |
+| rules-v1 groups | **0** (81) | 21,347 (21,307) | 87.2% | 84.4% | 51.3% | 46.9% (47.0%) | 38.3% (38.1%) | 0.3% | 41.8% |
+| rules-v2 | **0** (15) | 17,329 (17,314) | 88.0% | 85.7% | 0.1% | 11.5% (11.6%) | 12.6% | 0.1% | 100% |
+| rules-v2 groups | **0** (47) | 19,210 (19,185) | 88.0% | 85.7% | 0.1% | 11.3% (11.4%) | 13.3% (13.4%) | 0.1% | 100% |
+
+Conflicts and blocked doors stay 0. `scripts/suggestions-baseline.json` saved with these.
+Speed (1.9 s / 2.5 s per plan for v2 / v2 groups) was measured while e2e and the server check
+ran on the same PC: not comparable with P6.2's 1.6 / 2.2 s.
+
+Screenshots (before / after "Add all", 2D bedroom and 3D living room, from a Playwright run;
+not committed): the set card above the singles; after "Add all" the card is gone, the six
+pieces are in, one Undo takes them all back.
+
+Findings:
+- In 2D the sidebar is narrow: long names are cut (full name on hover).
+- After "Add all" the next answer has no card for that set (its pieces exist; a set needs ≥ 2
+  new pieces), so the panel shows the room's remaining singles.
+
+Checks: server `npm run check` 375 passed + 5 skipped / 51 files (P6.2: 373 + 5); coverage
+96.61 / 87.01 / 97.82 / 97.77 (P6.2: 96.46 / 86.92 / 97.80 / 97.67; `ruleBased.ts` 98.32 /
+86.17 / 100 / 99.48); client `npm run check` 340 passed / 52 files, lint, format, typecheck
+clean; client `npm run build` OK; `npm run e2e` 37 passed (new `e2e/suggestions.spec.ts`: a
+bedroom set in 2D and a living set in 3D, each added with one click, in its room, no
+conflict, gone with one Undo). Not run: `db:check-migrations` (no schema change); the AI
+service checks (nothing there changed).

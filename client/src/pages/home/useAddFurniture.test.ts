@@ -8,7 +8,7 @@ import {
   type HomeV1,
 } from '@xplor/home'
 import { ASSET_DRAG_TYPE } from '../../components/Editor/AssetList'
-import type { CatalogAsset } from '../../services/apiSchemas'
+import type { CatalogAsset, FurnitureSuggestion } from '../../services/apiSchemas'
 import { catalogItem } from '../../test/server'
 import { primitiveItem } from '../../editor/placing/placing'
 import { assetFromDrag, catalogSize, NO_ROOM_MESSAGE, useAddFurniture } from './useAddFurniture'
@@ -133,5 +133,80 @@ describe('useAddFurniture', () => {
     expect(hook.result.current.placeItem((at) => primitiveItem('cube', at))).toBeNull()
     expect(run).toHaveBeenCalledTimes(1)
     expect(select).not.toHaveBeenCalled()
+  })
+})
+
+// A suggestion as the server sends it: scene-v1 position (x, height, z = plan y).
+const suggested = (asset: CatalogAsset, x: number, z: number, rotationY = 0) =>
+  ({
+    item: asset,
+    score: 1,
+    role: 'bed',
+    reason: 'A bedroom usually has a bed.',
+    placement: { position: { x, y: 0, z }, rotationY },
+    alternatives: [],
+  }) as FurnitureSuggestion
+
+describe('addSuggestions', () => {
+  test('one suggestion lands exactly on its spot (scene z = plan y), selected', async () => {
+    const { state, run, select, hook } = setup()
+    const ids = await hook.result.current.addSuggestions([suggested(doubleBed, 1.5, -0.5, 1)])
+    const [item] = state.doc.levels[0].items
+    expect(ids).toEqual([item.id])
+    expect(item).toMatchObject({
+      catalogId: 'kenney-bedDouble',
+      position: { x: 1.5, y: -0.5, elevation: 0 },
+      rotation: { y: 1 },
+    })
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(select).toHaveBeenCalledWith(item.id)
+  })
+
+  test('a group is ONE addItems command (one undo step); its first piece is selected', async () => {
+    const { state, run, select, hook } = setup()
+    const ids = await hook.result.current.addSuggestions([
+      suggested(doubleBed, -1.5, 0),
+      suggested(singleBed, 1.5, 0),
+    ])
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(run.mock.calls[0][0]).toMatchObject({ type: 'addItems' })
+    expect(state.doc.levels[0].items.map((i) => i.catalogId)).toEqual([
+      'kenney-bedDouble',
+      'kenney-bedSingle',
+    ])
+    expect(ids).toHaveLength(2)
+    expect(select).toHaveBeenCalledExactlyOnceWith(ids![0])
+  })
+
+  test('the rules take all or nothing: two pieces on one spot add none', async () => {
+    const { state, run, select, hook } = setup()
+    const ids = await hook.result.current.addSuggestions([
+      suggested(doubleBed, 0, 0),
+      suggested(singleBed, 0, 0),
+    ])
+    expect(ids).toBeNull()
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(state.doc.levels[0].items).toEqual([])
+    expect(select).not.toHaveBeenCalled()
+  })
+
+  test('a piece that cannot be measured stops the whole set, and the user is told', async () => {
+    vi.mocked(modelBaseSize).mockRejectedValue(new Error('404'))
+    const { run, hook } = setup()
+    const set = [
+      suggested(doubleBed, -1.5, 0),
+      suggested({ ...singleBed, dimensions: null }, 1.5, 0),
+    ]
+    expect(await hook.result.current.addSuggestions(set)).toBeNull()
+    expect(run).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('Could not add these pieces. Please try again.')
+    expect(await hook.result.current.addSuggestions([set[1]])).toBeNull()
+    expect(toast.error).toHaveBeenCalledWith('Could not add "Single bed". Please try again.')
+  })
+
+  test('nothing to add does nothing', async () => {
+    const { run, hook } = setup()
+    expect(await hook.result.current.addSuggestions([])).toBeNull()
+    expect(run).not.toHaveBeenCalled()
   })
 })

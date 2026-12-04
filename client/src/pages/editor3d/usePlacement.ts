@@ -2,12 +2,11 @@ import type { RefObject } from 'react'
 import type { EditingArea, HomeCommand, HomeV1, Level } from '@xplor/home'
 import apiClient from '../../services/apiClient'
 import { getApiErrorMessage } from '../../services/errors'
-import type { FurnitureSuggestion } from '../../services/suggestions'
 import { toast } from '../../components/toast/toast'
 import type { FloorPicker } from '../../components/Editor/EditorCanvas'
 import { modelBaseSize } from '../../editor/scene/models'
 import { defaultSpot, modelItem, newLight, primitiveItem } from '../../editor/placing/placing'
-import { assetFromDrag, catalogSize, useAddFurniture } from '../home/useAddFurniture'
+import { assetFromDrag, useAddFurniture } from '../home/useAddFurniture'
 
 interface PlacementDeps {
   projectId: string
@@ -24,7 +23,7 @@ interface PlacementDeps {
 
 // Bringing things into the home from the 3D view, each one command: shapes
 // and lights from the toolbar, furniture dropped from the library or added
-// from a suggestion, models imported from disk, and textures. Files from disk
+// from a suggestion or a suggested group, models imported from disk, and textures. Files from disk
 // are stored on the server first, so the document can reload them.
 export function usePlacement({
   projectId,
@@ -42,7 +41,14 @@ export function usePlacement({
     return data.url as string
   }
 
-  const { placeItem, addAsset } = useAddFurniture({ doc, level, area, run, select })
+  // Suggestions (one piece or a whole group) are added the same way as in 2D.
+  const { placeItem, addAsset, addSuggestions } = useAddFurniture({
+    doc,
+    level,
+    area,
+    run,
+    select,
+  })
 
   const addPrimitive = (shape: 'cube' | 'sphere') => placeItem((at) => primitiveItem(shape, at))
 
@@ -81,23 +87,6 @@ export function usePlacement({
     void addAsset(asset, at)
   }
 
-  // One-click add from the Suggestions panel: exactly where the recommender
-  // found room for it (scene-v1 position: plan x, z = plan y, y = height).
-  const addSuggestion = async (s: FurnitureSuggestion) => {
-    try {
-      const baseSize = catalogSize(s.item.dimensions) ?? (await modelBaseSize(s.item.fileUrl))
-      const { position: p, rotationY } = s.placement
-      const item = modelItem(
-        { source: s.item.fileUrl, name: s.item.name, catalogId: s.item.id, baseSize },
-        { x: p.x, y: p.z, elevation: p.y - level.elevation },
-        rotationY,
-      )
-      if (run({ type: 'addItems', levelId: level.id, items: [item] })) select(item.id)
-    } catch {
-      toast.error(`Could not add "${s.item.name}". Please try again.`)
-    }
-  }
-
   // A texture from disk onto an item (null takes it off).
   const setTexture = async (id: string, file: File | null) => {
     const update = (textureUrl: string | null) =>
@@ -115,5 +104,5 @@ export function usePlacement({
     }
   }
 
-  return { addPrimitive, addLight, importFile, dropAsset, addSuggestion, setTexture }
+  return { addPrimitive, addLight, importFile, dropAsset, addSuggestions, setTexture }
 }

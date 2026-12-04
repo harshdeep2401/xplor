@@ -5,26 +5,26 @@
     "rules-v1": {
       "plans": 399,
       "rooms": 3123,
-      "offered": 19299,
-      "refused": 21,
-      "pieces": 19278,
+      "offered": 19297,
+      "refused": 0,
+      "pieces": 19297,
       "conflicts": 0,
-      "essentials": 0.8715,
-      "roomsComplete": 0.8437,
+      "essentials": 0.8719,
+      "roomsComplete": 0.8444,
       "blockedDoors": 0,
       "blockedWindows": 0.4888,
       "clearanceMisses": 0.4747,
-      "unreachable": 0.3445,
+      "unreachable": 0.3447,
       "doorsCut": 0.003,
       "facingOk": 0.4178,
-      "msPerPlan": 587,
+      "msPerPlan": 675,
       "roles": {
         "bed": {
-          "pieces": 919,
+          "pieces": 920,
           "door": 0,
-          "window": 250,
-          "clearance": 376,
-          "unreachable": 231
+          "window": 251,
+          "clearance": 377,
+          "unreachable": 232
         },
         "nightstand": {
           "pieces": 1090,
@@ -97,14 +97,14 @@
           "unreachable": 85
         },
         "plant": {
-          "pieces": 1507,
+          "pieces": 1508,
           "door": 0,
-          "window": 339,
+          "window": 338,
           "clearance": 0,
           "unreachable": 0
         },
         "pendant": {
-          "pieces": 961,
+          "pieces": 973,
           "door": 0,
           "window": 2,
           "clearance": 0,
@@ -141,16 +141,16 @@
         "wardrobe": {
           "pieces": 1017,
           "door": 0,
-          "window": 291,
+          "window": 292,
           "clearance": 658,
-          "unreachable": 293
+          "unreachable": 294
         },
         "desk": {
           "pieces": 584,
           "door": 0,
           "window": 3,
-          "clearance": 469,
-          "unreachable": 170
+          "clearance": 470,
+          "unreachable": 169
         },
         "console": {
           "pieces": 148,
@@ -195,9 +195,9 @@
           "unreachable": 57
         },
         "stove": {
-          "pieces": 144,
+          "pieces": 145,
           "door": 0,
-          "window": 48,
+          "window": 49,
           "clearance": 78,
           "unreachable": 50
         },
@@ -237,18 +237,18 @@
           "unreachable": 0
         },
         "diningTable": {
-          "pieces": 121,
+          "pieces": 124,
           "door": 0,
           "window": 0,
           "clearance": 0,
           "unreachable": 0
         },
         "diningChair": {
-          "pieces": 114,
+          "pieces": 115,
           "door": 0,
           "window": 0,
-          "clearance": 16,
-          "unreachable": 27
+          "clearance": 15,
+          "unreachable": 28
         },
         "bathtub": {
           "pieces": 110,
@@ -297,38 +297,38 @@
     "rules-v1 groups": {
       "plans": 399,
       "rooms": 3123,
-      "offered": 21388,
-      "refused": 81,
-      "pieces": 21307,
+      "offered": 21347,
+      "refused": 0,
+      "pieces": 21347,
       "conflicts": 0,
-      "essentials": 0.8715,
-      "roomsComplete": 0.8437,
+      "essentials": 0.8719,
+      "roomsComplete": 0.8444,
       "blockedDoors": 0,
       "blockedWindows": 0.5132,
-      "clearanceMisses": 0.4699,
-      "unreachable": 0.3813,
+      "clearanceMisses": 0.4693,
+      "unreachable": 0.3831,
       "doorsCut": 0.003,
       "facingOk": 0.4178,
-      "msPerPlan": 707,
+      "msPerPlan": 807,
       "roles": {
         "bed": {
-          "pieces": 919,
+          "pieces": 920,
           "door": 0,
-          "window": 250,
-          "clearance": 292,
+          "window": 251,
+          "clearance": 293,
           "unreachable": 246
         },
         "nightstand": {
-          "pieces": 1810,
+          "pieces": 1811,
           "door": 0,
           "window": 0,
           "clearance": 0,
           "unreachable": 0
         },
         "tableLamp": {
-          "pieces": 1810,
+          "pieces": 1811,
           "door": 0,
-          "window": 285,
+          "window": 286,
           "clearance": 0,
           "unreachable": 0
         },
@@ -337,7 +337,7 @@
           "door": 0,
           "window": 0,
           "clearance": 88,
-          "unreachable": 73
+          "unreachable": 74
         },
         "coffeeTable": {
           "pieces": 578,
@@ -407,24 +407,24 @@
           "door": 0,
           "window": 201,
           "clearance": 68,
-          "unreachable": 88
+          "unreachable": 89
         },
         "bookcase": {
           "pieces": 615,
           "door": 0,
           "window": 231,
           "clearance": 160,
-          "unreachable": 90
+          "unreachable": 91
         },
         "plant": {
-          "pieces": 1504,
+          "pieces": 1505,
           "door": 0,
           "window": 364,
           "clearance": 0,
           "unreachable": 0
         },
         "pendant": {
-          "pieces": 961,
+          "pieces": 973,
           "door": 0,
           "window": 2,
           "clearance": 0,
@@ -441,7 +441,7 @@
           "pieces": 557,
           "door": 0,
           "window": 1,
-          "clearance": 431,
+          "clearance": 432,
           "unreachable": 189
         },
         "console": {
@@ -484,28 +484,28 @@
           "door": 0,
           "window": 47,
           "clearance": 75,
-          "unreachable": 71
+          "unreachable": 72
         },
         "stove": {
-          "pieces": 144,
+          "pieces": 145,
           "door": 0,
-          "window": 48,
+          "window": 49,
           "clearance": 82,
-          "unreachable": 74
+          "unreachable": 75
         },
         "kitchenSink": {
           "pieces": 143,
           "door": 0,
           "window": 0,
-          "clearance": 87,
-          "unreachable": 65
+          "clearance": 88,
+          "unreachable": 66
         },
         "baseCabinet": {
-          "pieces": 476,
+          "pieces": 482,
           "door": 0,
           "window": 0,
-          "clearance": 223,
-          "unreachable": 228
+          "clearance": 224,
+          "unreachable": 233
         },
         "hood": {
           "pieces": 145,
@@ -515,7 +515,7 @@
           "unreachable": 0
         },
         "wallCabinet": {
-          "pieces": 378,
+          "pieces": 382,
           "door": 0,
           "window": 116,
           "clearance": 0,
@@ -524,7 +524,7 @@
         "microwave": {
           "pieces": 140,
           "door": 0,
-          "window": 48,
+          "window": 49,
           "clearance": 0,
           "unreachable": 0
         },
@@ -536,18 +536,18 @@
           "unreachable": 24
         },
         "diningTable": {
-          "pieces": 94,
+          "pieces": 97,
           "door": 0,
           "window": 0,
           "clearance": 0,
           "unreachable": 0
         },
         "diningChair": {
-          "pieces": 175,
+          "pieces": 185,
           "door": 0,
           "window": 0,
           "clearance": 38,
-          "unreachable": 52
+          "unreachable": 56
         },
         "shower": {
           "pieces": 14,
@@ -590,25 +590,25 @@
       "plans": 399,
       "rooms": 3123,
       "offered": 17329,
-      "refused": 15,
-      "pieces": 17314,
+      "refused": 0,
+      "pieces": 17329,
       "conflicts": 0,
-      "essentials": 0.8802,
-      "roomsComplete": 0.8569,
+      "essentials": 0.8805,
+      "roomsComplete": 0.8572,
       "blockedDoors": 0,
       "blockedWindows": 0.0006,
-      "clearanceMisses": 0.1155,
-      "unreachable": 0.1261,
+      "clearanceMisses": 0.1153,
+      "unreachable": 0.1263,
       "doorsCut": 0.0011,
       "facingOk": 1,
-      "msPerPlan": 1604,
+      "msPerPlan": 1854,
       "roles": {
         "bed": {
-          "pieces": 919,
+          "pieces": 920,
           "door": 0,
           "window": 2,
           "clearance": 107,
-          "unreachable": 102
+          "unreachable": 103
         },
         "nightstand": {
           "pieces": 1083,
@@ -628,11 +628,11 @@
           "pieces": 618,
           "door": 0,
           "window": 0,
-          "clearance": 11,
+          "clearance": 10,
           "unreachable": 20
         },
         "coffeeTable": {
-          "pieces": 554,
+          "pieces": 555,
           "door": 0,
           "window": 0,
           "clearance": 0,
@@ -653,7 +653,7 @@
           "unreachable": 0
         },
         "bookcase": {
-          "pieces": 590,
+          "pieces": 591,
           "door": 0,
           "window": 0,
           "clearance": 21,
@@ -667,7 +667,7 @@
           "unreachable": 0
         },
         "pendant": {
-          "pieces": 937,
+          "pieces": 946,
           "door": 0,
           "window": 0,
           "clearance": 0,
@@ -807,14 +807,14 @@
           "unreachable": 0
         },
         "diningTable": {
-          "pieces": 66,
+          "pieces": 68,
           "door": 0,
           "window": 0,
           "clearance": 0,
           "unreachable": 0
         },
         "diningChair": {
-          "pieces": 60,
+          "pieces": 61,
           "door": 0,
           "window": 0,
           "clearance": 0,
@@ -874,36 +874,36 @@
     "rules-v2 groups": {
       "plans": 399,
       "rooms": 3123,
-      "offered": 19232,
-      "refused": 47,
-      "pieces": 19185,
+      "offered": 19210,
+      "refused": 0,
+      "pieces": 19210,
       "conflicts": 0,
-      "essentials": 0.8802,
-      "roomsComplete": 0.8569,
+      "essentials": 0.8805,
+      "roomsComplete": 0.8572,
       "blockedDoors": 0,
       "blockedWindows": 0.0006,
-      "clearanceMisses": 0.114,
-      "unreachable": 0.1339,
+      "clearanceMisses": 0.1134,
+      "unreachable": 0.1328,
       "doorsCut": 0.0011,
       "facingOk": 1,
-      "msPerPlan": 2209,
+      "msPerPlan": 2506,
       "roles": {
         "bed": {
-          "pieces": 919,
+          "pieces": 920,
           "door": 0,
           "window": 2,
           "clearance": 107,
-          "unreachable": 115
+          "unreachable": 116
         },
         "nightstand": {
-          "pieces": 1797,
+          "pieces": 1798,
           "door": 0,
           "window": 0,
           "clearance": 0,
           "unreachable": 0
         },
         "tableLamp": {
-          "pieces": 1794,
+          "pieces": 1795,
           "door": 0,
           "window": 0,
           "clearance": 0,
@@ -913,11 +913,11 @@
           "pieces": 618,
           "door": 0,
           "window": 0,
-          "clearance": 11,
+          "clearance": 10,
           "unreachable": 20
         },
         "coffeeTable": {
-          "pieces": 554,
+          "pieces": 555,
           "door": 0,
           "window": 0,
           "clearance": 0,
@@ -966,7 +966,7 @@
           "unreachable": 21
         },
         "bookcase": {
-          "pieces": 588,
+          "pieces": 589,
           "door": 0,
           "window": 0,
           "clearance": 22,
@@ -980,7 +980,7 @@
           "unreachable": 0
         },
         "pendant": {
-          "pieces": 937,
+          "pieces": 946,
           "door": 0,
           "window": 0,
           "clearance": 0,
@@ -1040,7 +1040,7 @@
           "door": 0,
           "window": 0,
           "clearance": 11,
-          "unreachable": 18
+          "unreachable": 17
         },
         "stove": {
           "pieces": 145,
@@ -1054,14 +1054,14 @@
           "door": 0,
           "window": 0,
           "clearance": 10,
-          "unreachable": 18
+          "unreachable": 17
         },
         "baseCabinet": {
-          "pieces": 383,
+          "pieces": 386,
           "door": 0,
           "window": 0,
-          "clearance": 12,
-          "unreachable": 56
+          "clearance": 10,
+          "unreachable": 53
         },
         "hood": {
           "pieces": 141,
@@ -1071,7 +1071,7 @@
           "unreachable": 0
         },
         "wallCabinet": {
-          "pieces": 364,
+          "pieces": 366,
           "door": 0,
           "window": 0,
           "clearance": 0,
@@ -1099,11 +1099,18 @@
           "unreachable": 0
         },
         "diningTable": {
-          "pieces": 39,
+          "pieces": 41,
           "door": 0,
           "window": 0,
           "clearance": 0,
           "unreachable": 0
+        },
+        "diningChair": {
+          "pieces": 91,
+          "door": 0,
+          "window": 0,
+          "clearance": 1,
+          "unreachable": 8
         },
         "washer": {
           "pieces": 167,
@@ -1118,13 +1125,6 @@
           "window": 0,
           "clearance": 3,
           "unreachable": 2
-        },
-        "diningChair": {
-          "pieces": 87,
-          "door": 0,
-          "window": 0,
-          "clearance": 1,
-          "unreachable": 8
         },
         "sideboard": {
           "pieces": 7,

@@ -33,6 +33,8 @@ import { planViewOf, stageToBoard } from './editor2d/planView'
 import { assetFromDrag, useAddFurniture } from './home/useAddFurniture'
 import { useRestyle } from './home/useRestyle'
 import RestylePanel from '../components/Editor/RestylePanel'
+import SuggestionsPanel from '../components/Editor/SuggestionsPanel'
+import { useSuggestions } from './home/useSuggestions'
 import type { Tool } from './editor2d/types'
 import '../styles/editor.css'
 
@@ -124,6 +126,8 @@ function Editor2D({
       selection.setSelection([id])
     },
   })
+  // Furniture suggestions (P6.3): the same panel and adds as in 3D.
+  const suggestions = useSuggestions({ projectId, home: editor.doc })
   const stageView = {
     x: viewport.stagePosition.x,
     y: viewport.stagePosition.y,
@@ -303,6 +307,17 @@ function Editor2D({
           run={run}
           onDuplicate={selection.duplicateSelection}
           onDelete={selection.deleteSelection}
+          suggestions={
+            <SuggestionsPanel
+              rooms={suggestions.rooms}
+              loading={suggestions.loading}
+              error={suggestions.error}
+              roomId={suggestions.roomId}
+              onRoomChange={suggestions.setRoomId}
+              onAdd={(pieces) => void furniture.addSuggestions(pieces)}
+              onRefresh={suggestions.refresh}
+            />
+          }
         />
       </div>
 

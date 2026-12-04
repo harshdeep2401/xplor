@@ -2,7 +2,11 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 import SuggestionsPanel from './SuggestionsPanel'
-import type { FurnitureSuggestion, RoomSuggestions } from '../../services/suggestions'
+import type {
+  FurnitureSuggestion,
+  RoomSuggestions,
+  SuggestionGroup,
+} from '../../services/suggestions'
 import { catalogItem } from '../../test/server'
 
 const suggestion = (name: string, reason: string, role = name.toLowerCase()) =>
@@ -15,18 +19,40 @@ const suggestion = (name: string, reason: string, role = name.toLowerCase()) =>
     alternatives: [],
   }) as FurnitureSuggestion
 
+const bedroomSet: SuggestionGroup = {
+  id: 'bedroom-set',
+  label: 'Bedroom set',
+  reason: 'Bed, 2 nightstands and a wardrobe.',
+  score: 1,
+  pieces: [
+    suggestion('Bed', 'A bedroom usually has a bed.'),
+    suggestion('Nightstand', 'Goes with the suggested bed.'),
+    suggestion('Nightstand', 'Goes with the suggested bed.'),
+    suggestion('Wardrobe', 'A bedroom usually has a wardrobe.'),
+  ],
+}
+
 const rooms: RoomSuggestions[] = [
   {
     roomId: 'living',
     name: 'Living room',
     type: 'living',
     area: 20.04,
+    groups: [],
     suggestions: [
       suggestion('Sofa', 'A living room usually has a sofa.'),
       suggestion('Coffee table', 'Goes with the sofa.', 'coffeeTable'),
     ],
   },
-  { roomId: 'bed', type: 'bedroom', area: 12, suggestions: [] },
+  { roomId: 'bed', type: 'bedroom', area: 12, groups: [], suggestions: [] },
+  {
+    roomId: 'master',
+    name: 'Master bedroom',
+    type: 'bedroom',
+    area: 14,
+    groups: [bedroomSet],
+    suggestions: [suggestion('Desk', 'A bedroom this size can take a desk.')],
+  },
 ]
 
 function renderPanel(props: Partial<Parameters<typeof SuggestionsPanel>[0]> = {}) {
@@ -58,7 +84,28 @@ describe('SuggestionsPanel', () => {
   test('Add hands the whole suggestion (with its spot) to the editor', async () => {
     const { onAdd } = renderPanel()
     await userEvent.click(screen.getByRole('button', { name: 'Add Coffee table' }))
-    expect(onAdd).toHaveBeenCalledWith(rooms[0].suggestions[1])
+    expect(onAdd).toHaveBeenCalledWith([rooms[0].suggestions[1]])
+  })
+
+  test('a room’s group comes first as one card; Add all hands over every piece', async () => {
+    const { onAdd } = renderPanel({ roomId: 'master' })
+    const sets = screen.getByRole('list', { name: 'Furniture sets' })
+    const card = within(sets).getByRole('listitem', { name: 'Bedroom set' })
+    expect(within(card).getByText('Bed, 2 nightstands and a wardrobe.')).toBeInTheDocument()
+    // Below it, the single pieces, under their own heading.
+    expect(screen.getByText('Single pieces')).toBeInTheDocument()
+    const singles = screen.getByRole('list', { name: 'Single pieces' })
+    expect(within(singles).getByText('Desk')).toBeInTheDocument()
+    expect(sets.compareDocumentPosition(singles) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Add all: Bedroom set' }))
+    expect(onAdd).toHaveBeenCalledWith(bedroomSet.pieces)
+  })
+
+  test('a room with only singles has no sets list and no “Single pieces” heading', () => {
+    renderPanel()
+    expect(screen.queryByRole('list', { name: 'Furniture sets' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Single pieces')).not.toBeInTheDocument()
   })
 
   test('picking another room asks for it; an unnamed room is labelled by type', async () => {
@@ -85,6 +132,11 @@ describe('SuggestionsPanel', () => {
     renderPanel({ loading: true })
     expect(screen.getByRole('button', { name: 'Refresh suggestions' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Add Sofa' })).toBeDisabled()
+  })
+
+  test('while loading, a set can’t be added either', () => {
+    renderPanel({ loading: true, roomId: 'master' })
+    expect(screen.getByRole('button', { name: 'Add all: Bedroom set' })).toBeDisabled()
   })
 
   test('first load, no rooms, and errors each have their own message', () => {

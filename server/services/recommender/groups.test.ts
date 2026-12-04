@@ -6,7 +6,7 @@ import { sceneFromCanvas } from '../converter/testing'
 import type { CanvasV2, SceneAsset, SceneV1 } from '../converter/types'
 import { type Box, collides, frontOf, insideRoom } from './geometry'
 import { isFlat } from './placement'
-import { groupReason, ruleBasedRecommender } from './ruleBased'
+import { groupReason, ruleBasedRecommender, wallBoxes } from './ruleBased'
 import { GROUPS, KITS } from './rules'
 import { scoredRecommender } from './scoredPlacement'
 import type {
@@ -54,7 +54,13 @@ type Opening = { wall: 'n' | 'e' | 's' | 'w'; at: number; type: 'door' | 'window
 
 // One rectangular room w × d metres (100 px/m), labelled, with openings.
 // Walls: n along z = 0, e at x = w, s at z = d, w at x = 0.
-function room(w: number, d: number, label: string, openings: Opening[] = []): SceneV1 {
+function room(
+  w: number,
+  d: number,
+  label: string,
+  openings: Opening[] = [],
+  extraWalls: CanvasV2['walls'] = [],
+): SceneV1 {
   const W = w * 100
   const D = d * 100
   const canvas: CanvasV2 = {
@@ -66,6 +72,7 @@ function room(w: number, d: number, label: string, openings: Opening[] = []): Sc
       { id: 'e', start: { x: W, y: 0 }, end: { x: W, y: D }, thickness: 10 },
       { id: 's', start: { x: W, y: D }, end: { x: 0, y: D }, thickness: 10 },
       { id: 'w', start: { x: 0, y: D }, end: { x: 0, y: 0 }, thickness: 10 },
+      ...extraWalls,
     ],
     openings: openings.map((o, i) => ({
       id: `o${i}`,
@@ -243,4 +250,60 @@ test('groups are deterministic, and v1 offers them too (first fit)', () => {
   const g = group(recommend(scene, ruleBasedRecommender), 'bedroom-set')
   assert.equal(count(g, 'nightstand'), 2)
   assertFits(scene, g.pieces)
+})
+
+test('wallBoxes: a wall in solid pieces, around its door and its window', () => {
+  const scene = room(6, 4, 'Living room', [
+    { wall: 'n', at: 0.25, type: 'door', width: 1 },
+    { wall: 'n', at: 0.75, type: 'window', width: 1 },
+  ])
+  const north = scene.walls.find((w) => w.id === 'n')!
+  const boxes = wallBoxes(north).map((b) => ({
+    x: +b.centre.x.toFixed(3),
+    z: +b.centre.z.toFixed(3),
+    len: +(b.hw * 2).toFixed(3),
+    thick: +(b.hd * 2).toFixed(3),
+    y0: +b.y0.toFixed(3),
+    y1: +b.y1.toFixed(3),
+  }))
+  assert.deepEqual(boxes, [
+    { x: 0.5, z: 0, len: 1, thick: 0.1, y0: 0, y1: 2.8 }, // up to the door
+    { x: 1.5, z: 0, len: 1, thick: 0.1, y0: 2.1, y1: 2.8 }, // above the door
+    { x: 3, z: 0, len: 2, thick: 0.1, y0: 0, y1: 2.8 }, // between them
+    { x: 4.5, z: 0, len: 1, thick: 0.1, y0: 0, y1: 0.9 }, // below the window
+    { x: 4.5, z: 0, len: 1, thick: 0.1, y0: 2.1, y1: 2.8 }, // above it
+    { x: 5.5, z: 0, len: 1, thick: 0.1, y0: 0, y1: 2.8 }, // to the end
+  ])
+})
+
+// A half wall sticking into the room from its north wall (1.8 m of the 4):
+// the room's outline doesn't show it (P6.3: the home refused pieces in it).
+test('a wall sticking into the room is kept clear, by groups and singles alike', () => {
+  const stub = { id: 'stub', start: { x: 250, y: 0 }, end: { x: 250, y: 180 }, thickness: 12 }
+  for (const [label, w, d] of [
+    ['Living room', 5, 4],
+    ['Bedroom', 4.5, 4],
+    ['Kitchen', 5, 4],
+  ] as const) {
+    const scene = room(
+      w,
+      d,
+      label,
+      [door],
+      [{ ...stub, start: { x: (w * 100) / 2, y: 0 }, end: { x: (w * 100) / 2, y: 180 } }],
+    )
+    assert.equal(scene.rooms?.length, 1, `${label}: the stub closes no room`)
+    const wall = wallBoxes(scene.walls.find((x) => x.id === 'stub')!)
+    for (const recommender of [ruleBasedRecommender, scoredRecommender]) {
+      const r = recommend(scene, recommender)
+      const pieces = [...r.groups.flatMap((g) => g.pieces), ...r.suggestions]
+      assert.ok(pieces.length > 3, `${label} ${recommender.name}: furnished`)
+      for (const p of pieces) {
+        const b = boxOf(p)
+        if (isFlat(b)) continue
+        for (const s of wall)
+          assert.ok(!collides(b, s, 0), `${label} ${recommender.name}: ${p.item.name} in the wall`)
+      }
+    }
+  }
 })

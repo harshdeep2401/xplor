@@ -2,7 +2,7 @@ import apiClient from './apiClient'
 import type { HomeV1 } from '@xplor/home'
 import { parseResponse, suggestionsResponse, type RoomSuggestions } from './apiSchemas'
 
-export type { FurnitureSuggestion, RoomSuggestions } from './apiSchemas'
+export type { FurnitureSuggestion, RoomSuggestions, SuggestionGroup } from './apiSchemas'
 
 // POST /api/projects/:id/suggestions: furniture for each room of `home` (its
 // first level), as it is now: unsaved edits count.

@@ -1,10 +1,10 @@
 import type { SceneAsset, SceneRoom, SceneV1, SceneWall, Vec2, Vec3 } from '../converter/types'
 import { assignAssetRooms } from '../converter/sceneAssets'
 import { pointInPolygon, roomTypeFromShape } from '../converter/roomSemantics'
-import { type Box, polygonArea } from './geometry'
+import { type Box, distanceToSegment, polygonArea } from './geometry'
 import { type RoomSpace, place, boxOfPlacement } from './placement'
 import { GROUPS, KITS, ROLES, fillsRole, type KitEntry, type Role } from './rules'
-import { DEFAULT_STYLE } from '@xplor/home'
+import { DEFAULT_STYLE, wallSolids } from '@xplor/home'
 import type { Style } from '../catalog'
 import type {
   CatalogItem,
@@ -144,6 +144,66 @@ function doorZones(walls: SceneWall[]): { zone: Box; at: Vec2; normal: Vec2 }[] 
   return out
 }
 
+// A wall's solid pieces (the home's own rule, `wallSolids`: full height between
+// its openings, below a window's sill, above every opening's head) as boxes.
+export function wallBoxes(w: SceneWall): Box[] {
+  const toPoint = (p: Vec2) => ({ x: p.x, y: p.z })
+  const wall = {
+    id: w.id,
+    start: toPoint(w.start),
+    end: toPoint(w.end),
+    thickness: w.thickness,
+    ...(w.curvature ? { curvature: w.curvature } : {}),
+  }
+  const openings = (w.openings ?? []).map((o) => ({
+    id: o.id,
+    type: o.type,
+    wallId: w.id,
+    offset: o.center,
+    width: o.width,
+    height: o.height,
+    ...(o.sillHeight !== undefined ? { sillHeight: o.sillHeight } : {}),
+  }))
+  // Each piece is one thickened stretch of the wall's path: a rectangle.
+  return wallSolids(wall, openings, w.height).map(({ footprint: [a, b, , d], bottom, top }) => {
+    const along = { x: b.x - a.x, z: b.y - a.y }
+    const across = { x: d.x - a.x, z: d.y - a.y }
+    return {
+      centre: { x: (b.x + d.x) / 2, z: (b.y + d.y) / 2 },
+      angle: Math.atan2(-along.z, along.x),
+      hw: Math.hypot(along.x, along.z) / 2,
+      hd: Math.hypot(across.x, across.z) / 2,
+      y0: bottom,
+      y1: top,
+    }
+  })
+}
+
+// Does the wall reach into the room, past the margin its outline keeps (a stub
+// sticking in, a wall the room's outline runs across)? The room's own walls
+// lie on its outline and are kept clear of by `wallMargin` already.
+function reachesInto(w: SceneWall, polygon: Vec2[], margin: number): boolean {
+  const len = Math.hypot(w.end.x - w.start.x, w.end.z - w.start.z)
+  const steps = Math.max(1, Math.ceil(len / 0.1))
+  // The curve's middle sits `curvature` off the chord's; close enough to sample.
+  const bulge = (w.curvature ?? 0) / 2
+  const n = len > 0 ? { x: -(w.end.z - w.start.z) / len, z: (w.end.x - w.start.x) / len } : null
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    const off = n ? bulge * 4 * t * (1 - t) : 0
+    const p = {
+      x: w.start.x + (w.end.x - w.start.x) * t + (n?.x ?? 0) * off,
+      z: w.start.z + (w.end.z - w.start.z) * t + (n?.z ?? 0) * off,
+    }
+    if (!pointInPolygon(p, polygon)) continue
+    let clear = true
+    for (let k = 0; k < polygon.length && clear; k++)
+      clear = distanceToSegment(p, polygon[k], polygon[(k + 1) % polygon.length]) > margin
+    if (clear) return true
+  }
+  return false
+}
+
 function roomSpace(
   scene: SceneV1,
   room: SceneRoom,
@@ -154,11 +214,17 @@ function roomSpace(
   const walls = scene.walls
   const maxThickness = walls.reduce((m, w) => Math.max(m, w.thickness), 0.1)
   const ceiling = walls.reduce((m, w) => Math.max(m, w.height), 0) || 2.8
+  const wallMargin = maxThickness / 2 + 0.02
+  // Walls inside the room's outline are in the way like furniture (P6.3: the
+  // home refused a few suggestions, and whole sets, as "inside a wall").
+  const inner = walls
+    .filter((w) => reachesInto(w, room.floorPolygon, wallMargin))
+    .flatMap(wallBoxes)
   return {
     polygon: room.floorPolygon,
-    wallMargin: maxThickness / 2 + 0.02,
+    wallMargin,
     ceiling,
-    obstacles: [...obstacles],
+    obstacles: [...obstacles, ...inner],
     zones: doors.map((d) => d.zone),
     windows,
     // A door counts for this room if a step inside from it lands in the room; the

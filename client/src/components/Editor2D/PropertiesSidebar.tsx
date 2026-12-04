@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { CopyPlus, Trash2 } from 'lucide-react'
 import {
   wallLength,
@@ -30,6 +31,8 @@ interface PropertiesSidebarProps {
   run: Run
   onDuplicate: () => void
   onDelete: () => void
+  // Furniture suggestions (P6.3), at the top (not while measuring or calibrating).
+  suggestions?: ReactNode
 }
 
 const KIND_NAMES: Record<ObjectKind, string> = {
@@ -40,9 +43,10 @@ const KIND_NAMES: Record<ObjectKind, string> = {
   light: 'Light',
 }
 
-// The right sidebar: help for the Measure and Calibrate tools, actions for a
-// multi-selection, the selected object's properties, or (with nothing
-// selected) the keyboard shortcuts.
+// The right sidebar: help for the Measure and Calibrate tools; otherwise the
+// furniture suggestions (P6.3) above actions for a multi-selection, the
+// selected object's properties, or (with nothing selected) the keyboard
+// shortcuts.
 export default function PropertiesSidebar(props: PropertiesSidebarProps) {
   const { activeTool, selectedCount, selected, level, run } = props
   const title =
@@ -57,6 +61,7 @@ export default function PropertiesSidebar(props: PropertiesSidebarProps) {
 
   return (
     <div className="editor-sidebar right-sidebar">
+      {activeTool !== 'measure' && activeTool !== 'calibrate' && props.suggestions}
       <h3>{title}</h3>
       {activeTool === 'measure' ? (
         <MeasurePanel measure={props.measure} />

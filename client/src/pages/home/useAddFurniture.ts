@@ -1,7 +1,11 @@
 import type { EditingArea, HomeCommand, HomeV1, Item, Level, Point, Size3 } from '@xplor/home'
 import { toast } from '../../components/toast/toast'
 import { ASSET_DRAG_TYPE } from '../../components/Editor/AssetList'
-import { catalogAssetSchema, type CatalogAsset } from '../../services/apiSchemas'
+import {
+  catalogAssetSchema,
+  type CatalogAsset,
+  type FurnitureSuggestion,
+} from '../../services/apiSchemas'
 import { addItemNear, modelItem } from '../../editor/placing/placing'
 
 export const NO_ROOM_MESSAGE = 'There is no free space for it here. Make room first.'
@@ -69,5 +73,37 @@ export function useAddFurniture({ doc, level, area, run, select }: AddFurnitureD
     }
   }
 
-  return { placeItem, addAsset }
+  // Suggestions (P6.3: one piece, or a whole group with "Add all"): each exactly
+  // where the recommender found room for it (scene-v1 position: plan x, z = plan
+  // y, y = height), all in ONE addItems command, so one undo step takes them
+  // all back and the rules accept all or none. The first piece (a group's
+  // anchor: the bed, the sofa) is selected. Returns the new ids, or null.
+  const addSuggestions = async (list: FurnitureSuggestion[]): Promise<string[] | null> => {
+    if (!list.length) return null
+    let items: Item[]
+    try {
+      items = await Promise.all(
+        list.map(async (s) => {
+          const baseSize =
+            catalogSize(s.item.dimensions) ??
+            (await (await import('../../editor/scene/models')).modelBaseSize(s.item.fileUrl))
+          const { position: p, rotationY } = s.placement
+          return modelItem(
+            { source: s.item.fileUrl, name: s.item.name, catalogId: s.item.id, baseSize },
+            { x: p.x, y: p.z, elevation: p.y - level.elevation },
+            rotationY,
+          )
+        }),
+      )
+    } catch {
+      const what = list.length === 1 ? `"${list[0].item.name}"` : 'these pieces'
+      toast.error(`Could not add ${what}. Please try again.`)
+      return null
+    }
+    if (!run({ type: 'addItems', levelId: level.id, items })) return null
+    select(items[0].id)
+    return items.map((i) => i.id)
+  }
+
+  return { placeItem, addAsset, addSuggestions }
 }

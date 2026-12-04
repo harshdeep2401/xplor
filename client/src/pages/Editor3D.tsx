@@ -41,7 +41,7 @@ import { toast } from '../components/toast/toast'
 import apiClient from '../services/apiClient'
 import { transformCommand } from '../editor/home3d/placement'
 import { useHomeScene } from './editor3d/useHomeScene'
-import { useSuggestions } from './editor3d/useSuggestions'
+import { useSuggestions } from './home/useSuggestions'
 import { usePlacement } from './editor3d/usePlacement'
 import { useSceneShortcuts } from './editor3d/useSceneShortcuts'
 import { useSceneExports } from './editor3d/useSceneExports'
@@ -319,7 +319,7 @@ export default function Editor3D({
               error={suggestions.error}
               roomId={suggestions.roomId}
               onRoomChange={suggestions.setRoomId}
-              onAdd={(s) => void place.addSuggestion(s)}
+              onAdd={(pieces) => void place.addSuggestions(pieces)}
               onRefresh={suggestions.refresh}
             />
             <SceneList level={level} selectedId={selectedId} onSelect={setSelected} />
