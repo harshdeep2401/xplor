@@ -6,7 +6,7 @@
 //                   [--out results.json]    every plan's numbers (not committed)
 //                   [--save-baseline]       write the summary to suggestions-baseline.json
 //
-// Prints a summary per recommender, with the change against the committed
+// Prints a summary per recommender (singles, then groups), with the change against the committed
 // baseline (scripts/suggestions-baseline.json).
 import fs from 'fs'
 import path from 'path'
@@ -29,10 +29,14 @@ const outAt = args.indexOf('--out')
 const out = outAt >= 0 ? args[outAt + 1] : undefined
 
 const input = JSON.parse(fs.readFileSync(file, 'utf8')) as EvalInput
+// Each recommender twice: every single piece added one by one, and every
+// group added with one click (P6.2).
 const result = evalSuggestions(
   input,
   [ruleBasedRecommender, scoredRecommender],
   catalogItems(readCatalogs()),
+  undefined,
+  ['singles', 'groups'],
 )
 
 const baseline: Record<string, Summary> = fs.existsSync(BASELINE)

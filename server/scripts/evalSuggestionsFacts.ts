@@ -29,7 +29,7 @@ import { detectionToCanvas, validateCanvasV2, validateDetectionV1 } from '../ser
 import type { DetectionV1 } from '../services/converter/types'
 import type { Catalog } from '../services/catalogSeed'
 import { assetRows } from '../services/catalogSeed'
-import type { CatalogItem, Recommender } from '../services/recommender'
+import type { CatalogItem, Recommender, Suggestion } from '../services/recommender'
 import {
   layoutMetrics,
   type LayoutMetrics,
@@ -116,54 +116,75 @@ export interface Furnished {
   refused: number
 }
 
-// Add every suggestion, room by room in the order offered, as the editor does.
+// How a room is furnished: every single suggestion one by one ('singles'),
+// or first each of its groups with one click ("Add all": one addItems with
+// every piece of the group, refused whole if one piece breaks a rule; P6.2),
+// then the single pieces still offered once the groups are in ('groups').
+export type FurnishMode = 'singles' | 'groups'
+
+// Add every suggestion (or group), room by room in the order offered, as the
+// editor does.
 export function furnish(
   home: HomeV1,
   recommender: Recommender,
   catalog: CatalogItem[],
   style?: Style,
+  mode: FurnishMode = 'singles',
 ): Furnished {
   const level = home.levels[0]
-  const rooms = recommender.recommend({
-    scene: homeToSceneV1(home),
-    catalog,
-    limit: EVAL_LIMIT,
-    style: style ?? home.style,
-  })
+  const ask = (h: HomeV1) =>
+    recommender.recommend({
+      scene: homeToSceneV1(h),
+      catalog,
+      limit: EVAL_LIMIT,
+      style: style ?? home.style,
+    })
   let doc = home
   const pieces: PlacedPiece[] = []
   let offered = 0
   let refused = 0
   let n = 0
-  for (const room of rooms) {
-    for (const s of room.suggestions) {
-      offered++
-      const d = s.item.dimensions
-      if (!d) {
-        refused++
-        continue
-      }
-      const { position: p, rotationY } = s.placement
-      const item: Item = {
-        id: `eval-item-${n++}`,
-        name: s.item.name,
-        kind: 'model',
-        source: s.item.fileUrl,
-        catalogId: s.item.id,
-        baseSize: { x: d.x, y: d.y, z: d.z },
-        position: { x: p.x, y: p.z, elevation: p.y - level.elevation },
-        rotation: { x: 0, y: rotationY, z: 0 },
-        scale: { x: 1, y: 1, z: 1 },
-      }
-      const applied = applyHomeCommand(doc, { type: 'addItems', levelId: level.id, items: [item] })
-      if (!applied.ok) {
-        refused++
-        continue
-      }
-      doc = applied.doc
-      pieces.push({ itemId: item.id, role: s.role, roomId: room.roomId })
+  const itemOf = (s: Suggestion): Item | null => {
+    const d = s.item.dimensions
+    if (!d) return null
+    const { position: p, rotationY } = s.placement
+    return {
+      id: `eval-item-${n++}`,
+      name: s.item.name,
+      kind: 'model',
+      source: s.item.fileUrl,
+      catalogId: s.item.id,
+      baseSize: { x: d.x, y: d.y, z: d.z },
+      position: { x: p.x, y: p.z, elevation: p.y - level.elevation },
+      rotation: { x: 0, y: rotationY, z: 0 },
+      scale: { x: 1, y: 1, z: 1 },
     }
   }
+  // One addItems: all of `batch` or (refused, or a piece without a size) none.
+  const add = (batch: Suggestion[], roomId: string) => {
+    offered += batch.length
+    const items = batch.map(itemOf)
+    if (items.includes(null)) {
+      refused += batch.length
+      return
+    }
+    const applied = applyHomeCommand(doc, {
+      type: 'addItems',
+      levelId: level.id,
+      items: items as Item[],
+    })
+    if (!applied.ok) {
+      refused += batch.length
+      return
+    }
+    doc = applied.doc
+    batch.forEach((s, i) => pieces.push({ itemId: items[i]!.id, role: s.role, roomId }))
+  }
+  if (mode === 'groups') {
+    for (const room of ask(doc)) for (const g of room.groups) add(g.pieces, room.roomId)
+  }
+  // The single pieces (after the groups: asked again, as the panel does).
+  for (const room of ask(doc)) for (const s of room.suggestions) add([s], room.roomId)
   return { home: doc, pieces, offered, refused }
 }
 
@@ -281,11 +302,16 @@ export function catalogItems(catalogs: Catalog[]): CatalogItem[] {
   )
 }
 
+// A row's name: the recommender's, with ' groups' for the groups mode.
+export const runName = (recommender: Recommender, mode: FurnishMode) =>
+  mode === 'groups' ? `${recommender.name} groups` : recommender.name
+
 export function evalSuggestions(
   input: EvalInput,
   recommenders: Recommender[],
   catalog: CatalogItem[],
   now: () => number = () => performance.now(),
+  modes: FurnishMode[] = ['singles'],
 ): EvalOutput {
   const skipped: string[] = []
   const rows: PlanRow[] = []
@@ -298,28 +324,34 @@ export function evalSuggestions(
     const before = home.levels[0]
     const rooms = levelRooms(before)
     for (const recommender of recommenders) {
-      const started = now()
-      const done = furnish(home, recommender, catalog)
-      const ms = Math.round(now() - started)
-      const { problems, ...measured } = layoutMetrics(
-        before,
-        done.home.levels[0],
-        rooms,
-        done.pieces,
-      )
-      rows.push({
-        plan: name,
-        recommender: recommender.name,
-        offered: done.offered,
-        refused: done.refused,
-        ms,
-        ...measured,
-        roles: tallyRoles(done.pieces, problems),
-      })
+      for (const mode of modes) {
+        const started = now()
+        const done = furnish(home, recommender, catalog, undefined, mode)
+        const ms = Math.round(now() - started)
+        const { problems, ...measured } = layoutMetrics(
+          before,
+          done.home.levels[0],
+          rooms,
+          done.pieces,
+        )
+        rows.push({
+          plan: name,
+          recommender: runName(recommender, mode),
+          offered: done.offered,
+          refused: done.refused,
+          ms,
+          ...measured,
+          roles: tallyRoles(done.pieces, problems),
+        })
+      }
     }
   }
   const summary: Record<string, Summary> = {}
-  for (const r of recommenders)
-    summary[r.name] = summarize(rows.filter((x) => x.recommender === r.name))
+  for (const r of recommenders) {
+    for (const mode of modes) {
+      const name = runName(r, mode)
+      summary[name] = summarize(rows.filter((x) => x.recommender === name))
+    }
+  }
   return { ...(input.split ? { split: input.split } : {}), skipped, rows, summary }
 }

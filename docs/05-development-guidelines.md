@@ -680,7 +680,8 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     can no longer pass through and pieces cut off from the home's main walkable floor (the
     `@xplor/home` walker on a 0.1 m grid), and sofa ↔ TV facing. The summary is compared with
     the committed `scripts/suggestions-baseline.json` (`--save-baseline` once a change is
-    accepted). Every recommender is measured with the same yardstick.
+    accepted). Every recommender is measured with the same yardstick, adding its single pieces
+    one by one and (P6.2) its groups one `addItems` each.
   - **Recommenders** (P6.1). `RECOMMENDER` picks one (`services/recommender/index.ts`); both
     use the kits and roles of `rules.ts` through `rulesRecommender(name, placer)`
     (`ruleBased.ts`). `rules-v1` (`firstFitPlacer`, the default until P6.4) takes the first
@@ -693,6 +694,17 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     a spot for each must-have still to come. Kit entries marked `mustHave` (the room's
     essentials) take the least bad spot when no spot is clean; other pieces are left out.
     Deterministic: candidates come in a fixed order and ties keep it.
+  - **Groups** (P6.2). Each room's answer carries `groups` (best first, not cut by `limit`)
+    above its single `suggestions`. A group (`rules.ts` `GROUPS`: bedroom set, living set,
+    kitchen fittings + dining corner, dining set, bathroom fittings, workspace, entry set) is
+    every piece of its roles, as many as the room wants of each (a lamp on each nightstand, the
+    dining chairs for the table), placed by the same placer in kit order in a space of its own
+    (the room's groups share it; the singles keep theirs). Pieces of a repeated role take the
+    first one's item when it fits (matching nightstands). Only the first piece of a must-have
+    role is a must-have. A group is offered with at least two pieces and none of its
+    must-haves left out; what the room already has is not repeated and anchors the rest.
+    It is meant to be added as ONE `addItems` command (one undo step); the eval measures that
+    too (`… groups` rows).
   - **One editor page, two views** (H4). `/editor/:projectId` (`pages/EditorPage.tsx`) loads the
     document once (`useHomeDocument` + `useProjectHome`) and shows `pages/Editor2D` or
     `pages/Editor3D` with a 2D / 3D switch in the top bar (`components/Editor/ViewToggle`): one

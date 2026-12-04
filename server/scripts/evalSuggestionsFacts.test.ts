@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { levelRooms } from '@xplor/home'
+import { homeToSceneV1, levelRooms } from '@xplor/home'
 import type { CatalogItem, Recommender } from '../services/recommender'
 import { ruleBasedRecommender } from '../services/recommender/ruleBased'
 import {
@@ -75,6 +75,12 @@ const piece = (
 const catalog = [
   piece('bed', ['bed', 'double'], ['bedroom'], [1.6, 0.5, 2]),
   piece('sofa', ['sofa'], ['living'], [2, 0.8, 0.9]),
+]
+// Enough for a bedroom set (bed + 2 nightstands) and a living set (sofa + coffee table).
+const setCatalog = [
+  ...catalog,
+  piece('nightstand', ['nightstand'], ['bedroom'], [0.45, 0.5, 0.4]),
+  piece('coffee', ['coffee table'], ['living'], [1, 0.4, 0.6]),
 ]
 
 describe('planScale', () => {
@@ -158,6 +164,50 @@ describe('furnish', () => {
     expect(again.pieces).toHaveLength(2)
     expect(again.refused).toBe(4)
   })
+
+  test('groups mode: each group is one addItems, refused whole', () => {
+    const home = importPlan(plan)!
+    const done = furnish(home, ruleBasedRecommender, setCatalog, undefined, 'groups')
+    const roles = done.pieces.map((p) => p.role)
+    expect(roles).toContain('bed')
+    expect(roles.filter((r) => r === 'nightstand')).toHaveLength(2)
+    expect(roles).toContain('sofa')
+    expect(done.refused).toBe(0)
+    expect(done.offered).toBe(done.pieces.length)
+    expect(done.home.levels[0].items).toHaveLength(done.pieces.length)
+
+    // The same group twice: the second overlaps the first and is refused whole;
+    // a group with a piece without a size is refused whole too.
+    const twice: Recommender = {
+      name: 'twice',
+      recommend: (input) =>
+        ruleBasedRecommender.recommend(input).map((r) => ({
+          ...r,
+          // Asked again once the groups are in: none left.
+          groups: !r.groups.length
+            ? []
+            : [
+                r.groups[0],
+                r.groups[0],
+                {
+                  ...r.groups[0],
+                  pieces: [
+                    {
+                      ...r.groups[0].pieces[0],
+                      item: { ...r.groups[0].pieces[0].item, dimensions: null },
+                    },
+                  ],
+                },
+              ],
+        })),
+    }
+    const again = furnish(home, twice, setCatalog, undefined, 'groups')
+    const sizes = ruleBasedRecommender
+      .recommend({ scene: homeToSceneV1(home), catalog: setCatalog, limit: 20 })
+      .map((r) => r.groups[0].pieces.length)
+    expect(again.pieces).toHaveLength(sizes[0] + sizes[1])
+    expect(again.refused).toBe(sizes[0] + sizes[1] + 2)
+  })
 })
 
 describe('evalSuggestions', () => {
@@ -180,6 +230,19 @@ describe('evalSuggestions', () => {
       roomsComplete: 1,
       msPerPlan: 5,
     })
+  })
+
+  test('both modes: a row and a summary each, groups named apart', () => {
+    const out = evalSuggestions(
+      { plans: { a: plan } },
+      [ruleBasedRecommender],
+      setCatalog,
+      undefined,
+      ['singles', 'groups'],
+    )
+    expect(out.rows.map((r) => r.recommender)).toEqual(['rules-v1', 'rules-v1 groups'])
+    expect(Object.keys(out.summary)).toEqual(['rules-v1', 'rules-v1 groups'])
+    expect(out.summary['rules-v1 groups'].pieces).toBeGreaterThan(out.summary['rules-v1'].pieces)
   })
 
   test('summarize: rates of what was checked, zero when nothing was', () => {

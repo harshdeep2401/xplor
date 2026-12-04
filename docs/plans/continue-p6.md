@@ -7,7 +7,7 @@ then this file.
 **State (2026-12-03): started. Order fixed by the user: P6, then P8, then P7 ("Do not change this
 order please").** Questions answered (below). **P6.0 measure done 2026-12-04** (v1 baseline
 below); **P6.1 scoring done 2026-12-04** (`rules-v2` beats v1 on every metric, see "P6.1
-results"); next: P6.2 groups.
+results"); **P6.2 groups done 2026-12-04** (see "P6.2 results"); next: P6.3 panel.
 
 Method (as in P1 to P5): measure first, change one thing, measure again, report with numbers and
 before / after screenshots, stop for review and commit after each step.
@@ -81,7 +81,7 @@ Stretch: an optimiser over the score, "rearrange this room", learning from what 
 |---|---|---|
 | P6.0 Measure | ✅ done 2026-12-04 (see "P6.0 results") | metrics script on the fixed room set: coverage of essentials, overlaps, blocked doors / windows, missing clearances, unreachable spots; v1 baseline numbers |
 | P6.1 Scoring | ✅ done 2026-12-04 (see "P6.1 results") | candidate set per piece + layout score (paths, clearances, facing, openings, wall alignment); deterministic; v2 single pieces |
-| P6.2 Groups | not started | groups per room type placed as one unit; API answer carries groups |
+| P6.2 Groups | ✅ done 2026-12-04 (see "P6.2 results") | groups per room type placed as one unit; API answer carries groups |
 | P6.3 Panel | not started | group card + "Add all" (one `addItems`, one undo) above the single pieces; the panel in 2D as well as 3D (answers 1, 2) |
 | P6.4 Done | not started | v1 vs v2 metrics, e2e, full DoD, docs |
 
@@ -212,3 +212,66 @@ last change. The eval: 400 plans, 399 measured, both recommenders ~7 min. Not ru
 checks, build and e2e (no client code changed; the API answer's shape is unchanged);
 `db:check-migrations` (no schema change); no screenshots (nothing visible changed: v2 is not
 the default yet; the picture comparison belongs with P6.3's panel).
+
+## P6.2 results (2026-12-04)
+
+Built:
+- **API:** each room's answer carries `groups` (best first, not cut by `limit`) above its
+  `suggestions`: `{ id, label, reason, score, pieces }`, `pieces` being ordinary suggestions
+  (`types.ts` `SuggestionGroup`). The client's schema ignores the field until P6.3.
+- **Groups** (`rules.ts` `GROUPS`): bedroom set (bed, nightstands, a table lamp on each,
+  wardrobe), living set (sofa, coffee table, TV stand, TV, rug, floor lamp), kitchen fittings
+  (fridge, stove, sink, counter cabinets, hood, wall cabinets) + dining corner (table, chairs;
+  kitchens of 12 m² and up), dining set (table, 4 or 6 chairs, ceiling light), bathroom
+  fittings (toilet, basin, bath or shower, mirror), workspace (desk, chair, monitor, keyboard,
+  lamp), entry set (console, coat stand, doormat). Unlike the singles (one per role), a group
+  has as many of each role as the room wants.
+- **Placement** (`ruleBased.ts`): `recommendRoom` now shares one `placeOne` between the singles
+  pass (unchanged: v1 and v2 single numbers are identical to P6.1, field for field) and a group
+  pass in a space of its own, in kit order (anchors first), with the same placer. A repeated role
+  tries the first piece's item first (matching nightstands, one chair model). Only the first
+  piece of a must-have role is a must-have (a sixth chair is optional). A group is offered with
+  ≥ 2 pieces and no must-have left out; existing pieces are not repeated and anchor the rest
+  (a living set round the user's own sofa). Both recommenders offer groups.
+- **Eval:** a `groups` mode (`furnish(…, 'groups')`): each room's groups are added with one
+  `addItems` each (refused whole if one piece breaks a rule), then the recommender is asked
+  again and the remaining single pieces are added, as the panel will work. Rows `… groups`;
+  `scripts/suggestions-baseline.json` now holds the four summaries.
+
+**Singles vs groups + singles** (399 plans):
+
+| | essentials | rooms complete | conflicts | doors blocked | windows blocked | clearance missed | cut off | doors cut | facing | pieces | refused | s / plan |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| rules-v1 | 87.2% | 84.4% | 0 | 0.0% | 48.9% | 47.5% | 34.4% | 0.3% | 41.8% | 19,278 | 21 | 0.59 |
+| rules-v1 groups | 87.2% | 84.4% | 0 | 0.0% | 51.3% | 47.0% | 38.1% | 0.3% | 41.8% | 21,307 | 81 | 0.71 |
+| rules-v2 | 88.0% | 85.7% | 0 | 0.0% | 0.1% | 11.6% | 12.6% | 0.1% | 100% | 17,314 | 15 | 1.60 |
+| rules-v2 groups | 88.0% | 85.7% | 0 | 0.0% | 0.1% | 11.4% | 13.4% | 0.1% | 100% | 19,185 | 47 | 2.21 |
+
+Read: with v2, "Add all" then the singles furnishes rooms more fully (+1,871 pieces: the
+second nightstand and lamp, the dining chairs for the table, 383 counter cabinets instead of
+119) at the same layout quality; v1's groups make its problems worse (more pieces, first fit).
+
+Findings:
+- **"Groups only" is not a fair measure:** a first run added groups alone and lost 3.6
+  points of essentials (84.4%): a toilet-only WC has a one-piece "group" (not offered), and
+  desks in bedrooms belong to no group. With the singles after it (the real panel) nothing is
+  lost. The eval measures that.
+- **Fewer dining tables in kitchens (66 → 39):** the dining corner is placed after the full
+  fittings (3 counter cabinets, not 1), so less floor is left for it. Honest: the singles
+  pass places the table with only one cabinet in the room.
+- **More refused pieces (15 → 47 with v2):** a group is refused whole when one piece breaks a
+  home rule (`applyHomeCommand`), so the 47 count every piece of a refused group. 14 plans
+  have a refusal; in a sample of 6, two were a kitchen's dining corner refused because a
+  table or chair "would be inside a wall" (the placer's room polygon and the home's wall
+  check disagree there, as with v1's and v2's few refused singles); the other four refusals
+  were singles. To look into before P6.3's "Add all" ships (it should never fail).
+- **Speed:** every call now places the room twice (singles + groups): ~1.6 s per plan for all
+  rooms at limit 20 (P6.1: ~1.0 s); the groups mode asks twice (~2.2 s). The API's single-room
+  request is far less.
+
+Checks: server `npm run check` 373 passed + 5 skipped / 51 files (P6.1: 362 + 5 / 50);
+coverage 96.46 / 86.92 / 97.80 / 97.67 (P6.1: 96.23 / 86.37 / 97.61 / 97.48; floors 95 / 85 /
+97 / 96; `ruleBased.ts` 98.08 / 87.95 / 100 / 99.41). The eval: 400 plans, 399 measured, four
+runs each. Not run: client checks, build and e2e (no client code changed; the client's
+schema drops the new `groups` field); `db:check-migrations` (no schema change); no screenshots
+(nothing visible changes until P6.3's panel).

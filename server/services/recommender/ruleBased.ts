@@ -3,7 +3,7 @@ import { assignAssetRooms } from '../converter/sceneAssets'
 import { pointInPolygon, roomTypeFromShape } from '../converter/roomSemantics'
 import { type Box, polygonArea } from './geometry'
 import { type RoomSpace, place, boxOfPlacement } from './placement'
-import { KITS, ROLES, fillsRole, type KitEntry, type Role } from './rules'
+import { GROUPS, KITS, ROLES, fillsRole, type KitEntry, type Role } from './rules'
 import { DEFAULT_STYLE } from '@xplor/home'
 import type { Style } from '../catalog'
 import type {
@@ -13,6 +13,7 @@ import type {
   RecommendInput,
   RoomSuggestions,
   Suggestion,
+  SuggestionGroup,
 } from './types'
 
 // Rule-based recommender: each room type has a kit of roles (rules.ts). For
@@ -189,6 +190,10 @@ const ROOM_WORDS: Record<string, string> = {
 }
 
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const rankIn = (order: string[], role: string) => {
+  const i = order.indexOf(role)
+  return i < 0 ? order.length : i
+}
 
 function reasonFor(
   role: Role,
@@ -211,6 +216,28 @@ function reasonFor(
   return `${capitalise(article(roomWord))} usually has ${article(role.label)}.`
 }
 
+// "Bed, 2 nightstands, 2 table lamps and a wardrobe.", in `order` (roles).
+export function groupReason(pieces: { role: string }[], order: string[] = []): string {
+  const counts = new Map<string, number>()
+  const sorted = [...pieces].sort((a, b) => rankIn(order, a.role) - rankIn(order, b.role))
+  for (const p of sorted) counts.set(p.role, (counts.get(p.role) ?? 0) + 1)
+  // The first piece reads "Bed", the others "a wardrobe".
+  const words = [...counts].map(([role, n], i) => {
+    const label = ROLES[role]?.label ?? role
+    return n > 1 ? `${n} ${label}s` : i === 0 ? label : article(label)
+  })
+  const list =
+    words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0]
+  return `${capitalise(list)}.`
+}
+
+interface Chosen {
+  item: CatalogItem
+  placement: Placement
+  anchorLabel: string | null
+  anchorIsExisting: boolean
+}
+
 function recommendRoom(
   scene: SceneV1,
   room: SceneRoom,
@@ -225,27 +252,30 @@ function recommendRoom(
 ): RoomSuggestions {
   const area = room.area ?? Math.abs(polygonArea(room.floorPolygon))
   const type = room.type ?? roomTypeFromShape(room.floorPolygon, area)
-  const space = roomSpace(scene, room, allBoxes, doors, windows)
   const roomWord = ROOM_WORDS[type] ?? 'room'
+  const kit = KITS[type]
 
   // What this room already has, per role, with their boxes (for anchoring).
   const present = (scene.assets ?? []).filter((a) => a.roomId === room.id)
-  const anchors = new Map<string, Box[]>()
+  const existing = new Map<string, Box[]>()
   const counts = new Map<string, number>()
-  for (const entry of KITS[type]) {
+  for (const entry of kit) {
     const role = ROLES[entry.role]
     for (const a of present) {
       const item = a.catalogId ? byId.get(a.catalogId) : undefined
       if (!item || !fillsRole(item, role)) continue
       counts.set(role.id, (counts.get(role.id) ?? 0) + 1)
       const box = assetBox(a)
-      if (box) anchors.set(role.id, [...(anchors.get(role.id) ?? []), box])
+      if (box) existing.set(role.id, [...(existing.get(role.id) ?? []), box])
     }
   }
 
   // The catalog items that fill an entry's role here, best first.
-  const variantsOf = (entry: KitEntry): CatalogItem[] =>
-    catalog
+  const variantCache = new Map<KitEntry, CatalogItem[]>()
+  const variantsOf = (entry: KitEntry): CatalogItem[] => {
+    const known = variantCache.get(entry)
+    if (known) return known
+    const list = catalog
       .filter((item) => item.dimensions && fillsRole(item, ROLES[entry.role], type))
       .map((item, i) => ({
         item,
@@ -256,19 +286,14 @@ function recommendRoom(
       .filter((v) => v.pref >= 0)
       .sort((a, b) => a.rank - b.rank || b.pref - a.pref || a.i - b.i)
       .map((v) => v.item)
+    variantCache.set(entry, list)
+    return list
+  }
 
-  const suggestions: Suggestion[] = []
-  for (const [index, entry] of KITS[type].entries()) {
-    const role = ROLES[entry.role]
-    const need = entry.count(area)
-    const have = counts.get(role.id) ?? 0
-    if (need <= have) continue
-
-    const variants = variantsOf(entry)
-    if (!variants.length) continue
-    // The must-haves still to come, by their smallest variant: a strict placer
-    // leaves them room.
-    const later = KITS[type].slice(index + 1).flatMap((next) => {
+  // The must-haves of `entries` after `index`, by their smallest variant: a
+  // strict placer leaves them room.
+  const laterOf = (entries: KitEntry[], index: number) =>
+    entries.slice(index + 1).flatMap((next) => {
       if (!next.mustHave || next.count(area) <= (counts.get(next.role) ?? 0)) return []
       const smallest = variantsOf(next)
         .map((v) => v.dimensions!)
@@ -276,75 +301,152 @@ function recommendRoom(
       return smallest ? [{ role: ROLES[next.role], size: smallest }] : []
     })
 
-    const anchorBoxes = role.anchor ? (anchors.get(role.anchor) ?? []) : []
+  // Place one piece of `entry` in `space`, next to what's in `placed` (which
+  // it joins). `first` = the item an earlier piece of the role took (a pair of
+  // matching nightstands), tried first.
+  const placeOne = (
+    entry: KitEntry,
+    later: PlaceRequest['later'],
+    space: RoomSpace,
+    placed: Map<string, Box[]>,
+    mustHave: boolean,
+    first?: CatalogItem,
+  ): Chosen | null => {
+    const role = ROLES[entry.role]
+    let variants = variantsOf(entry)
+    if (first) variants = [first, ...variants.filter((v) => v !== first)]
+    if (!variants.length) return null
+    const anchorBoxes = role.anchor ? (placed.get(role.anchor) ?? []) : []
     const faceTargets =
       role.mode.kind === 'wall' && role.mode.faceRole
-        ? (anchors.get(role.mode.faceRole) ?? []).map((b) => b.centre)
+        ? (placed.get(role.mode.faceRole) ?? []).map((b) => b.centre)
         : []
     // Needs something to stand on / face, and nothing's there: not yet.
     if (
       (role.mode.kind === 'on' || role.mode.kind === 'around' || role.mode.kind === 'front') &&
       !anchorBoxes.length
     ) {
-      continue
+      return null
     }
-
     // First variant that fits somewhere wins; the rest are alternatives. A
     // strict placer wants a clean spot for some variant first; a must-have
     // then takes any spot.
-    const passes = placer.canBeStrict && entry.mustHave ? [true, false] : [placer.canBeStrict]
-    const chosen = (() => {
-      for (const strict of passes) {
-        for (const item of variants) {
-          const placement = placer.place({
-            role,
-            size: item.dimensions!,
-            space,
-            anchors: anchorBoxes,
-            faceTargets,
-            placed: anchors,
-            later,
-            strict,
-          })
-          if (placement) return { item, placement }
+    const passes = placer.canBeStrict && mustHave ? [true, false] : [placer.canBeStrict]
+    for (const strict of passes) {
+      for (const item of variants) {
+        const placement = placer.place({
+          role,
+          size: item.dimensions!,
+          space,
+          anchors: anchorBoxes,
+          faceTargets,
+          placed,
+          later,
+          strict,
+        })
+        if (!placement) continue
+        const anchorRole = role.anchor && anchorBoxes.length ? ROLES[role.anchor] : null
+        const anchorIsExisting = !!role.anchor && (counts.get(role.anchor) ?? 0) > 0
+        // Later roles can anchor on this piece (the TV on the suggested stand).
+        placed.set(role.id, [
+          ...(placed.get(role.id) ?? []),
+          boxOfPlacement(placement, item.dimensions!),
+        ])
+        return {
+          item,
+          placement,
+          anchorIsExisting,
+          anchorLabel: anchorRole
+            ? `${anchorIsExisting ? '' : 'suggested '}${anchorRole.label}`
+            : null,
         }
       }
-      return null
-    })()
-    if (chosen) {
-      const { item, placement } = chosen
-      const anchorRole = role.anchor && anchorBoxes.length ? ROLES[role.anchor] : null
-      const anchorIsExisting = !!role.anchor && (counts.get(role.anchor) ?? 0) > 0
-      const anchorLabel = anchorRole
-        ? `${anchorIsExisting ? '' : 'suggested '}${anchorRole.label}`
-        : null
-      suggestions.push({
-        item,
-        score:
-          Math.round(
-            (entry.weight * ((need - have) / need) + (anchorIsExisting ? ANCHOR_BONUS : 0)) * 1000,
-          ) / 1000,
-        role: role.id,
-        reason: reasonFor(role, roomWord, need, have, anchorLabel),
-        placement,
-        alternatives: variants
-          .filter((v) => v !== item)
-          .slice(0, 3)
-          .map((v) => v.id),
-      })
-      // Later roles can anchor on this suggestion (the TV on the suggested stand).
-      anchors.set(role.id, [
-        ...(anchors.get(role.id) ?? []),
-        boxOfPlacement(placement, item.dimensions!),
-      ])
+    }
+    return null
+  }
+
+  const suggestionOf = (entry: KitEntry, chosen: Chosen, need: number, have: number) => {
+    const role = ROLES[entry.role]
+    const variants = variantsOf(entry)
+    return {
+      item: chosen.item,
+      score:
+        Math.round(
+          (entry.weight * ((need - have) / need) + (chosen.anchorIsExisting ? ANCHOR_BONUS : 0)) *
+            1000,
+        ) / 1000,
+      role: role.id,
+      reason: reasonFor(role, roomWord, need, have, chosen.anchorLabel),
+      placement: chosen.placement,
+      alternatives: variants
+        .filter((v) => v !== chosen.item)
+        .slice(0, 3)
+        .map((v) => v.id),
     }
   }
 
+  // Single pieces: one per role the room is short of, each placed around the
+  // ones before it.
+  const space = roomSpace(scene, room, allBoxes, doors, windows)
+  const placed = new Map(existing)
+  const suggestions: Suggestion[] = []
+  for (const [index, entry] of kit.entries()) {
+    const need = entry.count(area)
+    const have = counts.get(entry.role) ?? 0
+    if (need <= have) continue
+    const chosen = placeOne(entry, laterOf(kit, index), space, placed, !!entry.mustHave)
+    if (chosen) suggestions.push(suggestionOf(entry, chosen, need, have))
+  }
   suggestions.sort((a, b) => b.score - a.score)
+
+  // Groups (P6.2): every piece of the set, as many as the room wants of each
+  // role, placed in a space of their own (they are added together, and the
+  // singles are asked for again afterwards). The room's groups share it, so a
+  // dining corner is placed around the kitchen's fittings.
+  const groupSpace = roomSpace(scene, room, allBoxes, doors, windows)
+  const groupPlaced = new Map(existing)
+  const groups: SuggestionGroup[] = []
+  for (const def of GROUPS[type]) {
+    const counted = new Map(def.roles.map((r) => [r.role, r.count]))
+    const members = kit.filter((e) => counted.has(e.role))
+    const pieces: Suggestion[] = []
+    let missing = false
+    for (const [index, entry] of members.entries()) {
+      const need = (counted.get(entry.role) ?? entry.count)(area)
+      const have = counts.get(entry.role) ?? 0
+      const later = laterOf(members, index)
+      let first: CatalogItem | undefined
+      for (let k = 0; k < need - have; k++) {
+        // Only the first of a role is a must-have: a sixth chair isn't.
+        const mustHave = k === 0 && !!entry.mustHave
+        const chosen = placeOne(entry, later, groupSpace, groupPlaced, mustHave, first)
+        if (!chosen) {
+          if (mustHave) missing = true
+          break
+        }
+        first ??= chosen.item
+        pieces.push(suggestionOf(entry, chosen, need, have))
+      }
+    }
+    if (missing || pieces.length < 2) continue
+    groups.push({
+      id: def.id,
+      label: def.label,
+      reason: groupReason(
+        pieces,
+        def.roles.map((r) => r.role),
+      ),
+      score: Math.max(...pieces.map((p) => p.score)),
+      pieces,
+    })
+  }
+  groups.sort((a, b) => b.score - a.score)
+
   const out: RoomSuggestions = {
     roomId: room.id,
     type,
     area: Math.round(area * 100) / 100,
+    groups,
     suggestions: suggestions.slice(0, limit),
   }
   if (room.name) out.name = room.name

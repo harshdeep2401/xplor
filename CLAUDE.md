@@ -129,7 +129,9 @@ with real models inside the ceilings). **Main DB seeded with both catalogs 2026-
 labelled test plans, v2 default once it beats v1; **order fixed by the user: P6, then P8, then P7**;
 P6.0 measure done 2026-12-04, v1 baseline in `server/scripts/suggestions-baseline.json`;
 P6.1 scoring done 2026-12-04: `rules-v2` (`scoredPlacement.ts`) beats v1 on every metric, v1
-still the default until P6.4). The Progress table in
+still the default until P6.4; P6.2 groups done 2026-12-04: rooms' answers carry `groups`
+(`rules.ts` `GROUPS`), added with "Add all" then the singles they match v2's quality with more
+pieces). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).

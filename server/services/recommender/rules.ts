@@ -340,6 +340,107 @@ export const KITS: Record<RoomType, KitEntry[]> = {
   ],
 }
 
+// Sets of pieces placed and added as one unit (P6.2). Roles come from the
+// room's kit and are placed in kit order (anchors first); `count` overrides
+// the kit's count (a lamp on each nightstand). A group is offered when at least
+// two of its pieces are placed and none of its must-haves is left out.
+export interface GroupDef {
+  id: string
+  label: string
+  roles: { role: string; count?: (area: number) => number }[]
+}
+
+const nightstands = (a: number) => (a >= 11 ? 2 : 1)
+
+export const GROUPS: Record<RoomType, GroupDef[]> = {
+  bedroom: [
+    {
+      id: 'bedroom-set',
+      label: 'Bedroom set',
+      roles: [
+        { role: 'bed' },
+        { role: 'nightstand', count: nightstands },
+        { role: 'tableLamp', count: nightstands },
+        { role: 'wardrobe' },
+      ],
+    },
+  ],
+  living: [
+    {
+      id: 'living-set',
+      label: 'Living set',
+      roles: [
+        { role: 'sofa' },
+        { role: 'coffeeTable' },
+        { role: 'tvStand' },
+        { role: 'tv' },
+        { role: 'rug' },
+        { role: 'floorLamp' },
+      ],
+    },
+  ],
+  kitchen: [
+    {
+      id: 'kitchen-set',
+      label: 'Kitchen fittings',
+      roles: [
+        { role: 'fridge' },
+        { role: 'stove' },
+        { role: 'kitchenSink' },
+        { role: 'baseCabinet' },
+        { role: 'hood' },
+        { role: 'wallCabinet' },
+      ],
+    },
+    {
+      id: 'dining-corner',
+      label: 'Dining corner',
+      roles: [{ role: 'diningTable' }, { role: 'diningChair' }],
+    },
+  ],
+  dining: [
+    {
+      id: 'dining-set',
+      label: 'Dining set',
+      roles: [{ role: 'diningTable' }, { role: 'diningChair' }, { role: 'pendant' }],
+    },
+  ],
+  bathroom: [
+    {
+      id: 'bathroom-set',
+      label: 'Bathroom fittings',
+      roles: [
+        { role: 'toilet' },
+        { role: 'basin' },
+        { role: 'bathtub' },
+        { role: 'shower' },
+        { role: 'mirror' },
+      ],
+    },
+  ],
+  office: [
+    {
+      id: 'workspace',
+      label: 'Workspace',
+      roles: [
+        { role: 'desk' },
+        { role: 'officeChair' },
+        { role: 'monitor' },
+        { role: 'keyboard' },
+        { role: 'deskLamp' },
+      ],
+    },
+  ],
+  hallway: [
+    {
+      id: 'entry-set',
+      label: 'Entry set',
+      roles: [{ role: 'console' }, { role: 'coatStand' }, { role: 'doormat' }],
+    },
+  ],
+  other: [],
+}
+
 // Does a catalog item fill the role (in a room of this type)?
 export function fillsRole(item: CatalogItem, role: Role, roomType?: RoomType): boolean {
   if (roomType && !item.roomTypes.includes(roomType)) return false

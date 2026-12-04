@@ -50,7 +50,7 @@ venv/
 
 # glb files generated during testing
 uploads/
-reports/
+# reports/
 
 
 curiosity.md

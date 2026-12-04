@@ -17,7 +17,7 @@
       "unreachable": 0.3445,
       "doorsCut": 0.003,
       "facingOk": 0.4178,
-      "msPerPlan": 520,
+      "msPerPlan": 587,
       "roles": {
         "bed": {
           "pieces": 919,
@@ -294,6 +294,298 @@
         }
       }
     },
+    "rules-v1 groups": {
+      "plans": 399,
+      "rooms": 3123,
+      "offered": 21388,
+      "refused": 81,
+      "pieces": 21307,
+      "conflicts": 0,
+      "essentials": 0.8715,
+      "roomsComplete": 0.8437,
+      "blockedDoors": 0,
+      "blockedWindows": 0.5132,
+      "clearanceMisses": 0.4699,
+      "unreachable": 0.3813,
+      "doorsCut": 0.003,
+      "facingOk": 0.4178,
+      "msPerPlan": 707,
+      "roles": {
+        "bed": {
+          "pieces": 919,
+          "door": 0,
+          "window": 250,
+          "clearance": 292,
+          "unreachable": 246
+        },
+        "nightstand": {
+          "pieces": 1810,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "tableLamp": {
+          "pieces": 1810,
+          "door": 0,
+          "window": 285,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "sofa": {
+          "pieces": 618,
+          "door": 0,
+          "window": 0,
+          "clearance": 88,
+          "unreachable": 73
+        },
+        "coffeeTable": {
+          "pieces": 578,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "tvStand": {
+          "pieces": 609,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "tv": {
+          "pieces": 609,
+          "door": 0,
+          "window": 177,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "rug": {
+          "pieces": 1450,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "floorLamp": {
+          "pieces": 619,
+          "door": 0,
+          "window": 192,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "toilet": {
+          "pieces": 1117,
+          "door": 0,
+          "window": 0,
+          "clearance": 737,
+          "unreachable": 247
+        },
+        "basin": {
+          "pieces": 961,
+          "door": 0,
+          "window": 0,
+          "clearance": 537,
+          "unreachable": 245
+        },
+        "mirror": {
+          "pieces": 1169,
+          "door": 0,
+          "window": 130,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "wardrobe": {
+          "pieces": 1007,
+          "door": 0,
+          "window": 275,
+          "clearance": 671,
+          "unreachable": 282
+        },
+        "armchair": {
+          "pieces": 611,
+          "door": 0,
+          "window": 201,
+          "clearance": 68,
+          "unreachable": 88
+        },
+        "bookcase": {
+          "pieces": 615,
+          "door": 0,
+          "window": 231,
+          "clearance": 160,
+          "unreachable": 90
+        },
+        "plant": {
+          "pieces": 1504,
+          "door": 0,
+          "window": 364,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "pendant": {
+          "pieces": 961,
+          "door": 0,
+          "window": 2,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "bin": {
+          "pieces": 971,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "desk": {
+          "pieces": 557,
+          "door": 0,
+          "window": 1,
+          "clearance": 431,
+          "unreachable": 189
+        },
+        "console": {
+          "pieces": 148,
+          "door": 0,
+          "window": 0,
+          "clearance": 32,
+          "unreachable": 21
+        },
+        "coatStand": {
+          "pieces": 150,
+          "door": 0,
+          "window": 29,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "doormat": {
+          "pieces": 164,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "officeChair": {
+          "pieces": 155,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "washer": {
+          "pieces": 202,
+          "door": 0,
+          "window": 0,
+          "clearance": 120,
+          "unreachable": 57
+        },
+        "fridge": {
+          "pieces": 145,
+          "door": 0,
+          "window": 47,
+          "clearance": 75,
+          "unreachable": 71
+        },
+        "stove": {
+          "pieces": 144,
+          "door": 0,
+          "window": 48,
+          "clearance": 82,
+          "unreachable": 74
+        },
+        "kitchenSink": {
+          "pieces": 143,
+          "door": 0,
+          "window": 0,
+          "clearance": 87,
+          "unreachable": 65
+        },
+        "baseCabinet": {
+          "pieces": 476,
+          "door": 0,
+          "window": 0,
+          "clearance": 223,
+          "unreachable": 228
+        },
+        "hood": {
+          "pieces": 145,
+          "door": 0,
+          "window": 50,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "wallCabinet": {
+          "pieces": 378,
+          "door": 0,
+          "window": 116,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "microwave": {
+          "pieces": 140,
+          "door": 0,
+          "window": 48,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "bathtub": {
+          "pieces": 110,
+          "door": 0,
+          "window": 0,
+          "clearance": 89,
+          "unreachable": 24
+        },
+        "diningTable": {
+          "pieces": 94,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "diningChair": {
+          "pieces": 175,
+          "door": 0,
+          "window": 0,
+          "clearance": 38,
+          "unreachable": 52
+        },
+        "shower": {
+          "pieces": 14,
+          "door": 0,
+          "window": 1,
+          "clearance": 11,
+          "unreachable": 4
+        },
+        "sideboard": {
+          "pieces": 8,
+          "door": 0,
+          "window": 0,
+          "clearance": 4,
+          "unreachable": 1
+        },
+        "monitor": {
+          "pieces": 7,
+          "door": 0,
+          "window": 4,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "keyboard": {
+          "pieces": 7,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "deskLamp": {
+          "pieces": 7,
+          "door": 0,
+          "window": 1,
+          "clearance": 0,
+          "unreachable": 0
+        }
+      }
+    },
     "rules-v2": {
       "plans": 399,
       "rooms": 3123,
@@ -309,7 +601,7 @@
       "unreachable": 0.1261,
       "doorsCut": 0.0011,
       "facingOk": 1,
-      "msPerPlan": 1032,
+      "msPerPlan": 1604,
       "roles": {
         "bed": {
           "pieces": 919,
@@ -554,6 +846,291 @@
           "door": 0,
           "window": 0,
           "clearance": 1,
+          "unreachable": 1
+        },
+        "monitor": {
+          "pieces": 7,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "keyboard": {
+          "pieces": 7,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "deskLamp": {
+          "pieces": 5,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        }
+      }
+    },
+    "rules-v2 groups": {
+      "plans": 399,
+      "rooms": 3123,
+      "offered": 19232,
+      "refused": 47,
+      "pieces": 19185,
+      "conflicts": 0,
+      "essentials": 0.8802,
+      "roomsComplete": 0.8569,
+      "blockedDoors": 0,
+      "blockedWindows": 0.0006,
+      "clearanceMisses": 0.114,
+      "unreachable": 0.1339,
+      "doorsCut": 0.0011,
+      "facingOk": 1,
+      "msPerPlan": 2209,
+      "roles": {
+        "bed": {
+          "pieces": 919,
+          "door": 0,
+          "window": 2,
+          "clearance": 107,
+          "unreachable": 115
+        },
+        "nightstand": {
+          "pieces": 1797,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "tableLamp": {
+          "pieces": 1794,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "sofa": {
+          "pieces": 618,
+          "door": 0,
+          "window": 0,
+          "clearance": 11,
+          "unreachable": 20
+        },
+        "coffeeTable": {
+          "pieces": 554,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "rug": {
+          "pieces": 1450,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "toilet": {
+          "pieces": 1117,
+          "door": 0,
+          "window": 0,
+          "clearance": 339,
+          "unreachable": 131
+        },
+        "basin": {
+          "pieces": 1001,
+          "door": 0,
+          "window": 0,
+          "clearance": 191,
+          "unreachable": 101
+        },
+        "mirror": {
+          "pieces": 966,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "wardrobe": {
+          "pieces": 768,
+          "door": 0,
+          "window": 0,
+          "clearance": 48,
+          "unreachable": 72
+        },
+        "armchair": {
+          "pieces": 605,
+          "door": 0,
+          "window": 0,
+          "clearance": 1,
+          "unreachable": 21
+        },
+        "bookcase": {
+          "pieces": 588,
+          "door": 0,
+          "window": 0,
+          "clearance": 22,
+          "unreachable": 18
+        },
+        "plant": {
+          "pieces": 1470,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "pendant": {
+          "pieces": 937,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "bin": {
+          "pieces": 787,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "tvStand": {
+          "pieces": 410,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "tv": {
+          "pieces": 410,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "floorLamp": {
+          "pieces": 496,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "coatStand": {
+          "pieces": 142,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "doormat": {
+          "pieces": 164,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "console": {
+          "pieces": 114,
+          "door": 0,
+          "window": 0,
+          "clearance": 3,
+          "unreachable": 4
+        },
+        "fridge": {
+          "pieces": 145,
+          "door": 0,
+          "window": 0,
+          "clearance": 11,
+          "unreachable": 18
+        },
+        "stove": {
+          "pieces": 145,
+          "door": 0,
+          "window": 0,
+          "clearance": 8,
+          "unreachable": 15
+        },
+        "kitchenSink": {
+          "pieces": 143,
+          "door": 0,
+          "window": 0,
+          "clearance": 10,
+          "unreachable": 18
+        },
+        "baseCabinet": {
+          "pieces": 383,
+          "door": 0,
+          "window": 0,
+          "clearance": 12,
+          "unreachable": 56
+        },
+        "hood": {
+          "pieces": 141,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "wallCabinet": {
+          "pieces": 364,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "desk": {
+          "pieces": 163,
+          "door": 0,
+          "window": 0,
+          "clearance": 4,
+          "unreachable": 18
+        },
+        "officeChair": {
+          "pieces": 113,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "microwave": {
+          "pieces": 130,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "diningTable": {
+          "pieces": 39,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
+          "unreachable": 0
+        },
+        "washer": {
+          "pieces": 167,
+          "door": 0,
+          "window": 0,
+          "clearance": 27,
+          "unreachable": 19
+        },
+        "bathtub": {
+          "pieces": 32,
+          "door": 0,
+          "window": 0,
+          "clearance": 3,
+          "unreachable": 2
+        },
+        "diningChair": {
+          "pieces": 87,
+          "door": 0,
+          "window": 0,
+          "clearance": 1,
+          "unreachable": 8
+        },
+        "sideboard": {
+          "pieces": 7,
+          "door": 0,
+          "window": 0,
+          "clearance": 0,
           "unreachable": 1
         },
         "monitor": {

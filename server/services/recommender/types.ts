@@ -39,11 +39,30 @@ export interface Suggestion {
   alternatives: string[]
 }
 
+// A set of pieces that go together (P6.2: a bed with its nightstands and
+// lamps, a table with its chairs), placed around each other and added as one
+// unit (one addItems command, one undo step). Pieces of a role that repeats
+// (nightstands, chairs) share one catalog item where it fits.
+export interface SuggestionGroup {
+  // The kind of set ('bedroom-set'), unique within its room.
+  id: string
+  // For the user ("Bedroom set").
+  label: string
+  // What's in it ("Bed, 2 nightstands, 2 table lamps and a wardrobe.").
+  reason: string
+  // Its best piece's score.
+  score: number
+  pieces: Suggestion[]
+}
+
 export interface RoomSuggestions {
   roomId: string
   name?: string
   type: RoomType
   area: number
+  // Groups first in the panel, best first; not cut by `limit`.
+  groups: SuggestionGroup[]
+  // Single pieces, one per role, best first (at most `limit`).
   suggestions: Suggestion[]
 }
 

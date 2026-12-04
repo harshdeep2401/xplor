@@ -1,0 +1,1772 @@
+
+XPLOR: eXtended Platform for Floor Plan Layout and Realization
+Capstone Project Report
+End-Semester Evaluation
+Submitted by:
+(102303472)  RAKSHIT AGGARWAL
+(102315253)  ARCHIT AGGARWAL
+(102315268)  AMANYA AHUJA
+(102315282)  DHRUV GARG
+(102315269)  HARSHDEEP JAKHAR
+
+BE Fourth Year – COE [check year and branch]
+CPG No: 196
+Under the Mentorship of
+Dr. Prashant Singh Rana
+Associate Professor
+
+Computer Science and Engineering Department
+Thapar Institute of Engineering and Technology, Patiala
+December 2026
+ABSTRACT
+Converting a floor plan into a three-dimensional (3D) space that users can explore typically requires computer-aided design (CAD), modelling and rendering tools, along with the expertise to operate them. Although research on automated floor-plan recognition has reported promising pixel-level performance, it has not consistently produced clean, editable geometry or accessible products for non-expert users. This report presents XPLOR, a web-based platform that converts floor-plan images or Drawing Exchange Format (DXF) files into editable home layouts and furnished, navigable 3D environments directly in the browser.
+A U-Net architecture with a Mix Transformer (MiT-B3) encoder segments floor-plan images into five classes: background, walls, doors, windows and rooms. The network was trained on the CubiCasa5k dataset using simulated smartphone-photograph augmentation. It achieved a mean F1 score of 0.902 and a mean intersection over union (IoU) of 0.828 on 400 clean test plans, alongside a mean F1 score of 0.873 on photo-like versions of the same plans, outperforming the U-Net ResNet-34 and DeepLabV3+ baselines.
+A vectorisation pipeline converts the predicted segmentation masks into wall centre lines, openings and room polygons, and geometric post-processing rules further improve the resulting geometry. When evaluated using the actual import pipeline against vector ground truth, the system achieved a wall F1 score of 0.943, successfully closed 86.5% of rooms, aligned all detected doors and windows with their corresponding walls, and increased the proportion of plans with a correct wall count from 48.2% to 63.0%. DXF drawings are imported with exact geometry by pairing wall faces to derive centre lines.
+All views operate on a shared home document through validated commands, ensuring that edits follow consistent rules and can be undone. The 3D environment incorporates environment lighting, soft shadows, ambient occlusion and physically based materials within a fixed rendering budget, alongside first-person navigation and a dollhouse view. The system comprises a React client, an Express application programming interface (API) backed by PostgreSQL, and a FastAPI service that runs the segmentation model on team-managed graphics processing unit (GPU) hardware. Its estimated monthly operating cost ranges from USD 0 to 25, and approximately 880 automated tests validate the system.
+Keywords: floor-plan recognition, semantic segmentation, SegFormer, U-Net, vectorisation, 3D reconstruction, web 3D, furniture layout, virtual walkthrough.
+DECLARATION
+We hereby declare that the design principles and working prototype model of the project entitled XPLOR: eXtended Platform for Floor Plan Layout and Realization is an authentic record of our own work carried out in the Computer Science and Engineering Department, TIET, Patiala, under the guidance of Dr. Prashant Singh Rana during the 7th semester (2026). [check semester]
+Date: [date]
+Roll No.
+Name
+Signature
+102303472
+Rakshit Aggarwal
+
+102315253
+Archit Aggarwal
+
+102315268
+Amanya Ahuja
+
+102315282
+Dhruv Garg
+
+102315269
+Harshdeep Jakhar
+
+
+Counter Signed By:
+Mentor:
+Dr. Prashant Singh Rana
+Associate Professor
+Computer Science & Engineering Department
+TIET, Patiala
+ACKNOWLEDGEMENT
+We would like to express our sincere thanks to our mentor, Dr. Prashant Singh Rana, for his guidance, encouragement and technical insight throughout this project. His feedback at every stage helped us to keep the work focused and methodologically rigorous. [check pronoun with the mentor]
+We are also thankful to [Name of the Head of Department], Head, Computer Science and Engineering Department, the entire faculty and staff of the department, and our friends who devoted their valuable time and helped us in all possible ways towards the successful completion of this project. We thank all those who have contributed directly or indirectly to this project, including the authors of the CubiCasa5k dataset and the open-source projects and free 3D asset libraries on which XPLOR is built.
+Lastly, we would like to thank our families for their unyielding love and encouragement. They always wanted the best for us and we admire their determination and sacrifice.
+Date: [date]
+Roll No.
+Name
+Signature
+102303472
+Rakshit Aggarwal
+
+102315253
+Archit Aggarwal
+
+102315268
+Amanya Ahuja
+
+102315282
+Dhruv Garg
+
+102315269
+Harshdeep Jakhar
+
+
+TABLE OF CONTENTS
+ABSTRACT
+DECLARATION
+ACKNOWLEDGEMENT
+TABLE OF CONTENTS
+LIST OF TABLES
+LIST OF FIGURES
+LIST OF ABBREVIATIONS
+CHAPTER 1: INTRODUCTION
+1.1 Project Overview
+1.1.1 Technical Terminology
+1.1.2 Problem Statement
+1.1.3 Goal
+1.1.4 Solution
+1.2 Need Analysis
+1.3 Research Gaps
+1.4 Problem Definition and Scope
+1.5 Assumptions and Constraints
+1.6 Standards
+1.7 Objectives
+1.8 Methodology Used
+1.9 Project Outcomes and Deliverables
+1.10 Novelty of Work
+CHAPTER 2: REQUIREMENT ANALYSIS
+2.1 Literature Survey
+2.1.1 Related Work
+2.1.2 Research Gaps of Existing Literature
+2.1.3 Detailed Problem Analysis
+2.1.4 Survey of Tools and Technologies Used
+2.1.5 Summary
+2.3 Software Requirements Specification
+2.3.1 Introduction
+2.3.2 Overall Description
+2.3.3 External Interface Requirements
+2.3.4 Other Non-functional Requirements
+2.4 Cost Analysis
+2.5 Risk Analysis
+CHAPTER 3: METHODOLOGY ADOPTED
+3.1 Investigative Techniques
+3.2 Proposed Solution
+3.3 Work Breakdown Structure
+3.4 Tools and Technologies Used
+CHAPTER 4: DESIGN SPECIFICATIONS
+4.1 System Architecture
+4.2 Design Level Diagrams
+4.2.1 Data Model
+4.2.2 Home Document and Command Layer
+4.2.3 Behaviour of an Image Import
+4.3 User Interface Diagrams
+CHAPTER 5: IMPLEMENTATION AND EXPERIMENTAL RESULTS
+5.1 Experimental Setup
+5.2 Experimental Analysis
+5.2.1 Data
+5.2.2 Performance Parameters
+5.3 Working of the Project
+5.3.1 Procedural Workflow
+5.3.2 Algorithmic Approaches Used
+5.3.3 Project Deployment
+5.3.4 System Screenshots
+5.4 Testing Process
+5.4.1 Test Plan
+5.4.2 Features to be Tested
+5.4.3 Test Strategy
+5.4.4 Test Techniques
+5.4.5 Test Cases
+5.4.6 Test Results
+5.5 Results and Discussions
+5.5.1 Choice of Segmentation Model
+5.5.2 Comparison with Baselines and Related Work
+5.5.3 Import Accuracy after Geometric Post-processing
+5.5.4 Rendering Performance
+5.6 Inferences Drawn
+5.7 Validation of Objectives
+CHAPTER 6: CONCLUSIONS AND FUTURE DIRECTIONS
+6.1 Conclusions
+6.2 Environmental, Economic and Societal Benefits
+6.3 Reflections
+6.4 Future Work
+CHAPTER 7: PROJECT METRICS
+7.1 Challenges Faced
+7.2 Relevant Subjects
+7.3 Interdisciplinary Knowledge Sharing
+7.4 Peer Assessment Matrix
+7.5 Role Playing and Work Schedule
+7.6 Student Outcomes Description and Performance Indicators (A–K Mapping)
+7.7 Brief Analytical Assessment
+APPENDIX A: REFERENCES
+APPENDIX B: PLAGIARISM REPORT
+SUSTAINABLE DEVELOPMENT GOALS (SDG) MAPPING REPORT
+SDG 9 – Industry, Innovation and Infrastructure
+SDG 11 – Sustainable Cities and Communities
+SDG 12 – Responsible Consumption and Production
+
+[In Word: right-click the table above and choose Update Field → Update entire table.]
+LIST OF TABLES
+
+
+LIST OF FIGURES
+
+
+LIST OF ABBREVIATIONS
+2D / 3D
+Two-dimensional / three-dimensional
+AI
+Artificial intelligence
+AO
+Ambient occlusion
+API
+Application programming interface
+CAD
+Computer-aided design
+CC0
+Creative Commons Zero (public domain dedication)
+CC BY
+Creative Commons Attribution licence
+CC BY-NC
+Creative Commons Attribution–NonCommercial licence
+CDN
+Content delivery network
+CI
+Continuous integration
+CNN
+Convolutional neural network
+CPU
+Central processing unit
+CSG
+Constructive solid geometry
+CSRF
+Cross-site request forgery
+CUDA
+Compute Unified Device Architecture
+DWG
+AutoCAD drawing format
+DXF
+Drawing Exchange Format
+FCN
+Fully convolutional network
+FN / FP / TP
+False negatives / false positives / true positives
+fps
+Frames per second
+FR
+Functional requirement
+GAN
+Generative adversarial network
+glTF / GLB
+GL Transmission Format / its binary form
+GPU
+Graphics processing unit
+HTTP(S)
+Hypertext Transfer Protocol (Secure)
+IoU
+Intersection over union
+JPEG
+Joint Photographic Experts Group (image format)
+JSON
+JavaScript Object Notation
+KTX2
+Khronos Texture 2.0
+mAP
+Mean average precision
+MiT
+Mix Transformer (SegFormer encoder)
+OCR
+Optical character recognition
+ORM
+Object-relational mapping
+OWASP
+Open Worldwide Application Security Project
+PBR
+Physically based rendering
+PDF
+Portable Document Format
+PNG
+Portable Network Graphics
+R-CNN
+Region-based convolutional neural network
+REST
+Representational state transfer
+RFC
+Request for Comments
+S3
+Amazon Simple Storage Service
+SDG
+Sustainable Development Goal
+SO
+Student outcome
+SRS
+Software Requirements Specification
+SVG
+Scalable Vector Graphics
+TLS
+Transport Layer Security
+USD
+US dollars
+VR
+Virtual reality
+WCAG
+Web Content Accessibility Guidelines
+XML
+Extensible Markup Language
+YOLO
+You Only Look Once (detector)
+
+CHAPTER 1: INTRODUCTION
+1.1 Project Overview
+XPLOR (eXtended Platform for Floor Plan Layout and Realization) is a web-based platform that converts a two-dimensional (2D) floor plan into an editable drawing and a furnished, navigable three-dimensional (3D) environment. The user uploads either an image of a floor plan or a computer-aided design (CAD) drawing in Drawing Exchange Format (DXF). Within seconds, the platform returns the walls, doors, windows and rooms as editable objects and presents them in a 2D editor and a 3D view. The user may subsequently furnish the rooms from a library of realistic furniture models and explore the result at eye level in the browser, without installing software or acquiring proficiency in a modelling tool.
+The project originated in March 2026 as a proposal for an artificial intelligence (AI) pipeline that converts 2D plans into 3D models and virtual reality (VR) environments for architects, developers and their clients [1]–[5]. During the course of the year, the primary target audience was narrowed to homeowners, the majority of whom have no prior experience with CAD software. The guiding design principle was revised accordingly to a deterministic, thoroughly tested core with AI components at its periphery. The trained model proposes walls and openings, and rule-based code subsequently verifies, refines and applies them, thereby ensuring that the document edited by the user remains valid at all times.
+The delivered system comprises three services and one shared package:
+AI service: a Python service built on FastAPI and PyTorch. A semantic segmentation network, consisting of a U-Net decoder [6] on a Mix Transformer (MiT-B3) encoder [7] trained on the CubiCasa5k dataset [8], assigns every pixel of a plan to one of five classes: background, wall, door, window or room. A vectorisation stage then converts the resulting label mask into wall centre lines, openings and room polygons.
+Main application programming interface (API): a Node.js service built on Express 5, Prisma and PostgreSQL. It is responsible for user accounts and sessions, projects, background jobs, the import bridge, DXF import, the furniture recommender and the restyle planner.
+Client: a React 19 and TypeScript web application comprising a dashboard, a 2D editor built on Konva and a 3D editor built on three.js through React Three Fiber. The 3D editor provides environment lighting, physically based materials, a first-person navigation mode and a dollhouse view.
+@xplor/home: a shared TypeScript package that defines the single home document (home-v1, expressed in metres) together with every command permitted to modify it. Both editors operate on the same document under the same rules and share a single undo history.
+The AI service is hosted on team-managed workstation hardware equipped with an NVIDIA Quadro P6000 graphics processing unit (GPU). The cloud-hosted API communicates with it through a Cloudflare Tunnel secured by a shared secret. This arrangement maintains a low operating cost while serving a model of 47.4 million parameters.
+1.1.1 Technical Terminology
+Table 1 defines the technical terms used throughout this report.
+Table : Technical terms used in this report
+Term
+Meaning in this project
+Semantic segmentation
+The assignment of a class (wall, door, window, room or background) to every pixel of an image.
+U-Net
+An encoder–decoder network with skip connections that recovers fine spatial detail; originally proposed for biomedical image segmentation [6].
+MiT-B3
+The Mix Transformer encoder of SegFormer [7], size B3; a hierarchical vision transformer pretrained on ImageNet [9].
+Vectorisation
+The conversion of a pixel mask into geometric primitives: wall centre lines, opening positions and room polygons.
+Skeletonisation
+The thinning of a shape to a centre line of one-pixel width that preserves its topology [10].
+Douglas–Peucker algorithm
+A line simplification algorithm that approximates a pixel path by a small number of straight segments [11].
+detection-v1
+The JavaScript Object Notation (JSON) contract returned by the AI service, describing walls, doors, windows and rooms in image pixel coordinates.
+home-v1
+The stored JSON document of a project, expressed in metres; the 2D plan and the 3D scene are both derived views of it.
+Command
+A named, validated modification of the home document (for example, the addition of a wall or the relocation of an item).
+Physically based rendering (PBR)
+A rendering approach in which materials are described by colour, roughness and metalness and are lit in a physically consistent manner [12].
+Ambient occlusion (AO)
+The darkening of creases and corners that receive less ambient light, computed in screen space [13].
+DXF
+The text-based format developed by Autodesk for the exchange of CAD drawings [14].
+glTF and GLB
+The standard format for 3D models on the web (ISO/IEC 12113) and its binary form [15].
+Cloudflare Tunnel
+An outbound connection that exposes a local service to the internet without opening an inbound network port [16].
+
+1.1.2 Problem Statement
+A homeowner who wishes to visualise a residence, or to determine whether particular furniture would fit, typically possesses only an image or a Portable Document Format (PDF) file of the floor plan. Professional workflows reconstruct such a plan manually in CAD software, model it in a 3D modelling package and export it to a rendering or game engine. This process requires several hours to days and depends on multiple specialised tools.
+Automated floor-plan recognition has been studied extensively [1], [8], [17]–[19]; however, published systems generally terminate at pixel-level labels or at a static model. They do not produce clean geometry that a user can edit, nor are they packaged as products suitable for non-expert users.
+Problem: to develop a platform that converts a floor-plan image or DXF drawing into an accurate, editable home model, enables a non-expert user to furnish and explore it within a web browser, and quantitatively measures the accuracy of the conversion rather than assuming it.
+1.1.3 Goal
+The goal is a deployed web platform on which a first-time user can progress from a floor plan to a furnished 3D walkthrough within a few minutes. Import accuracy is to be reported on a held-out test set of 400 plans, and the engineering quality of the system, with respect to testing, security and reproducibility, is to be sufficient for a public beta release.
+1.1.4 Solution
+XPLOR decomposes the problem into one probabilistic stage and several deterministic stages. The probabilistic stage is the segmentation network, which was selected and tuned experimentally. All subsequent stages are rule-based and tested: the vectorisation stage and its post-processing rules, the bridge that joins wall endpoints and fits openings, the home document and its command rules, the 3D scene builder, the navigation physics and the furniture recommender. Each interface between components is defined by a JSON Schema contract, so that an improved model can replace the current one without requiring downstream changes. Chapter 3 describes the solution, and Chapter 4 presents its design.
+1.2 Need Analysis
+Floor plans constitute the most common representation of a home, yet many people find them difficult to interpret. Wall thickness, door swings and scale are abstract on paper, and consequently prospective buyers, tenants and owners planning a renovation may misjudge room dimensions and furniture fit. Digital 3D visualisation addresses this difficulty; however, the tools that produce such visualisations are designed for professional users.
+Floor-plan analysis has been an active research area for more than a decade. Research has progressed from rule-based systems for clean scans [20], [21] to deep neural networks [1], [8], [17]–[19]. Kalervo et al. demonstrated that even a strong multi-task model required substantial post-processing before its output could be used as geometry [8].
+Recent systems that convert plans into VR scenes indicate that an end-to-end pipeline is valuable but fragile. Fréville et al. generated Unreal Engine scenes from detected plans, but reported a mean average precision (mAP) of approximately 0.53 on real plans and relied on a game engine installed on the user’s machine [3], [4]. Park and Kim reported high wall accuracy, but only on clean orthogonal plans and with manual correction [2]. CAD-based approaches were exact, but they required structured drawings that homeowners seldom possess [22]–[24].
+XPLOR therefore addresses four needs:
+Accessibility: a browser-based tool that requires no installation, supports undo for every action and avoids CAD-specific terminology.
+Measured accuracy: import quality reported through plan-level measures (wall count, closed rooms and opening fit) in addition to pixel-level scores.
+Integrated pipeline: image and CAD input, 2D editing, 3D visualisation, furnishing and walkthrough within a single product rather than four separate tools.
+Low cost: free, permissively licensed 3D content and a hosting design with an estimated cost of 0–25 US dollars (USD) per month, enabling the platform to be offered free of charge during a beta phase.
+1.3 Research Gaps
+The literature survey presented in Chapter 2 identified six research gaps, each of which informed a design decision in XPLOR.
+Pixel labels do not constitute editable geometry. Most recognition studies report segmentation or detection scores [1], [7], [8], [18]. The conversion of masks into a clean wall graph, with consistent thickness and openings positioned on walls, has received comparatively little attention [8], [17], [19]. XPLOR treats vectorisation as a distinct, quantitatively evaluated stage.
+Evaluation is confined to the pixel level. Published work reports intersection over union (IoU), F1 score or mAP [1], [3], [18], [25], which provide limited insight into whether the resulting plan is usable. XPLOR introduces plan-level measures: wall runs within 15% of the true count, closed rooms, wall-centre F1, thickness spread and openings that fit their wall.
+Robustness to photographs is rarely evaluated. Models are typically trained and evaluated on clean scans, and cross-dataset performance declines substantially [1], [3]. XPLOR is trained with simulated smartphone-photograph augmentation and reports results on clean and photo-like test images separately.
+Raster and CAD inputs are handled by separate systems. CAD-based systems require structured drawings and employ no learning [22]–[24], whereas learning-based systems disregard CAD input [1], [2]. XPLOR accepts both input types and converts them into the same home document.
+Generated models are static. Plan-to-3D and plan-to-VR systems produce a model or a game level [2]–[4], [26] without an editing loop that preserves the validity of the plan. XPLOR maintains a single editable document and applies rules to every modification.
+Furniture layout research is conducted offline. Layout optimisation [27], [28] and learned scene synthesis [29] operate on clean room shapes in research code rather than on plans that a user has just imported. XPLOR places furniture in imported rooms using a deterministic and explainable recommender.
+1.4 Problem Definition and Scope
+Definition. Given a floor-plan image in Portable Network Graphics (PNG) or Joint Photographic Experts Group (JPEG) format, or an ASCII DXF drawing of a single storey of a residential building, the system shall produce a home-v1 document whose walls, doors, windows and rooms correspond to the plan. It shall present this document in synchronised 2D and 3D editors, enable the user to furnish and restyle it, and support a first-person walkthrough in a desktop web browser.
+The following items are in scope:
+image import through the trained segmentation model and the vectorisation stage, and DXF import with layer selection and unit handling;
+2D editing of walls, curved walls, doors, windows, labels and furniture, with measurement and scale calibration, and 3D editing of furniture, shapes, lights, imported models and materials;
+real-time realism (environment lighting, sun shadows, AO, PBR floors and walls, ceilings and glass), a navigation mode with collision detection and a dollhouse view;
+a furniture catalogue with licence metadata, styles, a suggestion engine and single-step restyling; and
+user accounts, security, background jobs, private file storage, automated tests, continuous integration (CI) and a low-cost deployment.
+The following items are out of scope for this semester: multi-storey buildings, DWG (AutoCAD drawing) files, PDF and hand-drawn input, optical character recognition (OCR) of room names and dimensions, VR headsets, photorealistic offline rendering, touch-based controls and billing.
+1.5 Assumptions and Constraints
+Table 2 lists the assumptions on which the design is based, and Table 3 lists the constraints under which the project was developed.
+Table : Assumptions
+S. No.
+Assumption
+1
+Users upload clean digital floor-plan images (exports or scans) of a single storey of a home. The training augmentation targets smartphone photographs; however, real photographs have not yet been evaluated.
+2
+Users operate a desktop or laptop computer with a keyboard, a mouse and a current browser that supports WebGL 2 (Chrome, Edge or Firefox).
+3
+Input plans resemble the residential drawings in CubiCasa5k (Finnish apartments and houses); plans from other drafting traditions may require calibration or fine-tuning.
+4
+An image does not specify its scale; the user sets it with the Calibrate tool when real dimensions are required. DXF files specify their units in the $INSUNITS header, or the user confirms them.
+5
+The GPU workstation is operational during demonstrations. When it is unavailable, the remainder of the application continues to function, and image import reports that it is temporarily unavailable.
+6
+Third-party services (Neon, Cloudflare and Resend) remain available within their free or low-cost tiers.
+
+Table : Constraints
+S. No.
+Constraint
+1
+Hardware: the only available GPU is a Quadro P6000 (Pascal architecture, compute capability 6.1). PyTorch must therefore use a Compute Unified Device Architecture (CUDA) 12.6 build, as newer builds no longer support the Pascal architecture. A single training run requires approximately four hours.
+2
+Budget: hosting must remain within approximately USD 0–25 per month, and 3D content must be free and licensed under Creative Commons Zero (CC0) or Creative Commons Attribution (CC BY).
+3
+Licence of the training data: CubiCasa5k is distributed for non-commercial use (CC BY-NC 4.0); the trained model is therefore treated as non-commercial.
+4
+Model format: the model is served directly in PyTorch, without export to another runtime and without a fallback detector; if the model cannot be loaded, the AI service reports itself as unavailable.
+5
+Platform: development is conducted on Windows, and every service must remain executable on Windows with npm and uv.
+6
+Rendering budget: the reference scene must remain within 300 draw calls and 500,000 triangles so that the 3D view performs adequately on standard laptops.
+7
+Data safety: automated tests are executed only against a separate test database, and the main database receives schema migrations exclusively through a reviewed deployment command.
+
+1.6 Standards
+Table 4 lists the standards and specifications that guided the design, documentation and testing of XPLOR.
+Table : Standards followed
+Standard
+Application
+IEEE Std 830-1998 [30]
+Structure of the Software Requirements Specification (SRS) in Section 2.3.
+ISO/IEC/IEEE 29119 [31] and IEEE Std 829
+Documentation of the test plan, test design and test cases in Section 5.4.
+ISO/IEC 25010:2011 [32]
+Quality attributes for the non-functional requirements (performance efficiency, security, maintainability and usability).
+Open Worldwide Application Security Project (OWASP) Top 10, 2021 [33]
+Security review: access control, injection-safe queries, session cookies, rate limiting and security logging.
+Request for Comments (RFC) 6265
+Session cookie attributes (httpOnly, Secure and SameSite).
+JSON Schema 2020-12
+The four data contracts (home-v1, scene-v1, canvas-v2 and detection-v1) shared by the three services.
+glTF 2.0, ISO/IEC 12113:2022 [15]
+Furniture models, GLB export, and texture and mesh compression.
+DXF reference [14]
+CAD import: entities, layers, blocks and units.
+Creative Commons CC0 and CC BY 4.0 [34]
+Licensing and attribution of every catalogue item and texture.
+Web Content Accessibility Guidelines (WCAG) 2.1, as guidance
+Labels, keyboard shortcuts and focus behaviour in the editors; not formally audited.
+IEEE citation style
+References in Appendix A.
+
+1.7 Objectives
+The following objectives were approved by the mentor at the proposal stage; Section 5.7 reports the extent to which each was achieved.
+To develop an AI-based system that converts 2D floor plans into accurate, structured models suitable for 3D generation and editing.
+To design and implement an interactive editor in which users modify layouts, place objects and customise materials through an intuitive drag-and-drop interface.
+To enable immersive walkthroughs of the generated 3D environments, in which users navigate and explore the space.
+To integrate an end-to-end pipeline that connects 2D input, 3D generation, editing and walkthrough within a single platform.
+1.8 Methodology Used
+The project followed an iterative, measurement-driven methodology. The work was organised into workstreams: foundations F1–F9, followed by the product workstreams P1 (import accuracy), P2 (realism), P3 (walkthrough) and P5 (catalogue and styles). Each workstream commenced from a written plan that defined a minimum scope and a stretch scope.
+Each workstream began by establishing a quantitative baseline of the current state, using an evaluation set, a performance probe or a screenshot baseline. A single element was then modified at a time, and a workstream was concluded only when all automated checks had passed and the results had been recorded. Questions requiring a decision by the product owner were documented together with a recommendation and resolved before work proceeded.
+The AI component followed an experimental method. Three segmentation architectures were trained on the same data split with identical augmentation and compared on a fixed test set. The selected model was subsequently evaluated end to end through the actual import pipeline against vector ground truth, and each post-processing rule was accepted or rejected on the basis of its effect on the validation set. Chapter 3 describes the methodology in full.
+1.9 Project Outcomes and Deliverables
+Table 5 lists the deliverables of the project and their status at the time of writing.
+Table : Deliverables
+S. No.
+Deliverable
+Status
+1
+Trained MiT-B3 U-Net floor-plan segmentation model with a model card and a standalone inference script
+Delivered
+2
+AI service with vectorisation, wall post-processing, thickness classification, authentication and an evaluation harness
+Delivered
+3
+Main API with user accounts, projects, jobs, image and DXF import, suggestions and restyling
+Delivered
+4
+Web client with a dashboard, a 2D editor and a 3D editor with realism, navigation and dollhouse modes
+Delivered
+5
+Shared home document package (@xplor/home) and four JSON Schema contracts
+Delivered
+6
+Furniture catalogue pipeline and 95 realistic CC0 and CC BY items with attribution
+Built; upload to cloud storage in progress
+7
+Automated tests (unit, integration, end-to-end, visual and performance) and CI
+Delivered
+8
+Docker images, Cloudflare Tunnel hosting of the AI service and a deployment guide
+Delivered; public deployment in progress
+9
+Documentation: architecture, development guidelines, plans and this report
+Delivered
+
+1.10 Novelty of Work
+The work differs from the surveyed systems in five respects:
+Plan-level evaluation through the actual import pipeline. The evaluation harness passes the model output through the same server code that serves users and scores it against the vector annotations of CubiCasa5k. An “oracle” run on the ground-truth mask separates model errors from vectorisation errors: on ground-truth masks, the vectorisation stage placed 80.0% of plans within 15% of the true wall count, whereas the model achieved 63.0%.
+A single document, multiple views and one set of rules. Both editors, the importers, the recommender and the restyle planner modify the home exclusively through the same validated commands. This design prevents any of these paths from storing an invalid home, and every action constitutes a single undo step.
+Photo-robust training with separate reporting. A camera simulation (perspective distortion, lighting variation, shadows, blur, noise and compression artefacts) is applied to 90% of training images, and results are reported separately for clean and simulated-photograph test images.
+Deterministic and explainable furniture placement and restyling in rooms detected from an image, with a rule check that rejects any suggestion or restyle that would introduce a new conflict.
+Low-cost serving of a large model on team-managed GPU hardware through an authenticated tunnel, while the remainder of the product continues to function when that machine is unavailable.
+CHAPTER 2: REQUIREMENT ANALYSIS
+2.1 Literature Survey
+2.1.1 Related Work
+Work related to XPLOR may be classified into four groups: recognition of floor-plan images, generation of 3D models and virtual environments from plans, automated furniture layout, and the general segmentation methods on which the project builds. Each team member surveyed five papers, and Table 6 summarises their findings.
+Floor-plan recognition. Recognition methods have progressed from hand-crafted rules to learned models. Early systems separated text from graphics, extracted thick lines as walls and decomposed the plan into rooms [20], [21]. Such systems performed adequately on the drawing style for which they had been tuned but failed on others, as demonstrated by public benchmarks such as CVC-FP [35].
+Deep neural networks have since superseded most of these rules. Dodge et al. employed a fully convolutional network (FCN) for walls and Faster R-CNN, a region-based convolutional neural network (CNN), for symbols [1]. Liu et al. detected wall junctions and solved an integer program to obtain clean vector plans [17]. Zeng et al. predicted room boundaries and room types jointly [18], and Kalervo et al. released CubiCasa5k, a dataset of 5,000 plans with Scalable Vector Graphics (SVG) annotations [8]. Lv et al. combined segmentation, detection and dimension text to reconstruct plans with scale [19], while patch-based [25] and lightweight You Only Look Once (YOLO) models [5] targeted large plans and edge devices respectively.
+Plans to 3D and VR. Two families of systems have produced 3D models from plans. CAD-based systems extruded walls from DXF drawings and enforced topological constraints [22]–[24]; they were exact but required structured input. Learning-based systems operated on images: 3DPlanNet combined learning with heuristics and constructive solid geometry (CSG) [2], Kippers et al. fused detected interiors with CityJSON building models [26], and Fréville et al. generated Unreal Engine scenes from YOLO detections [3], [4]. Generative studies [36]–[38] synthesised new layouts rather than recovering a given one.
+Furniture layout. Layout research has followed two directions: explicit design guidelines and learning from examples. Merrell et al. encoded interior-design guidelines (clearances, circulation and pairwise relations) as a cost function [27], and Yu et al. optimised arrangements through simulated annealing on relations learned from examples [28]. Paschalidou et al. learned scene synthesis with transformers on large 3D datasets [29]. XPLOR adopts the guideline-based approach in a deterministic form.
+Segmentation methods. U-Net, an encoder–decoder architecture with skip connections [6], remains a standard architecture for thin structures. DeepLabV3+ introduced atrous convolutions and a decoder [39], while ResNet backbones [40] and transformer encoders such as the Mix Transformer of SegFormer [7] provide features pretrained on ImageNet [9]. The training procedure of XPLOR additionally employs the Tversky loss [41] and decoupled weight decay (AdamW) [42].
+Table : Literature survey by team member
+S. No.
+Roll Number
+Name
+Paper Title
+Tools / Technology
+Findings
+Citation
+1
+102303472
+Rakshit Aggarwal
+Parsing floor plan images
+FCN segmentation, Faster R-CNN, OCR
+Segmented walls and rooms with high IoU on two datasets and extracted text with OCR; accuracy declined in cross-dataset evaluation.
+Dodge et al. [1]
+2
+
+
+CubiCasa5K: a dataset and an improved multi-task model for floorplan image analysis
+Multi-task CNN; 5,000 annotated plans
+Released vector labels for walls, openings and 80 room types; the model output nevertheless required substantial post-processing.
+Kalervo et al. [8]
+3
+
+
+Deep floor plan recognition using a multi-task network with room-boundary-guided attention
+VGG encoder, two decoders, attention
+Joint prediction of room boundaries and room types improved both tasks.
+Zeng et al. [18]
+4
+
+
+Residential floor plan recognition and reconstruction
+Segmentation, detection and text recognition
+Reconstructed vector plans with scale derived from dimension text.
+Lv et al. [19]
+5
+
+
+SegFormer: simple and efficient design for semantic segmentation with transformers
+Mix Transformer encoder, multilayer perceptron decoder
+A hierarchical transformer encoder achieved accurate and robust segmentation at a modest model size; it is the encoder adopted in XPLOR.
+Xie et al. [7]
+6
+102315253
+Archit Aggarwal
+Generation of 3D building models from 2D architectural plans
+DXF parsing, contour detection, extrusion
+Produced topologically correct models from CAD plans with limited manual intervention.
+Lewis and Séquin [24]
+7
+
+
+Efficient 3D building model generation from 2D floor plans
+Conversion from DXF through Extensible Markup Language (XML) to 3D; topology rules
+Produced watertight models and detected inconsistencies; required structured CAD input.
+Kashlev [23]
+8
+
+
+Creation of 3D model from 2D floor plan
+Symbol recognition on DXF; OpenGL
+Recognised approximately 93% of symbols on 60 test drawings; restricted to DXF input and simple layouts.
+Yee [22]
+9
+
+
+Raster-to-vector: revisiting floorplan transformation
+CNN junction heat maps, integer programming
+Combined junction detection with global optimisation to produce clean vector plans.
+Liu et al. [17]
+10
+
+
+CVC-FP and SGT: a new database for structural floor plan analysis and its groundtruthing tool
+Annotated database, SVG annotation tool
+Published 122 plans with structural annotations that exhibited a wide variety of drawing styles.
+de las Heras et al. [35]
+11
+102315268
+Amanya Ahuja
+Interactive furniture layout using interior design guidelines
+Guideline-based cost function, interactive sampling
+Encoded clearance, circulation and pairwise relations as costs; users rated the resulting layouts favourably.
+Merrell et al. [27]
+12
+
+
+Make it home: automatic optimization of furniture arrangement
+Simulated annealing on learned relations
+Generated realistic arrangements from example scenes; optimisation was computationally expensive and operated on one room at a time.
+Yu et al. [28]
+13
+
+
+ATISS: autoregressive transformers for indoor scene synthesis
+Transformer over unordered object sets
+Synthesised plausible layouts but required large training datasets.
+Paschalidou et al. [29]
+14
+
+
+Data-driven interior plan generation for residential buildings
+Two-stage CNN; RPLAN dataset
+Generated room layouts inside a given outline from a dataset of approximately 80,000 plans.
+Wu et al. [38]
+15
+
+
+House-GAN: relational generative adversarial networks for graph-constrained house layout generation
+Graph-constrained generative adversarial network (GAN)
+Generated layouts that respected a room adjacency graph; addressed generation rather than recognition.
+Nauata et al. [37]
+16
+102315282
+Dhruv Garg
+From floor plans to virtual reality
+OpenCV, YOLO, Unreal Engine
+Generated VR scenes rapidly; suffered from misclassifications and limited visual realism.
+Fréville et al. [4]
+17
+
+
+Object detection in floor plans for automated VR environment generation
+YOLOv5, OpenCV, Unreal Engine
+Achieved an mAP of approximately 0.53; performed well on synthetic data but poorly on real plans.
+Fréville et al. [3]
+18
+
+
+3DPlanNet: generating 3D models from 2D floor plan images using ensemble methods
+Deep learning, rule heuristics, CSG
+Reported over 95% wall accuracy on clean orthogonal plans; noisy plans required manual correction.
+Park and Kim [2]
+19
+
+
+3D model generation on architectural plan and section training through machine learning
+StyleGAN on plans and sections
+Produced high-resolution volumes that were unsuitable as accurate reconstructions.
+Zhang [36]
+20
+
+
+Automatic 3D building model generation using deep learning methods based on CityJSON and 2D floor plans
+U-Net-based segmentation, OCR, CityJSON fusion
+Achieved an IoU of approximately 0.76 and linked interior plans to city models; performance declined on complex layouts.
+Kippers et al. [26]
+21
+102315269
+Harshdeep Jakhar
+YOLO-FPR: a lightweight floor plan recognition model for adaptive scanning planning
+Lightweight YOLO with attention modules
+Reported approximately 87.7% mAP in real time on edge devices; benchmarking was limited in scope.
+Xu et al. [5]
+22
+
+
+Automatic extraction of indoor spatial information from floor plan image: a patch-based deep learning methodology
+Patch-based ResNet-50 segmentation, vectorisation
+Achieved approximately 89% precision and 86% recall on large plans; patch stitching was computationally costly.
+Kim et al. [25]
+23
+
+
+Improved automatic analysis of architectural floor plans
+Rule-based wall extraction, text separation
+Improved wall detection on clean scans but remained sensitive to drawing style.
+Ahmed et al. [20]
+24
+
+
+A system to detect rooms in architectural floor plan images
+Line detection, Hough transform
+Detected rooms from walls and doors in scanned plans using style-specific rules.
+Macé et al. [21]
+25
+
+
+Tversky loss function for image segmentation using 3D fully convolutional deep networks
+Tversky index as a loss
+Weighting false negatives above false positives improved recall on small structures; the loss is adopted in XPLOR.
+Salehi et al. [41]
+
+2.1.2 Research Gaps of Existing Literature
+A comparative reading of the surveyed work yields the six gaps listed in Section 1.3. Recognition studies report pixel-level or bounding-box scores and devote little attention to vectorisation [1], [8], [18]. Their evaluation does not assess whether the resulting plan is usable [3], [25], and robustness to photographs and unfamiliar drafting styles is rarely tested [1], [3], [35]. CAD and image inputs are handled by separate systems [2], [22]–[24]; plan-to-3D systems produce static models without a rule-checked editing loop [2]–[4], [26]; and furniture layout methods operate offline on clean room geometry [27]–[29].
+2.1.3 Detailed Problem Analysis
+The end-to-end problem was decomposed into six sub-problems, and an approach was selected for each:
+Thin, under-represented classes. Walls, doors and windows together account for less than 9% of the pixels in CubiCasa5k (walls 6.4%, doors 0.6% and windows 1.4%). Standard cross-entropy loss favours the background class; the model therefore uses class weights proportional to the square root of the inverse class frequency, together with a Tversky term that penalises missed pixels more heavily than false detections [41].
+From mask to walls. A wall mask is a thick, noisy band. Its skeleton yields centre lines, but also spurious branches, diagonal chamfers at corners and walls fragmented at every junction. A measurement on 40 test plans found 880 stored wall runs against 721 true runs, of which 191 lay on no true wall; each post-processing rule addresses one of these error types.
+Thickness and openings. Thickness measured per segment varied along a single wall (for example, 5, 9 and 29 pixels), and approximately 4% of openings did not fit the wall segment to which they were attached. Assigning one thickness per wall line, together with an exterior or interior classification, resolves both problems.
+Scale. An image carries no units. The import applies a default scale, which the user calibrates using a single known length; DXF files specify their own units.
+Validity under editing. Once editing is permitted, any path (2D, 3D, import or recommender) could invalidate the plan, for example by placing a window off its wall or a sofa within a wall. A single command layer with validation rules prevents such modifications.
+Realism within a budget. Lighting, shadows and materials must appear realistic while remaining within the draw-call and triangle budgets of standard hardware.
+2.1.4 Survey of Tools and Technologies Used
+Table 7 compares the options considered for each technical requirement and states the rationale for each choice.
+Table : Tools and technologies considered and chosen
+Need
+Options considered
+Choice and rationale
+Segmentation network
+YOLOv5 bounding boxes (proposal), U-Net ResNet-34, DeepLabV3+ ResNet-50, U-Net MiT-B3
+U-Net MiT-B3: highest mean F1 on clean and photo-like images; pixel masks represent thin walls more faithfully than bounding boxes.
+Training framework
+PyTorch, TensorFlow
+PyTorch [43] with segmentation-models-pytorch 0.5.0 [44]; serves the same weights directly.
+AI serving
+ONNX Runtime, TorchServe, FastAPI with PyTorch
+FastAPI with PyTorch: no export step and a single code path for evaluation and serving.
+Image processing
+OpenCV, scikit-image
+Both: scikit-image for skeletonisation [45] and OpenCV for contours, distance transforms and rectangles [46].
+API server
+Express, NestJS, FastAPI
+Express 5 with TypeScript: the same language as the client and the shared home package.
+Database and object-relational mapping (ORM)
+MongoDB, PostgreSQL with Prisma
+Neon PostgreSQL with Prisma [47]: relational data, JSON documents, migrations and a separate test branch.
+2D drawing
+SVG, Fabric.js, Konva
+Konva: efficient hit-testing and transformations for large numbers of shapes on a canvas.
+3D rendering
+Babylon.js, Unreal or Unity WebGL export, three.js
+three.js [48] with React Three Fiber: declarative scenes within React, a compact bundle and glTF support.
+Job queue
+Redis with BullMQ, PostgreSQL
+PostgreSQL with row locks (SKIP LOCKED): no additional service required.
+File storage
+Amazon Simple Storage Service (S3), Cloudflare R2, local disk
+Local disk in development and Cloudflare R2 in production (no data-transfer fees) behind a common storage interface.
+3D content
+Commercial asset stores, Sketchfab, Poly Haven, Kenney
+Kenney and Poly Haven (CC0) [49] and selected Sketchfab models (CC BY) [34].
+Testing
+Jest, Vitest, Cypress, Playwright, pytest
+Vitest with Supertest, React Testing Library with Mock Service Worker, Playwright and pytest.
+
+2.1.5 Summary
+XPLOR builds upon the segmentation literature [1], [6]–[8] for recognition, upon CAD extrusion [23], [24] for DXF import and upon guideline-based layout [27] for furniture placement. It differs from the surveyed systems in four respects. It evaluates the import at the plan level as well as the pixel level; it treats the output as an editable document governed by rules rather than as a static model; it accepts both images and CAD drawings into the same document; and it is a deployed, tested web product for non-expert users rather than a research prototype.
+2.3 Software Requirements Specification
+2.3.1 Introduction
+2.3.1.1 Purpose
+This SRS describes the functional and non-functional requirements of XPLOR as delivered at the end of the semester. It follows the structure of IEEE Std 830 [30] and serves as the reference for the design presented in Chapter 4 and the tests described in Section 5.4.
+2.3.1.2 Intended Audience and Reading Suggestions
+This specification is intended for the project mentor, the evaluation panel, the team members and future contributors. Evaluators may refer to Sections 2.3.2 and 2.3.4 for the product perspective, whereas developers should read Section 2.3.3 in conjunction with Chapter 4.
+2.3.1.3 Project Scope
+XPLOR is a web application that converts floor plans into editable, furnished 3D homes that users can explore interactively. Section 1.4 lists the items within and outside the scope of the project.
+2.3.2 Overall Description
+2.3.2.1 Product Perspective
+XPLOR is a new, self-contained product. It consists of a browser-based client, a main API with a database and object storage, and a separately hosted AI service. Figure 1 presents the primary actor, a homeowner, and the use cases supported by the product; the AI service acts as an external actor for image import.
+
+Figure : Use case diagram of XPLOR
+2.3.2.2 Product Features
+Table 8 lists the functional requirements (FR) of the product.
+Table : Functional requirements
+ID
+Requirement
+FR1
+Users can register with an email address and password or sign in with Google; sessions use an httpOnly cookie; users can reset their password, confirm their email address and delete their account.
+FR2
+Users can create, rename, open and delete projects; a project opens in the view in which it was last used.
+FR3
+Users can import a floor-plan image; the system detects walls, doors, windows and rooms and opens the result in the 2D editor with the image as a trace layer.
+FR4
+Users can import an ASCII DXF file, assign a role to each layer (walls, doors, windows, labels or ignore), confirm the units and obtain exact geometry.
+FR5
+Users can draw and edit straight and curved walls, doors, windows and labels, measure distances and calibrate the plan scale from a single known length.
+FR6
+Users can place, move, rotate and resize furniture in 2D and 3D, add shapes, lights and their own GLB models in 3D, and modify colours and textures.
+FR7
+Users can undo and redo every change in either view through a single shared history; work is saved automatically, and conflicting saves are detected.
+FR8
+The system rejects changes that place an opening off its wall or furniture outside the plan, or that introduce a new overlap with a wall or another item.
+FR9
+The 3D view presents realistic lighting and materials with High and Low quality settings; floor materials correspond to room types, and walls have distinct interior and exterior faces.
+FR10
+Users can navigate the home at eye level with a keyboard and mouse without passing through walls, and can switch to a dollhouse view that removes ceilings and near walls.
+FR11
+Users can request furniture suggestions for each room and add them with a single click; suggestions are placed without collisions and favour the project style.
+FR12
+Users can set a project style and restyle a room or the entire home in a single, reversible step.
+FR13
+Users can export the 3D scene as GLB; a credits page lists the author and licence of every model and texture.
+FR14
+A system status page indicates whether the backend, the tunnel and the GPU-hosted model are reachable.
+
+2.3.3 External Interface Requirements
+2.3.3.1 User Interfaces
+The client provides a landing page, sign-in and registration pages, a project dashboard and one editor page per project with a switch between the 2D and 3D views. The dashboard provides Import Floor Plan and New Project actions.
+The 2D editor comprises a toolbar (select, wall, curved wall, door, window, label, measure and calibrate), a properties panel and a furniture panel. The 3D editor additionally provides view modes (Edit, Walk and Dollhouse), a quality switch, a furniture library with a style filter, a Suggestions panel and a Restyle panel. Errors are presented as notifications, and long-running operations display their progress.
+2.3.3.2 Hardware Interfaces
+The client operates on any desktop or laptop computer that supports WebGL 2 in a current browser, with a keyboard and mouse (the navigation mode uses pointer lock). The AI service requires an NVIDIA GPU with CUDA support (tested on a Quadro P6000 with 24 GB of memory), at least 8 GB of system memory and approximately 0.4 GB of GPU memory per request; on a central processing unit (CPU) alone, it requires approximately one second per plan.
+2.3.3.3 Software Interfaces
+Client and API: Hypertext Transfer Protocol Secure (HTTPS) requests in the representational state transfer (REST) style with JSON bodies under /api, validated with Zod on both sides; files are uploaded as multipart form data.
+API and AI service: POST /process-floor-plan with a multipart image and the header Authorization: Bearer <secret>, with the response validated against detection-v1; GET /health for availability.
+API and data: PostgreSQL (Neon) through Prisma, and object storage through an interface compatible with Amazon S3, with signed links.
+External services: Resend for email, Firebase Authentication for Google sign-in and, optionally, Sentry for error tracking.
+2.3.4 Other Non-functional Requirements
+2.3.4.1 Performance Requirements
+Image detection shall require less than 0.5 s per plan on the GPU, including vectorisation (measured mean: 0.26 s on 400 test plans).
+The 3D view shall use at most 300 draw calls and 500,000 triangles on the reference three-room scene and shall render no frames while the scene is idle.
+The navigation mode shall remain interactive at 1920 × 1080 pixels; High quality is the default setting, and Low quality is the fallback for less capable hardware.
+2.3.4.2 Safety Requirements
+A failed save shall not result in data loss: the document version is verified, and an outdated save is rejected with a conflict rather than overwriting more recent work.
+Automated tests shall never use the main database; the test configuration refuses to run against it.
+If the AI model cannot be loaded, the service shall report itself as unavailable rather than return output from a fallback method.
+2.3.4.3 Security Requirements
+Passwords shall be hashed with bcrypt, and sessions shall use an httpOnly, SameSite cookie with a sliding seven-day lifetime that is revoked upon logout.
+Cross-site request forgery (CSRF) shall be prevented by SameSite cookies and an Origin check on every state-changing request.
+Every project route shall verify ownership, and uploaded files shall remain private and be served through short-lived signed links.
+Authentication and computationally expensive endpoints shall be rate-limited, and security events shall be recorded in an audit log that is purged after 90 days.
+The AI service shall verify its shared secret before reading the upload, limit the upload size, expose no network port (tunnel only) and run as a non-root user with read-only model weights.
+2.4 Cost Analysis
+The project was designed to operate at low cost. Table 9 lists the costs incurred or anticipated; all software used is open source or available on a free tier. The hosting figures are estimates for a small public beta.
+Table : Cost analysis (estimated)
+Item
+Option used
+Cost
+GPU workstation (training and inference)
+Team-managed workstation with an NVIDIA Quadro P6000
+No purchase (existing hardware)
+Electricity for training
+Three model training runs of approximately 4 h at approximately 300 W
+Approximately 4 kWh (negligible)
+Training data
+CubiCasa5k (CC BY-NC 4.0)
+Free (non-commercial)
+Software and libraries
+PyTorch, React, three.js, Express, Prisma, Playwright and others
+Free (open source)
+Database
+Neon PostgreSQL, free tier
+USD 0 per month
+Object storage
+Cloudflare R2 (10 GB free, no data-transfer fees)
+USD 0 per month during the beta
+API hosting
+Managed container host
+USD 0–20 per month
+Client hosting
+Static host with a content delivery network (CDN)
+USD 0 per month
+AI service exposure
+Cloudflare Tunnel
+USD 0 per month
+Email
+Resend, free tier
+USD 0 per month
+3D content
+Kenney and Poly Haven (CC0); Sketchfab (CC BY)
+Free with attribution
+Domain name
+[to be decided by the team]
+Approximately USD 10–15 per year
+Total operating cost
+
+Approximately USD 0–25 per month
+
+2.5 Risk Analysis
+Table 10 lists the principal risks identified during the project, together with their estimated likelihood and impact and the mitigation adopted for each.
+Table : Risk analysis
+Risk
+Likelihood
+Impact
+Mitigation
+GPU workstation unavailable during use
+Medium
+Medium
+The remainder of the application continues to function; image import reports that it is temporarily unavailable; manual drawing and DXF import do not require the GPU.
+Model errors on real photographs or unfamiliar plan styles
+High
+Medium
+Photograph augmentation during training; the trace layer and editors allow users to correct walls; an evaluation on real photographs is planned.
+Non-commercial licence of the training data
+Certain
+High for commercial use
+The model is treated as non-commercial; retraining on commercially licensed data is required before any commercial use.
+Exposure of secrets (API keys and tokens)
+Medium
+High
+Environment files are never committed to version control; every key is rotated before launch; secrets are stored only in hosting dashboards.
+Damage to the main database by tests or migrations
+Low
+High
+A separate test branch protected by a guard; migrations are reviewed and applied through a single command after approval.
+Inadequate 3D performance on low-end laptops
+Medium
+Medium
+Draw-call and triangle budgets verified in end-to-end tests; a Low quality mode; frames rendered only on change.
+Missing CC BY attribution
+Low
+Medium
+Author, licence and source address stored for each item; the credits page is generated from the catalogue.
+Scope expansion before the deadline
+High
+Medium
+Minimum and stretch scope defined for each workstream; scope limits agreed in the product plan.
+Changes to third-party free tiers
+Low
+Medium
+Docker images and S3-compatible storage permit a change of hosting provider without code changes.
+
+CHAPTER 3: METHODOLOGY ADOPTED
+3.1 Investigative Techniques
+Investigative technique involved: EXPERIMENTAL.
+XPLOR is a deep-learning project whose central research question was addressed through structured experiments with controls, independent variables and dependent variables. The question concerned the accuracy with which a floor-plan image can be converted into an editable home model. This structure corresponds to the definition of the experimental technique: a controlled investigation designed to test hypotheses.
+Two fixed reference detectors served as controls on the same 400 held-out test plans. An OpenCV heuristic represented the classical approach, and an “oracle” that vectorised the ground-truth mask represented an ideal model. The independent variables were the network architecture (U-Net with ResNet-34, DeepLabV3+ with ResNet-50 and U-Net with MiT-B3), the input condition (clean scan or simulated smartphone photograph) and each post-processing parameter (spur length, chamfer length, axis-snap angle and thickness mode).
+The dependent variables were computed by an evaluation script. For segmentation, these were per-class F1 and IoU. For the import, they were plan-level measures: wall F1, the proportion of plans with a wall count within 15% of the ground truth, the number of plans with at least twice the true count, closed rooms, wall-centre F1, thickness spread and openings that fit their wall. The expected effect of each change was documented before the change was made and was then tested against these measures.
+The experiments followed a fixed protocol. The official CubiCasa5k split (4,200 training, 400 validation and 400 test plans) was retained throughout. All architectures were trained with identical augmentation, loss function, schedule and input size, and the final model was selected on the validation set according to its mean F1 on simulated photographs. Post-processing rules were tuned on the validation split and only subsequently reported on the test split; consequently, no design decision was informed by the test results.
+Each evaluation run recorded the hash of the plan list, the hash of the model weights, the device, the library versions and a hash of the output of each detector. Where a change was intended to preserve behaviour, an unchanged output hash confirmed that it did so.
+The same approach was applied beyond the model. For realism, a fixed three-room scene and a fixed camera path established a baseline of frame rate, draw calls and triangle count, against which each lighting or material change was measured; screenshot baselines with a tolerance detected unintended visual changes. For navigation and furniture placement, unit tests used constructed rooms with known correct outcomes, for example that a body of radius 0.25 m must pass through a door 0.7 m wide. Rules that did not improve the measured outcome were removed: a line-alignment rule, for instance, reduced wall F1 by 0.007 on the validation set without other benefit and was therefore discarded.
+3.2 Proposed Solution
+The solution is a pipeline of seven stages, each with a defined input and output contract. Section 5.3 describes the algorithms of each stage in detail.
+Segmentation. The plan image is letterboxed to 512 × 512 pixels on a white canvas and passed through the U-Net MiT-B3 network, which outputs scores for five classes; the most probable class for each pixel is mapped back to the original resolution.
+Vectorisation. Wall, door and window pixels are combined into a single structure mask, which is skeletonised and traced into a graph; paths are simplified with the Douglas–Peucker algorithm; doors and windows are converted into openings from their minimum-area rectangles; and room regions are converted into polygons.
+Geometric post-processing. Graph rules remove spurious branches and fragments, square or collapse corner chamfers, merge collinear segments and snap walls that are nearly horizontal or vertical to the principal axes. Thickness is then measured from the distance transform, classified as exterior or interior and made uniform along each wall line.
+Bridge to the home document. The API joins wall endpoints that nearly meet, splits walls at T-junctions, attaches each opening to its corresponding wall and fits its width, and converts pixel coordinates to metres to create the home-v1 document.
+Editing. The 2D and 3D editors apply validated commands from @xplor/home; rooms, conflicts and the 3D scene are derived from the document and are never stored.
+3D realism and walkthrough. The scene builder constructs walls with openings, floors, ceilings, door and window models and PBR materials; the navigation logic moves a body using a collide-and-slide method against walls, doors and furniture.
+Furnishing. The recommender determines which items each room lacks according to its type and places each item at the first collision-free candidate position; restyling replaces items with items of the same role in another style, as a single command.
+DXF files enter the pipeline at stage 4 through a server-side parser that pairs the two face lines of each wall into a centre line with a measured thickness. CAD and image inputs therefore share all subsequent stages.
+3.3 Work Breakdown Structure
+Figure 2 presents the work breakdown structure, which divides the project into six work packages. Figure 3 presents the schedule as executed from March to December 2026, and Table 11 summarises the outcome of each phase. Work before August (requirements, dataset preparation and model experiments) followed the proposal plan; dates from August onward are drawn from the project’s status reports and plans.
+
+Figure : Work breakdown structure
+
+Figure : Project schedule, March to December 2026
+Table : Development phases and outcomes
+Phase
+Period
+Outcome
+Requirements and proposal
+March–April 2026
+Proposal, literature survey and objectives approved by the mentor.
+Dataset and model
+April–September 2026
+CubiCasa5k converted to five-class masks; three architectures trained and compared; MiT-B3 U-Net selected.
+Deterministic core (Phases 0–2)
+August 2026
+Portable configuration, Docker and CI, data contracts and a deterministic drawing-to-3D converter.
+Image import (Phases 3 and 3b)
+September–October 2026
+Upload, detection and 2D editor with trace layer and calibration; trained model integrated and evaluated; tunnel hosting.
+Interface and editor features (Phases 4–5)
+October 2026
+Notifications, design tokens, metric units and measurement, multiple selection, copy and paste, and gizmo modes.
+Suggestion engine (Phase 6)
+November 2026
+Structured 3D saves, a 120-item catalogue and a rule-based recommender with collision-free placement.
+Foundations F1–F9
+November 2026
+Validation, error handling and logging, tests, job queue, private storage, cookie-based sessions, runtime safety, AI service checks and a single home document.
+P1: accurate import
+29 November 2026
+Plan-level evaluation, wall post-processing, thickness classes, opening fitting and DXF import.
+P2: realism; P3: walkthrough
+30 November 2026
+Environment lighting, AO, PBR materials, ceilings, and door and window models; navigation and dollhouse modes.
+P5: catalogue and styles
+1–3 December 2026
+Asset pipeline, 95 realistic items, styles, style-aware suggestions and restyling.
+
+3.4 Tools and Technologies Used
+Table 12 lists the tools and technologies used in each layer of the system.
+Table : Tools and technologies used
+Layer
+Technology (version)
+Purpose
+Model training
+Python 3.12, PyTorch 2 (CUDA 12.6 build), segmentation-models-pytorch 0.5.0, timm
+Training and inference of the segmentation network
+AI service
+FastAPI, Uvicorn, OpenCV, scikit-image, NumPy, Pydantic, uv
+Serving, vectorisation, validation and environment management
+Client
+React 19, TypeScript (strict mode), Vite 8, Tailwind CSS
+Single-page web application
+2D editor
+Konva 10 and react-konva
+Canvas drawing and hit-testing
+3D editor
+three.js 0.184, React Three Fiber 9, drei, postprocessing (N8AO)
+Rendering, controls and AO
+Shared domain
+@xplor/home (TypeScript)
+Home document, commands, rooms and navigation logic
+Server
+Node.js 22, Express 5, Zod, pino, tsx
+API, validation and structured logging
+Data
+PostgreSQL (Neon), Prisma 6
+Persistence, migrations and test branch
+Storage
+Local disk and Cloudflare R2 (S3 interface)
+Private uploads and the furniture catalogue
+Assets
+glTF-Transform, KTX2 (Khronos Texture 2.0) textures, Draco, meshopt
+Model compression and validation pipeline
+Authentication and email
+bcrypt, Firebase Authentication (Google), Resend
+Password hashing, Google sign-in and account email
+Testing
+Vitest, Supertest, React Testing Library, Mock Service Worker, Playwright, pytest, ruff, mypy
+Unit, integration, end-to-end, visual and performance tests
+Development operations
+Docker, Docker Compose, GitHub Actions, Cloudflare Tunnel (cloudflared)
+Containerisation, CI and exposure of the AI service
+Design and documentation
+Figma, Markdown, matplotlib
+Interface design, documentation and report figures
+
+CHAPTER 4: DESIGN SPECIFICATIONS
+4.1 System Architecture
+The system comprises three deployable components and one shared library, as illustrated by the component diagram in Figure 4. The client executes entirely in the browser and contains a dashboard, a 2D editor and a 3D editor, all of which modify the home exclusively through the commands of the shared @xplor/home package. The main API manages user accounts, projects, background jobs, imports and the furniture services; it stores structured data in PostgreSQL and files in object storage. The AI service runs on the GPU workstation and is accessible only through an authenticated Cloudflare Tunnel.
+
+Figure : Component diagram of the XPLOR architecture
+Five design principles govern the architecture, each of which eliminated a class of defects identified earlier in the project:
+A single stored document per project. Earlier versions stored a 2D canvas and a separate 3D scene, which became inconsistent over time. Since workstream F9, each project is represented by a single home-v1 document in metres, and the 2D plan and 3D scene are derived views.
+Contracts at every boundary. The three services share four JSON Schemas (home-v1, scene-v1, canvas-v2 and detection-v1). TypeScript types are generated from these schemas, and a CI step fails if the types diverge from them.
+Centralised rules. The function applyHomeCommand in @xplor/home is the only function permitted to modify a home. It requires that openings lie on a wall, that furniture remains within the plan, that a change introduces no new conflict and that wall edits leave no furniture stranded.
+Replaceable probabilistic components. The detector and the recommender are accessed through interfaces (detection-v1 and a Recommender type), so that an improved model can replace either without downstream changes.
+Independence from the GPU workstation. Only image import depends on the AI service, and the readiness check of the API never invokes it.
+4.2 Design Level Diagrams
+4.2.1 Data Model
+Figure 5 presents the principal database tables and their relationships. A User owns many Projects. Each project stores its home-v1 document as JSON, together with a document version used for optimistic concurrency control: a save that carries an outdated version is rejected with the error 409 DOCUMENT_CONFLICT.
+The remaining tables support background processing, the catalogue and security. Jobs record background tasks such as an image import, with a status, an attempt count and a lock expiry, so that a job held by a failed worker is reclaimed. Assets hold the furniture catalogue, with style, author, licence and source recorded in their metadata. AuthToken stores hashed single-use tokens for email confirmation and password reset, and AuditLog records security events.
+
+Figure : Entity–relationship diagram of the main tables
+4.2.2 Home Document and Command Layer
+A home-v1 document contains levels, and each level contains walls, openings, items and labels, together with a project style. Walls have a start point, an end point, a thickness and an optional curvature and height. Openings (doors and windows) reference a wall and store their position along it, together with their width, height and sill height. Items (furniture, shapes, lights and imported models) store their position, rotation, dimensions and appearance.
+Rooms are not stored. They are identified as closed loops of walls and named from the labels they contain. Table 13 summarises the layers of this design and the components that use each layer.
+Table : Layers of the home document design
+Layer
+Contents
+Consumers
+Contract
+home-v1.schema.json (JSON Schema 2020-12)
+Client, server and migration scripts
+Commands
+addWalls, updateWall, addOpenings, addItems, moveObjects, transformItem, removeObjects, rescalePlan, setStyle, batch and others, each validated
+Both editors, the importers, the recommender and the restyle planner
+Rules
+Openings on walls, items within the plan, no new conflicts and no stranded furniture
+applyHomeCommand (single entry point)
+History
+Undo and redo stacks of commands with their inverses
+Both editors (one shared history)
+Derivations
+Rooms, room names and types, conflicts, surfaces, scene-v1 and navigation obstacles
+2D rendering, 3D builder and navigation mode
+
+4.2.3 Behaviour of an Image Import
+Figure 6 presents the sequence of messages exchanged during an image import. The browser uploads the image, and the API stores it privately, creates a pending job and responds immediately. A worker claims the job with a row lock (SKIP LOCKED), which ensures that no two workers process the same job. The worker transmits the image to the AI service together with the shared secret, validates the returned detection-v1 document, executes the bridge and stores the resulting home document. In the meantime, the browser polls the job status and opens the editor once the job has completed.
+Failures are handled without loss of the user’s work. If the AI service is unreachable, the job is retried with increasing delays and ultimately fails with an informative message. The editor nevertheless opens with the image as a trace layer, enabling the user to trace the plan manually.
+
+Figure : Sequence diagram of an image import
+4.3 User Interface Diagrams
+The user interface was designed in Figma and implemented with shared components (buttons, dialogs, form fields and notifications) based on a common set of design tokens. The principal screens are the dashboard (Figure 7), the 2D editor (Figure 8) and the 3D editor (Figure 9). The 2D and 3D editors are two views of a single editor page with a switch in the top bar, allowing the user to move between them without saving or converting data.
+[Insert screenshot: Dashboard with project cards and the Import Floor Plan and New Project buttons]
+Figure : Dashboard
+[Insert screenshot: 2D editor with the toolbar, an imported plan with its trace layer and the properties panel]
+Figure : 2D editor with an imported plan
+[Insert screenshot: 3D editor in Edit mode with the furniture library and the Suggestions and Restyle panels]
+Figure : 3D editor
+CHAPTER 5: IMPLEMENTATION AND EXPERIMENTAL RESULTS
+5.1 Experimental Setup
+All training, evaluation and development were conducted on a single workstation, whereas the deployed client and API are hosted in the cloud. Table 14 lists the experimental setup, and Table 15 lists the training configuration of the selected model.
+Table : Experimental setup
+Component
+Specification
+GPU
+NVIDIA Quadro P6000 with 24 GB of memory (Pascal architecture, compute capability 6.1)
+Operating system
+Windows 10, with Docker Desktop for containers
+Deep learning stack
+Python 3.12, PyTorch (CUDA 12.6 build), segmentation-models-pytorch 0.5.0 and timm 1.0
+Evaluation
+Ai-service/eval/evaluate.py over the 400-plan test split; import scored through server/scripts/evalImport.ts
+Browser tests
+Playwright with the installed Chrome browser (headless for end-to-end tests, visible on the real GPU for frame-rate runs) at 1920 × 1080 pixels
+Databases
+Neon PostgreSQL with a main branch and a separate test branch for all automated tests
+
+Table : Training configuration of the MiT-B3 U-Net
+Setting
+Value
+Architecture
+U-Net decoder on a MiT-B3 encoder; five output classes; 47.4 million parameters
+Initialisation
+MiT-B3 encoder pretrained on ImageNet [9]
+Input
+512 × 512 pixel letterbox on a white canvas; ImageNet normalisation inside the model
+Loss
+Cross-entropy with square-root inverse-frequency class weights, plus the Tversky loss (α = 0.3, β = 0.7) [41]
+Optimiser
+AdamW [42]: learning rate 4 × 10⁻⁴ for the decoder and 1 × 10⁻⁴ for the encoder; weight decay 1 × 10⁻⁴
+Schedule
+One warm-up epoch followed by cosine decay; 30 epochs; batch size 12; mixed precision
+Augmentation
+Simulated smartphone photograph with probability 0.9 (perspective distortion, rotation, uneven illumination, shadows, blur, noise and compression artefacts)
+Model selection
+Epoch with the highest validation mean F1 on simulated photographs (epoch 28 of 30)
+Training time
+3 h 57 min on the Quadro P6000
+
+5.2 Experimental Analysis
+5.2.1 Data
+Source. The model was trained on CubiCasa5k [8], a set of 5,000 residential floor plans with SVG annotations of walls, doors, windows and rooms, using the official split of 4,200 training, 400 validation and 400 test plans. This dataset was preferred over CVC-FP [35] and R2V [17] on account of its size, its vector annotations (required for plan-level evaluation) and the diversity of its drawing styles.
+Cleaning and preparation. Each SVG annotation was converted into a five-class mask: background, wall, door, window and room, with all room types merged into one class. Each image and mask was cropped to the drawn content with a 4% margin and resized so that the longer side did not exceed 1,024 pixels, and plans whose annotations could not be parsed were excluded. Text, dimension lines and the area outside the building were assigned to the background class.
+For the plan-level evaluation, the original SVG polygons were mapped into the same cropped coordinates. This mapping provided ground-truth wall runs, opening widths, exterior flags and room polygons for every test plan. Table 16 shows the share of pixels in each class.
+Table : Classes and their share of pixels in the validation data
+Identifier
+Class
+Share of pixels
+Note
+0
+Background
+44.5%
+Exterior of the building, text and margins
+1
+Wall
+6.4%
+Thin, long structures
+2
+Door
+0.6%
+Rarest class; small regions
+3
+Window
+1.4%
+Thin regions inside walls
+4
+Room
+47.1%
+Floor area inside the building
+
+Feature extraction. The model uses no hand-crafted features. The MiT-B3 encoder extracts features at four scales (from 1/4 to 1/32 of the input resolution), and the U-Net decoder fuses them through skip connections to restore full resolution. The class imbalance shown in Table 16 is addressed in the loss function rather than through resampling, so that the model is exposed to plans in their natural class proportions.
+Augmentation. A camera simulation was applied to 90% of training images to improve robustness to photographs of printed plans. It combined a random perspective warp and rotation, a smooth illumination gradient, soft shadows, Gaussian blur, sensor noise and JPEG compression. For testing, the same simulation with a fixed random seed (123) generated a photo-like copy of the test set, ensuring that every model was evaluated on identical distortions.
+5.2.2 Performance Parameters
+Two families of measures were employed: segmentation measures computed on pixels and import measures computed on the plan delivered to the user. In the definitions below, TP, FP and FN denote true positives, false positives and false negatives.
+Precision, recall and F1 per class: P = TP / (TP + FP), R = TP / (TP + FN) and F1 = 2PR / (P + R). Mean F1 averages the five classes.
+IoU: TP / (TP + FP + FN) for each class, averaged over the classes as mean IoU.
+Wall runs within 15%: the proportion of plans whose number of stored wall runs (complete straight walls) lies within ±15% of the true number; plans at 2× or more denotes the number of plans with at least twice the true number.
+Wall-centre F1: F1 of stored wall centre lines matched to true centre lines by distance and angle.
+Thickness spread: the variation of thickness along a single wall line, where lower values indicate more uniform walls; exterior correct: the proportion of wall length whose exterior or interior classification matches the annotation.
+Rooms closed: the proportion of true rooms enclosed by a loop of stored walls, such that a floor is generated in 3D; rooms matched: the proportion of stored rooms that overlap a true room.
+Openings not fitting: the proportion of doors and windows that are wider than the wall segment on which they are placed.
+Rendering measures: median frames per second (fps) and 95th-percentile frame time over a fixed 10 s camera path, together with draw calls, triangles and frames drawn while idle.
+5.3 Working of the Project
+5.3.1 Procedural Workflow
+Figure 10 presents the procedural workflow from an uploaded plan to a walkthrough. The following paragraphs describe its six stages.
+
+Figure : Procedural workflow of a plan import
+Stage 1: upload. On the dashboard, the user selects Import Floor Plan and chooses a PNG or JPEG image or a DXF file. The server verifies the file type from its content as well as its name, enforces a size limit and stores the file privately. For a DXF file, the server first returns a summary of its layers, with a suggested role for each layer and the detected units, which the user confirms or amends in a dialog.
+Stage 2: job. For an image, the API creates an import job and responds immediately. A worker in the API process claims pending jobs from PostgreSQL with a row lock, ensuring that each job is executed exactly once even when several workers are active. A failed attempt is retried with increasing delays before the job terminates with an error code intelligible to the user.
+Stage 3: segmentation and vectorisation. The worker transmits the image to the AI service together with the shared secret. The service verifies the secret before reading the request body, executes the network on the GPU (approximately 81 ms including pre- and post-processing) and vectorises the mask into walls, openings and rooms (Algorithms 1–3). Both sides validate the response against the detection-v1 schema.
+Stage 4: bridge. The API joins wall endpoints to their neighbours, splits walls at T-junctions, attaches each opening to its nearest wall and fits its width (Algorithm 4). It then converts pixel coordinates to metres at the default scale and writes the home-v1 document. The DXF path enters the pipeline at this stage with exact geometry (Algorithm 5).
+Stage 5: editing. The editor opens in 2D with the original image as a semi-transparent trace layer. The user corrects any model errors, calibrates the scale by drawing a line of known length and places furniture. Every action is a command validated against the rules (Algorithm 6) and saved automatically.
+Stage 6: 3D view, furnishing and walkthrough. The 3D view is constructed from the document: walls with openings and distinct interior and exterior faces, floors according to room type, ceilings, door and window models, environment lighting, soft sun shadows and AO. The user may request suggestions for each room (Algorithm 8), restyle the home, and select Walk through to explore it at eye level (Algorithm 7) or switch to the dollhouse view.
+5.3.2 Algorithmic Approaches Used
+This section presents the eight main algorithms in pseudocode, in the order in which they act on a plan.
+Algorithm 1: Inference with letterboxing
+As the network was trained at 512 × 512 pixels, each plan is fitted into that square without distortion, and the prediction is mapped back to the original resolution.
+function SEGMENT(image I of size H x W):
+    s <- 512 / max(H, W)
+    J <- resize(I, round(W*s), round(H*s), INTER_AREA)
+    C <- white 512x512 canvas; paste J centred at offset (ox, oy)
+    x <- RGB(C) / 255                      # normalisation is inside the model
+    logits <- MODEL(x)  under float16 autocast on the GPU
+    M <- argmax over classes of logits     # 512x512 class identifiers
+    M <- crop M to the pasted region; resize to W x H (nearest neighbour)
+    return M
+Algorithm 2: Mask to vectors
+Doors and windows are merged into the wall structure before thinning, so that walls are not fragmented at every opening; the openings are subsequently cut out in 3D.
+function VECTORISE(M):
+    S <- (M == WALL) or (M == DOOR) or (M == WINDOW)
+    K <- skeletonize(S)                    # 1-pixel centre lines [10], [45]
+    G <- trace K into a graph: nodes at junctions and free ends,
+         edges = pixel paths between nodes
+    for each edge e in G:
+        replace e by Douglas-Peucker(e.path, eps) segments [11]
+    G <- CLEAN_WALLS(G, config)            # Algorithm 3
+    t <- 2 * distanceTransform(S) sampled along each segment
+    G <- CLASSIFY_AND_EVEN_THICKNESS(G, t, M)
+    openings <- for each connected region of DOOR (WINDOW) pixels:
+                  r <- minAreaRect(region); (centre(r), longSide(r))
+    rooms <- for each connected region of ROOM pixels: simplified polygon
+    return detection-v1 {walls, doors, windows, rooms}
+All size thresholds are expressed relative to the median wall thickness of the plan, so that the same procedure applies equally to a small scan and to a large photograph.
+Algorithm 3: Wall post-processing and thickness classification
+Each post-processing rule was introduced to eliminate one measured error type (Section 2.1.3) and was retained only if it improved the validation results. The chamfer rule is the most significant: skeletonisation truncates outer corners at 45°, and the resulting short diagonal must be removed without merging two parallel, offset walls.
+function CLEAN_WALLS(G, cfg):            # lengths in multiples of median thickness
+    remove spurs (free-ended edges shorter than spur_len = 1.5)
+    remove isolated fragments shorter than min_isolated_len = 3.0
+    for each short diagonal edge d (length < chamfer_len = 2.0):
+        if both ends carry walls of a shared direction: square the jog
+        else if a long diagonal wall meets d: keep d
+        else: collapse d to the intersection of its neighbours
+    join collinear edges at degree-2 nodes (angle < 5 degrees)
+    if >= 60% of wall length is axis-aligned:
+        snap edges within 8 degrees of an axis exactly to it
+    return G
+ 
+function CLASSIFY_AND_EVEN_THICKNESS(G, t, M):
+    outside <- background flood-filled from the image border
+    for each wall piece w:
+        faces_out <- probe points 1.25 x thickness beyond both faces reach outside
+    split thicknesses into two groups (length-weighted 2-means)
+    w.exterior <- faces_out(w) or (groups differ by >= 1.5x and w in thick group)
+    for each straight wall line L and class c:
+        set every piece of L with class c to the length-weighted mean thickness
+Algorithm 4: Bridge (join, split and fit openings)
+The bridge closes the small gaps that detection leaves at corners and junctions and places each opening on a wall segment of sufficient length to accommodate it.
+function BRIDGE(walls, openings, pxPerMetre):
+    for each endpoint p of wall i:
+        q <- nearest intersection of wall i's line with another wall j's line
+             such that dist(p, j) < 20 px and angle(i, j) > 15 degrees
+        if q exists: move p to q          # closes L-corners and T-junctions
+    split every wall at endpoints of other walls lying strictly inside it
+    for each opening o:
+        w <- nearest wall; candidates <- w and pieces of the same wall line
+        if o fits on some candidate: move it onto the one needing the least shift
+        else: put it on the candidate it overlaps most, shrunk to that piece
+    convert all coordinates to metres; build home-v1 with legacyToHome
+Intersections are computed from the original segments, symmetrically for each pair, and rounded. Two walls that meet therefore receive identical endpoints, which enables room detection to close the loop.
+Algorithm 5: DXF walls from face pairs
+CAD drawings typically represent a wall by its two faces. The importer pairs these faces into a single centre line and measures the wall thickness.
+function DXF_WALLS(lines on wall layers, units):
+    convert to metres using $INSUNITS (or the units the user confirmed)
+    for each pair (a, b) of lines parallel within 2 degrees, overlapping >= 0.1 m:
+        if 0.05 m <= distance(a, b) <= 0.6 m: candidate pair, cost = distance
+    greedily accept the closest pairs, each line used once
+    for each accepted pair: centre line over the shared extent,
+                            thickness = distance (rounded to 0.1 mm)
+    unpaired lines: thickness 0.25 m on the outer boundary, else 0.12 m
+    door and window blocks (INSERT) -> openings; fill the gaps they leave
+    TEXT and MTEXT inside rooms -> labels (room names)
+Algorithm 6: Applying a command with the home rules
+Every modification to a home, irrespective of its source, passes through this function.
+function APPLY(home, command):
+    next <- command.apply(clone(home))
+    if an opening of next is not on its wall: reject
+    if an item of next lies outside the plan area: shift it inside or reject
+    before <- conflicts(home);  after <- conflicts(next)
+    if after contains a conflict not in before: reject   # no NEW conflict
+    if a wall change leaves furniture stranded: reject
+    push inverse(command) on the undo stack; clear redo
+    return next
+A batch command, used by the recommender and the restyle planner, applies several commands and is accepted or rejected as a whole; it therefore constitutes a single undo step.
+Algorithm 7: Collide-and-slide navigation
+The user’s body is modelled as a circle of radius 0.25 m on the plan, with an eye height of 1.6 m and a walking speed of 1.4 m/s (2.8 m/s with the Shift key) [50].
+obstacles <- wall pieces (door gaps open), open door leaves,
+             non-flat furniture, as convex footprints
+function MOVE(from, delta, r = 0.25):
+    steps <- max(1, ceil(|delta| / (r / 2)))   # never jump through a thin wall
+    at <- from
+    repeat steps times:
+        at <- RESOLVE(at + delta / steps, r)
+    return at
+function RESOLVE(p, r):
+    repeat up to 4 passes while p moved:
+        for each obstacle polygon Q:
+            if p inside Q: push p out along the nearest edge normal by r - d
+            else if dist(p, Q) < r: push p away from the closest point
+    return p
+Each correction acts along the surface normal of the obstacle, which removes the component of motion directed into a wall while preserving the component parallel to it. This produces the sliding collision response that is conventional in interactive 3D applications.
+Algorithm 8: Furniture suggestion and placement
+The recommender fills the missing roles of a room in a fixed order and places each item at the first unobstructed position.
+function SUGGEST(home, room):
+    kit <- ordered roles for room.type (e.g. living: sofa, coffee table, TV stand)
+    missing <- roles in kit not filled by items already in the room
+    for each role in missing (in kit order):
+        item <- catalogue item for role, preferring the project style
+        for each candidate position of the role's mode in a fixed order
+            (against a wall, in front of an anchor, beside, above, centre):
+            box <- item footprint at the position, facing the role's direction
+            if box inside room (wall margin) and no collision
+               (separating-axis test, 5 cm clearance, doorways kept clear):
+                place item; add box to obstacles; break
+    return suggestions with positions
+The procedure is deterministic: a given scene always yields the same suggestions. Restyling relies on the same roles: each catalogue item is replaced by the item of the target style with the same role that is closest in width and depth, at the same position (or with the same back edge for items placed against a wall). Every substitution is validated with APPLY, and the complete restyle forms a single batch command.
+5.3.3 Project Deployment
+Figure 11 presents the deployment of the system. A static host with a CDN serves the React build. The API runs as a Docker container on a managed host; it connects to Neon PostgreSQL over Transport Layer Security (TLS) and to Cloudflare R2 for file storage, and browsers retrieve private files through short-lived signed addresses.
+The AI service runs in Docker on the GPU workstation, alongside a cloudflared container that maintains the tunnel. The tunnel is outbound only, the AI container exposes no network port and every request must carry the shared secret. A System status page in the dashboard indicates whether the backend, the tunnel and the model are reachable.
+
+Figure : Deployment diagram
+[Add the public address of the deployed site here once deployment is complete.]
+5.3.4 System Screenshots
+The screenshots illustrate the principal steps of the workflow on a sample plan. Figure 12 presents an imported plan in the 2D editor, and Figure 13 presents the layer dialog of a DXF import. Figure 14 presents the furnished home in the 3D view, Figure 15 the first-person navigation mode and Figure 16 the dollhouse view. Figure 17 presents the Suggestions panel and a restyle report.
+[Insert screenshot: Import Floor Plan dialog and the detected plan opened in the 2D editor]
+Figure : Imported plan in the 2D editor with the trace layer
+[Insert screenshot: DXF layer dialog with a role per layer, the units and the plan size]
+Figure : DXF import: selection of layer roles and units
+[Insert screenshot: 3D view of the furnished home at High quality]
+Figure : Furnished home in the 3D view
+[Insert screenshot: Navigation mode at eye level inside the living room]
+Figure : First-person navigation mode
+[Insert screenshot: Dollhouse view with ceilings and near walls removed]
+Figure : Dollhouse view
+[Insert screenshot: Suggestions panel and a restyle report]
+Figure : Furniture suggestions and restyling
+5.4 Testing Process
+5.4.1 Test Plan
+Testing followed a layered plan documented in the development guidelines. Unit tests cover pure logic such as geometry, commands and vectorisation rules. Integration tests cover API behaviour against a dedicated PostgreSQL test branch, and Playwright end-to-end tests cover user journeys in a real browser against a simulated AI service.
+Two further layers safeguard the 3D view: screenshot baselines protect its appearance, while budgets in the end-to-end suite, together with a separate frame-rate run on the GPU, protect its performance. CI enforces minimum coverage thresholds, which may only be raised. Every workstream concluded with all suites passing and the results recorded.
+5.4.2 Features to be Tested
+The test plan covered the following features:
+authentication, sessions, CSRF protection, rate limits and account deletion;
+project ownership and document saving with conflict detection;
+image import (job queue, AI service contract and bridge) and DXF import;
+home rules (openings on walls, items inside the plan, no new conflicts) and undo and redo;
+2D editor tools, 3D editor gizmos and shortcuts, and furniture in both views;
+realism, collision handling in the navigation mode, the dollhouse view, styles, suggestions and restyling; and
+AI service authentication, request limits, vectorisation rules and behaviour when the model is unavailable.
+5.4.3 Test Strategy
+The strategy follows the test pyramid: a large number of unit tests, fewer integration tests and a small number of end-to-end journeys. Tests are written alongside the code they verify, and any defect discovered manually is first reproduced by a failing test.
+Tests that require a database run only against the Neon test branch, and the test configuration refuses to start if its database is the main one. Server integration tests and end-to-end tests share that branch and are therefore never executed concurrently. CI on GitHub Actions runs type checks, linting, formatting, tests and coverage for the shared package, the client, the server and the AI service; for the server, it additionally verifies that the migrations match the schema and that the generated contract types match the schemas.
+5.4.4 Test Techniques
+Five test techniques were employed:
+Black-box testing of API endpoints through HTTP (Supertest) and of user journeys through the browser (Playwright), checking only inputs and outputs.
+White-box testing of each post-processing rule, joining case and collision case, with branch coverage measured.
+Boundary-value analysis, for example a door of the minimum width that admits the user’s body, a file at the size limit, a DXF wall layer at the 10,000-line limit and requests at exactly the rate limit.
+Regression testing with evaluation output hashes, screenshot baselines (no pixel difference allowed in two consecutive runs) and fixed draw-call and triangle limits.
+Fault injection with a simulated AI service that was unavailable, slow or returned invalid data, an expired job lock and an outdated document version.
+5.4.5 Test Cases
+Table 17 lists 16 representative test cases drawn from the automated suites, with their inputs and expected results.
+Table : Representative test cases
+ID
+Test case
+Input
+Expected result
+Result
+TC1
+Registration and sign-in
+New email address and valid password
+httpOnly session cookie set; /me returns the user
+Pass
+TC2
+Cross-site request
+POST request with a foreign Origin header
+Request refused
+Pass
+TC3
+Rate limit
+Requests above the sign-in limit
+429 RATE_LIMITED with a Retry-After header
+Pass
+TC4
+Ownership
+User B opens a project of user A
+Not found; no data disclosed
+Pass
+TC5
+Save conflict
+Save with an old document version
+409 DOCUMENT_CONFLICT; stored document unchanged
+Pass
+TC6
+Image import
+Plan image and simulated AI service
+Job completes; editor opens with walls and trace layer
+Pass
+TC7
+AI service without secret
+Request without a Bearer token
+401; upload not read
+Pass
+TC8
+Missing model
+AI service started without weights
+/health returns 503 with the reason; no fallback output
+Pass
+TC9
+DXF import into a non-empty project
+Valid DXF file; project with walls
+409 PROJECT_NOT_EMPTY
+Pass
+TC10
+Binary DXF file
+Binary DXF file
+422 with a clear message
+Pass
+TC11
+Furniture inside a wall
+Sofa moved into a wall
+Command rejected; no change; nothing to undo
+Pass
+TC12
+Navigation through a doorway
+Movement towards a door 0.7 m wide
+The body passes through the doorway, stops at walls and slides along them
+Pass
+TC13
+Undo of a restyle
+Restyle to Modern, then Ctrl+Z
+Style and furniture items restored in a single step
+Pass
+TC14
+3D budget
+Reference three-room scene
+At most 300 draw calls and 500,000 triangles; no idle frames
+Pass
+TC15
+Visual regression
+Fixed camera and fixed scene
+Screenshot matches the baseline
+Pass
+TC16
+Neutral refactoring of a rule
+Old settings on 400 validation plans
+Identical detection output hash
+Pass
+
+5.4.6 Test Results
+Table 18 summarises the most recent complete run of each suite (1–3 December 2026). All suites passed.
+Table : Test results
+Suite
+Tests
+Result
+Coverage
+Server (Vitest unit and Supertest integration tests)
+327 passed and 5 skipped, in 46 files
+Pass
+Minimum levels of 95%, 84%, 96% and 96% (statements, branches, functions and lines)
+Client (Vitest, React Testing Library and Mock Service Worker)
+332 passed, in 52 files
+Pass
+99.35%, 94.75%, 99.30% and 99.83%
+End-to-end (Playwright, Chrome)
+35 of 35 journeys (8.0 min)
+Pass
+All screenshot baselines matched
+AI service (pytest, ruff and mypy)
+102 passed
+Pass
+94.94% (minimum 94%)
+@xplor/home (Vitest)
+86 passed (last full run on 30 November 2026)
+Pass
+Enforced minimum
+Production build
+Client bundle
+Pass
+Editor bundles of 232 kB (3D) and 342 kB (2D)
+
+[Re-run all suites just before submission and update this table with the final numbers.]
+5.5 Results and Discussions
+5.5.1 Choice of Segmentation Model
+Figure 18 compares the three architectures trained under the same protocol. The MiT-B3 U-Net achieved the highest scores on both clean images (mean F1 0.902, mean IoU 0.828) and simulated photographs (mean F1 0.873, mean IoU 0.787), and it surpassed the reference benchmark of the project, a mean F1 of 0.860 on clean data.
+The transformer-based model has approximately twice as many parameters as the ResNet-34 U-Net and maintained an advantage of 0.018 in mean F1 on photographs. This result suggests that the broader receptive context of a transformer is most beneficial on distorted images. DeepLabV3+ was evaluated on Colab under a slightly different protocol; its scores should therefore be regarded as indicative only.
+
+Figure : Mean F1 of the three segmentation models on the 400-plan test set
+Figure 19 presents the F1 score of each class on simulated photographs. Rooms (0.966) and walls (0.846) were detected reliably, whereas windows (0.822) and, in particular, doors (0.741) exhibited lower performance. Doors and windows are small, and once a large plan is downscaled to 512 pixels they may span only a few pixels. This explanation is consistent with the class proportions in Table 16 and suggests that processing large plans in tiles may improve performance on these classes.
+
+Figure : Per-class F1 of the MiT-B3 U-Net on simulated photographs
+5.5.2 Comparison with Baselines and Related Work
+Figure 20 compares the complete detection pipeline on the 400 test plans with two controls: the classical OpenCV heuristic (the initial detector of the project) and the oracle that vectorises the ground-truth mask. The trained model increased wall F1 from 0.444 to 0.943 and detected doors and windows with F1 scores of 0.920 and 0.883 respectively, compared with less than 0.010 for the heuristic. It closed 86.5% of rooms, compared with 17.2% for the heuristic.
+The proportion of rooms closed by the model (86.5%) was virtually identical to that of the oracle (86.3%). This result indicates that the remaining open rooms are attributable to the vectorisation stage and to the plans themselves rather than to the model.
+
+Figure : Detection results on 400 test plans for the OpenCV heuristic, the trained model and the oracle
+Table 19 places these results alongside those reported in related work.
+Table : Comparison with related work (as reported in each paper; datasets differ)
+Work
+Method
+Data
+Reported result
+Dodge et al. [1]
+FCN and Faster R-CNN
+R-FP and CVC-FP
+Wall IoU of approximately 0.89–0.94
+Fréville et al. [3]
+YOLOv5
+ROBIN, CubiCasa5k and PFG
+mAP of approximately 0.53
+Kippers et al. [26]
+U-Net-based segmentation
+CubiCasa5k and Dutch plans
+IoU of approximately 0.76
+Kim et al. [25]
+Patch-based ResNet-50
+SNU and UOS
+Precision of approximately 0.89 and recall of approximately 0.86
+Xu et al. [5]
+Lightweight YOLO
+Custom residential data
+mAP of approximately 0.877
+XPLOR
+U-Net MiT-B3
+CubiCasa5k test set (400 plans)
+Mean F1 0.902 and mean IoU 0.828 (clean); 0.873 and 0.787 (photographs); wall F1 0.943 after vectorisation
+
+As the datasets and protocols in Table 19 differ, the table indicates orders of magnitude rather than a ranking. The methodologically sound comparisons are the controlled experiments presented in Figure 18 and Figure 20.
+5.5.3 Import Accuracy after Geometric Post-processing
+Figure 21 presents the effect of the post-processing stages on the plan-level measures for the 400 test plans. Wall post-processing increased the proportion of plans whose wall count lay within 15% of the ground truth from 48.2% to 62.5% and reduced the number of plans with twice the true count from nine to three, while wall F1 changed by only −0.002.
+Thickness classification subsequently reduced the thickness spread along a wall from 0.147 to 0.067 and eliminated all openings that did not fit their wall (from 3.8% to 0.0%). It classified 91.4% of wall length correctly as exterior or interior, thereby meeting the target of at least 90.0%.
+
+Figure : Plan-level import measures before and after the post-processing stages
+The agreed target of 80.0% of plans within 15% was achieved by the vectorisation stage on ground-truth masks (oracle: 80.0%, with no plan at twice the count) but not by the model (63.0%, with four plans at twice the count). The product owner accepted 63.0% for this semester, as the oracle comparison attributes the shortfall primarily to model errors, such as furniture or railings misclassified as walls and undetected short wall stubs, which can be addressed only through additional training data or retraining.
+Room types were correctly assigned for only 23.2% of rooms. Unlabelled rooms are classified by their area at a default scale that does not correspond to these plans; the low figure therefore reflects the absence of scale information rather than errors in room geometry. OCR of room names, deferred to future work, is intended to address this limitation.
+5.5.4 Rendering Performance
+Figure 22 presents the rendering measurements on the reference three-room scene. With all realism features enabled, the overview required 96 draw calls at High quality and 67 at Low quality, against a limit of 300, and approximately 4,000 triangles, against a limit of 500,000.
+Two measures maintained a low rendering cost. Merging the components of each wall into a single mesh contained the number of draw calls after the introduction of distinct interior and exterior faces had doubled it, and rendering frames only when the scene changes reduced idle frames from 63 per second to zero, which is expected to reduce power consumption on laptops. Frame rates on the Quadro P6000 exceeded 60 fps by a wide margin; however, no laptop was available for measurement, and performance on less capable hardware is therefore inferred from the budgets and the Low quality mode rather than measured directly.
+
+Figure : Draw calls and frame rate of the reference scene
+5.6 Inferences Drawn
+The results support five inferences:
+A transformer encoder within a U-Net yielded the highest accuracy and robustness to photographs among the models tested, which suggests that pixel-level segmentation is better suited to thin walls than the bounding-box detection proposed initially.
+Pixel-level scores appear to overstate usability: the model achieved a wall F1 of 0.943, yet only 48.2% of plans had a correct wall count until the vectorisation stage was improved. Plan-level measures were required to reveal and correct this discrepancy.
+An oracle comparison distinguishes model errors from post-processing errors. Since the vectorisation stage now meets the target on ground-truth masks, further improvements are likely to derive from the model.
+Centralised validation rules appear to maintain consistency in a multi-view editor: since the introduction of the single home document, no invalid plan has been observed from any path during testing.
+Realistic real-time rendering in a browser remained within a modest budget when materials were shared, meshes were merged and frames were rendered only on change.
+5.7 Validation of Objectives
+Table 20 compares each objective with the evidence gathered. Three objectives were fully achieved, and one was partially achieved.
+Table : Validation of objectives
+Objective
+Evidence
+Status
+1. AI-based conversion of 2D plans into accurate structured models
+Mean F1 0.902 (clean) and 0.873 (photographs); wall F1 0.943, 86.5% of rooms closed and all openings aligned with their walls on 400 test plans; exact DXF import
+Achieved
+2. Interactive editor for layouts, objects and materials (drag and drop)
+2D and 3D editors on one document with a shared undo history; furniture library with drag and drop, styles, colours and textures; rules that reject invalid edits
+Achieved
+3. Immersive walkthroughs of the generated environments
+First-person navigation with collision handling at eye level and a dollhouse view in the browser; VR headset support not implemented
+Partially achieved
+4. End-to-end pipeline in one platform
+Upload, detection, editing, 3D view, furnishing and walkthrough in one web application, covered by automated end-to-end tests
+Achieved
+
+CHAPTER 6: CONCLUSIONS AND FUTURE DIRECTIONS
+6.1 Conclusions
+XPLOR was undertaken with the aim of converting a floor plan into an explorable home without recourse to specialised tools, and the delivered platform performs this conversion end to end within a web browser. An image or DXF drawing is converted into an editable plan within seconds and is presented and edited in synchronised 2D and 3D views. Rooms can be furnished from a licensed catalogue with automated suggestions and single-step restyling, and the home can be explored at eye level or in a dollhouse view.
+The principal technical contribution is an import pipeline whose accuracy was evaluated at the plan level as well as the pixel level. The U-Net with a MiT-B3 encoder, trained on CubiCasa5k with simulated smartphone-photograph augmentation, achieved a mean F1 score of 0.902 on clean test plans and 0.873 on photo-like versions of the same plans. Through the vectorisation stage and the bridge, it achieved a wall F1 score of 0.943, closed 86.5% of rooms and aligned all detected doors and windows with their corresponding walls.
+The geometric post-processing rules increased the proportion of plans with a correct wall count from 48.2% to 63.0%, and the oracle comparison attributed the remaining shortfall primarily to the model. Three of the four objectives were fully achieved. The walkthrough objective was achieved within the browser but not on VR headsets.
+The project additionally established an engineering foundation intended to support a public beta. This foundation comprises a single validated home document with centralised rules, contracts between the services, approximately 880 automated tests with high coverage, visual and performance regression checks, secure sessions, private storage and a deployment with low operating costs.
+6.2 Environmental, Economic and Societal Benefits
+The platform may offer the following benefits; none of them has yet been measured through studies with users.
+Environmental: digital walkthroughs may reduce reliance on printed drawings and physical mock-ups, as well as the number of journeys undertaken solely to assess a space. The 3D view renders frames only when the scene changes, which is expected to lower energy consumption on users’ devices, and serving the model from existing hardware avoids the need for additional cloud GPU capacity.
+Economic: homeowners may visualise a residence or plan a renovation without engaging a professional 3D modeller, and small agencies and builders may obtain walkthroughs of plans without tooling costs. The operating cost of the platform itself is estimated at USD 0–25 per month.
+Societal: individuals who find floor plans difficult to interpret, including first-time buyers and older users, may better understand room dimensions and furniture fit before committing financially. The use of free, attributed CC0 and CC BY content also demonstrates a licence-compliant approach to product development.
+6.3 Reflections
+The principal lesson of the project was the value of measurement before modification. The proposal envisaged a YOLOv5 detector, but early trials showed that bounding boxes represent long, thin walls poorly, and the transition to semantic segmentation proved more suitable. Subsequently, a model with high pixel-level scores nevertheless produced plans with an excessive number of walls, and only a plan-level evaluation with an oracle revealed the cause.
+A second lesson concerned software architecture. Storing a 2D canvas and a 3D scene separately led to repeated data loss and inconsistency; replacing them with a single document and a single command layer eliminated this class of defects.
+A third lesson concerned decision-making. Documenting each decision that fell to the product owner, together with a recommendation, allowed the work to proceed without implicit assumptions.
+6.4 Future Work
+The following work is planned:
+VR headsets: WebXR support will enable the existing navigation mode to run on headsets such as the Meta Quest and will complete Objective 3.
+Model improvement: the model will be evaluated on real smartphone photographs, large plans will be processed in tiles to improve the detection of small doors and windows, and the network will be retrained on more diverse, commercially licensed data.
+OCR: room names and dimension text will be recognised in order to classify rooms correctly and to set the scale automatically.
+Input and devices: support for multi-storey homes, DWG import and touch-based controls for tablets and smartphones will be added.
+Suggestions: furniture groupings and layout scoring will be introduced, and a small local language model will accept requests such as “move the sofa to face the window” through the same validated commands.
+Photorealistic images: still images will be rendered with Blender Cycles on the GPU workstation.
+Public beta: per-user quotas, onboarding, share links and legal pages will be added, and every key will be rotated before launch.
+CHAPTER 7: PROJECT METRICS
+7.1 Challenges Faced
+Table 21 lists the principal challenges encountered during the project and the resolution of each.
+Table : Challenges faced and their resolution
+Challenge
+Resolution
+Bounding-box detection (YOLOv5, as proposed) represented thin walls poorly.
+The approach was changed to five-class semantic segmentation, and three architectures were compared under a single protocol.
+The GPU uses the Pascal architecture, which the most recent CUDA builds of PyTorch do not support.
+The CUDA 12.6 build was fixed for training, serving and the Docker images.
+Vectorisation produced an excessive number of walls (stubs, chamfers and fragmented lines).
+The error types were measured on 40 plans, one rule was introduced per error type, and only rules that improved the validation results were retained.
+Wall thickness was inconsistent, and some windows were wider than their wall segment.
+A single thickness per wall line and class was introduced, and openings were fitted onto the post-processed walls.
+The 2D canvas and the 3D scene became inconsistent, and furniture was lost on re-conversion.
+A single home-v1 document per project was introduced, both editors were made to use the same commands, and all 70 existing projects were migrated.
+A large model had to be served economically from team-managed hardware.
+A Cloudflare Tunnel with a shared secret, no open ports and a non-root container was adopted.
+Database migrations executed through a connection pooler propagated session settings to other connections.
+Migrations were executed through the direct host, and tests used a separate database branch protected by a guard.
+Visual realism had to be balanced against browser performance.
+A fixed reference scene, budgets in end-to-end tests, merged meshes, shared materials, on-demand rendering and High and Low quality settings were introduced.
+Realistic furniture models with clear licences were difficult to obtain.
+An asset pipeline accepting only CC0 and CC BY content was developed, with author, licence and source recorded for each item and a credits page.
+
+7.2 Relevant Subjects
+Table 22 lists the course subjects whose knowledge was applied in the project.
+Table : Course subjects applied in the project
+Subject
+Application in the project
+Machine Learning and Deep Learning
+Training and comparison of segmentation networks; loss functions for class imbalance; model selection.
+Image Processing and Computer Vision
+Letterboxing, skeletonisation, distance transforms, contours and Douglas–Peucker simplification.
+Computer Graphics
+3D scene construction, PBR materials, lighting, shadows, AO and collision detection.
+Data Structures and Algorithms
+Wall graphs, union–find, separating-axis tests, polygon operations and greedy pairing.
+Database Management Systems
+Relational schema, JSON documents, migrations and row locks for the job queue.
+Software Engineering
+Requirements, architecture, contracts, the test pyramid, CI and documentation.
+Computer Networks
+HTTP APIs, cookies, cross-origin checks, tunnels and TLS.
+Operating Systems
+Processes and containers, GPU memory, background workers and resource limits.
+Information Security
+Password hashing, session management, CSRF protection, rate limiting and secret management.
+
+[Replace the subject names with the exact course names and codes from the curriculum.]
+7.3 Interdisciplinary Knowledge Sharing
+The project drew upon knowledge from several disciplines beyond computer science. From architecture and drafting, the team acquired an understanding of how walls, doors and windows are represented, the typical thickness of exterior and interior walls (approximately 0.25 m and 0.12 m), common ceiling heights (the default wall height is 2.7 m) and the organisation of CAD files into layers and blocks.
+From interior design, the team adopted principles of clearance, circulation space and pairwise relations between furniture items, such as a coffee table positioned in front of a sofa or bedside tables at the head of a bed [27]. These relations formed the basis of the roles and placement modes of the recommender.
+From law and licensing, the team examined the distinctions between CC0, CC BY and non-commercial licences and the associated attribution requirements. From human factors, it learned to design for users without CAD experience: a single evident action per step, undo for every action and the avoidance of specialised terminology. This knowledge was shared among members through written plans, design notes and reviews of each workstream.
+7.4 Peer Assessment Matrix
+Table 23 records the rating that each member assigned to the contribution of every member, on a scale from 1 (minimum) to 5 (maximum). S1 to S5 denote the members in the order listed on the cover page.
+Table : Peer assessment matrix (1 = minimum contribution, 5 = maximum contribution)
+Evaluation by ↓ / of →
+S1
+S2
+S3
+S4
+S5
+S1
+[ ]
+[ ]
+[ ]
+[ ]
+[ ]
+S2
+[ ]
+[ ]
+[ ]
+[ ]
+[ ]
+S3
+[ ]
+[ ]
+[ ]
+[ ]
+[ ]
+S4
+[ ]
+[ ]
+[ ]
+[ ]
+[ ]
+S5
+[ ]
+[ ]
+[ ]
+[ ]
+[ ]
+
+[Fill in the ratings agreed by the team. S1 = Rakshit Aggarwal, S2 = Archit Aggarwal, S3 = Amanya Ahuja, S4 = Dhruv Garg, S5 = Harshdeep Jakhar.]
+7.5 Role Playing and Work Schedule
+Table 24 lists the role and responsibilities of each member. The work schedule followed the phases in Table 11 and the Gantt chart in Figure 3.
+Table : Roles and responsibilities
+Member
+Role
+Responsibilities
+Rakshit Aggarwal (102303472)
+Project lead; AI and machine learning engineer
+Timeline and coordination; training and evaluation of the segmentation model; detection pipeline.
+Archit Aggarwal (102315253)
+Backend developer
+API architecture, authentication, jobs, file storage, DXF import and database.
+Amanya Ahuja (102315268)
+Frontend developer
+Interface design in Figma, dashboard and 2D editor, design system, and furniture and suggestion panels.
+Dhruv Garg (102315282)
+3D and VR developer
+3D editor, realism (lighting and materials), navigation and dollhouse modes, and rendering performance.
+Harshdeep Jakhar (102315269)
+Data and testing engineer
+Dataset preparation, evaluation harness, test strategy and automation, CI and documentation.
+
+[Adjust the responsibilities to match the work that each member actually carried out.]
+7.6 Student Outcomes Description and Performance Indicators (A–K Mapping)
+Table 25 maps the student outcomes (SO) of the course to the outcomes achieved in this project.
+Table : SO1–SO7 mapping for the course 'UCS794 – Capstone Project'
+SO
+SO description
+Outcome
+1.1
+Ability to identify and formulate problems related to the computational domain
+Identified that plan-to-3D conversion requires specialist expertise and that recognition research does not produce editable plans; formulated the import problem in terms of measurable plan-level accuracy.
+1.2
+Apply engineering, science and mathematics to obtain analytical, numerical and statistical solutions
+Applied loss function design (Tversky loss and class weights), computational geometry (skeletons, distance transforms, separating-axis tests and collide-and-slide) and statistics (precision, recall, F1 and IoU) to build and evaluate the pipeline.
+2.1
+Design computing systems that meet design and implementation specifications
+Designed and implemented a three-service system with JSON Schema contracts, a shared domain package and a deployed web client that satisfies the SRS.
+2.2
+Ability to analyse the economic trade-offs in computing systems
+Selected team-managed GPU hardware behind a tunnel in preference to cloud GPUs, together with free service tiers and CC0 and CC BY content, for an estimated operating cost of USD 0–25 per month.
+3.1
+Prepare and present documents according to computing standards
+Prepared an SRS following IEEE Std 830, test documentation following IEEE Std 829 and ISO/IEC/IEEE 29119, a model card, architecture documentation and development guidelines, and this report.
+3.3
+Communicate effectively with peers using adequate technical knowledge
+Maintained written plans with decisions and handovers for each workstream, reviews before each commit and reviews with the mentor.
+4.1
+Aware of ethical and professional responsibilities
+Complied with the licences of data and 3D assets, excluded personal data from logs and reported unmet targets transparently.
+4.3
+Evaluate solutions in environmental, societal and economic contexts
+Assessed potential reductions in printing and travel, accessibility for non-expert users and low operating cost (Section 6.2 and the Sustainable Development Goals (SDG) mapping).
+5.1
+Participate in the development and selection of ideas to meet objectives
+Selected segmentation over detection, a single home document over two separate stores and rule-based over learned suggestions for explainability.
+5.2
+Plan, share and execute task responsibilities in a team
+Assigned roles as in Table 24, planned workstreams with minimum and stretch scope and shared CI checks.
+6.1
+Perform experiments and analyse the results obtained
+Trained and compared three architectures, conducted ablations of post-processing rules on the validation set and measured frame rates and draw calls.
+6.2
+Analyse and interpret data, make judgements and draw conclusions
+Used the oracle comparison to attribute the remaining wall-count shortfall to the model and agreed the 63.0% outcome with the product owner.
+7.1
+Explore and use resources to enhance self-learning
+Acquired knowledge of transformer-based segmentation, WebGL rendering, DXF, Cloudflare Tunnels and Creative Commons licensing from research papers and technical documentation.
+
+7.7 Brief Analytical Assessment
+Relative to its proposal, XPLOR delivered greater depth and a somewhat different breadth than originally planned. The import pipeline, the editors and the end-to-end integration were delivered and quantitatively evaluated, using a segmentation model with a transformer encoder in place of the proposed YOLOv5 detector. The walkthrough was delivered in the browser rather than on VR headsets, a deliberate decision to serve homeowners on standard computers first. The recommendation system was delivered as an explainable rule-based engine behind an interface that permits its later replacement by a learned model.
+The principal limitations have been measured and documented. The wall-count target is met only on ground-truth masks, doors remain the weakest class, room classification requires OCR, real smartphone photographs have not yet been evaluated, the realistic catalogue has been built but not yet loaded into the deployed database, and no frame rate has been measured on a laptop.
+The strengths of the work are equally concrete. The results reported here are produced by reproducible scripts and tests, and the architecture allows each limitation to be addressed without rework elsewhere in the system.
+APPENDIX A: REFERENCES
+
+[1]	S. Dodge, J. Xu, and B. Stenger, “Parsing floor plan images,” in Proc. 15th IAPR Int. Conf. Machine Vision Applications (MVA), Nagoya, Japan, 2017, pp. 358–361.
+[2]	S. Park and H. Kim, “3DPlanNet: Generating 3D models from 2D floor plan images using ensemble methods,” Electronics, vol. 10, no. 22, Art. no. 2729, 2021.
+[3]	T. Fréville, C. Hamesse, B. Pairet, and R. Haelterman, “Object detection in floor plans for automated VR environment generation,” 2023.
+[4]	T. Fréville, C. Hamesse, B. Pairet, R. Lahouli, and R. Haelterman, “From floor plans to virtual reality,” 2021.
+[5]	C. Xu et al., “YOLO-FPR: A lightweight floor plan recognition model for adaptive scanning planning,” preprint, 2025.
+[6]	O. Ronneberger, P. Fischer, and T. Brox, “U-Net: Convolutional networks for biomedical image segmentation,” in Proc. Medical Image Computing and Computer-Assisted Intervention (MICCAI), 2015, pp. 234–241.
+[7]	E. Xie, W. Wang, Z. Yu, A. Anandkumar, J. M. Alvarez, and P. Luo, “SegFormer: Simple and efficient design for semantic segmentation with transformers,” in Advances in Neural Information Processing Systems (NeurIPS), vol. 34, 2021, pp. 12077–12090.
+[8]	A. Kalervo, J. Ylioinas, M. Häikiö, A. Karhu, and J. Kannala, “CubiCasa5K: A dataset and an improved multi-task model for floorplan image analysis,” in Proc. Scandinavian Conf. Image Analysis (SCIA), 2019, pp. 28–40.
+[9]	J. Deng, W. Dong, R. Socher, L.-J. Li, K. Li, and L. Fei-Fei, “ImageNet: A large-scale hierarchical image database,” in Proc. IEEE Conf. Computer Vision and Pattern Recognition (CVPR), 2009, pp. 248–255.
+[10]	T. Y. Zhang and C. Y. Suen, “A fast parallel algorithm for thinning digital patterns,” Commun. ACM, vol. 27, no. 3, pp. 236–239, 1984.
+[11]	D. H. Douglas and T. K. Peucker, “Algorithms for the reduction of the number of points required to represent a digitized line or its caricature,” Cartographica, vol. 10, no. 2, pp. 112–122, 1973.
+[12]	M. Pharr, W. Jakob, and G. Humphreys, Physically Based Rendering: From Theory to Implementation, 3rd ed. Cambridge, MA, USA: Morgan Kaufmann, 2016.
+[13]	M. Mittring, “Finding next gen: CryEngine 2,” in ACM SIGGRAPH 2007 Courses, 2007, pp. 97–121.
+[14]	Autodesk, “DXF reference.” [Online]. Available: https://help.autodesk.com/view/OARX/2024/ENU/?guid=GUID-235B22E0-A567-4CF6-92D3-38A2306D73F3 (Accessed: Dec. 3, 2026).
+[15]	Khronos Group, “glTF 2.0 specification.” [Online]. Available: https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html (Accessed: Dec. 3, 2026).
+[16]	Cloudflare, “Cloudflare Tunnel documentation.” [Online]. Available: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/ (Accessed: Dec. 3, 2026).
+[17]	C. Liu, J. Wu, P. Kohli, and Y. Furukawa, “Raster-to-vector: Revisiting floorplan transformation,” in Proc. IEEE Int. Conf. Computer Vision (ICCV), 2017, pp. 2195–2203.
+[18]	Z. Zeng, X. Li, Y. K. Yu, and C.-W. Fu, “Deep floor plan recognition using a multi-task network with room-boundary-guided attention,” in Proc. IEEE/CVF Int. Conf. Computer Vision (ICCV), 2019, pp. 9096–9104.
+[19]	X. Lv, S. Zhao, X. Yu, and B. Zhao, “Residential floor plan recognition and reconstruction,” in Proc. IEEE/CVF Conf. Computer Vision and Pattern Recognition (CVPR), 2021, pp. 16717–16726.
+[20]	S. Ahmed, M. Liwicki, M. Weber, and A. Dengel, “Improved automatic analysis of architectural floor plans,” in Proc. Int. Conf. Document Analysis and Recognition (ICDAR), 2011, pp. 864–869.
+[21]	S. Macé, H. Locteau, E. Valveny, and S. Tabbone, “A system to detect rooms in architectural floor plan images,” in Proc. IAPR Int. Workshop Document Analysis Systems (DAS), 2010, pp. 167–174.
+[22]	Y. W. Yee, “Creation of 3D model from 2D floor plan,” Final Year Project Report, 2008.
+[23]	D. Kashlev, “Efficient 3D building model generation from 2D floor plans,” M.Eng. thesis, Massachusetts Institute of Technology, Cambridge, MA, USA, 2008.
+[24]	R. Lewis and C. Séquin, “Generation of 3D building models from 2D architectural plans,” Computer-Aided Design, vol. 30, no. 10, pp. 765–779, 1998.
+[25]	H. Kim, S. Kim, and K. Yu, “Automatic extraction of indoor spatial information from floor plan image: A patch-based deep learning methodology,” ISPRS Int. J. Geo-Inf., vol. 10, no. 12, Art. no. 828, 2021.
+[26]	R. G. Kippers, M. Koeva, M. van Keulen, and S. J. Oude Elberink, “Automatic 3D building model generation using deep learning methods based on CityJSON and 2D floor plans,” Int. Arch. Photogramm. Remote Sens. Spatial Inf. Sci., vol. XLVI-4/W4-2021, pp. 49–54, 2021.
+[27]	P. Merrell, E. Schkufza, Z. Li, M. Agrawala, and V. Koltun, “Interactive furniture layout using interior design guidelines,” ACM Trans. Graphics, vol. 30, no. 4, Art. no. 87, 2011.
+[28]	L.-F. Yu, S.-K. Yeung, C.-K. Tang, D. Terzopoulos, T. F. Chan, and S. J. Osher, “Make it home: Automatic optimization of furniture arrangement,” ACM Trans. Graphics, vol. 30, no. 4, Art. no. 86, 2011.
+[29]	D. Paschalidou, A. Kar, M. Shugrina, K. Kreis, A. Geiger, and S. Fidler, “ATISS: Autoregressive transformers for indoor scene synthesis,” in Advances in Neural Information Processing Systems (NeurIPS), vol. 34, 2021.
+[30]	IEEE Recommended Practice for Software Requirements Specifications, IEEE Std 830-1998, 1998.
+[31]	Software and Systems Engineering – Software Testing – Part 3: Test Documentation, ISO/IEC/IEEE 29119-3:2013, 2013.
+[32]	Systems and Software Engineering – Systems and Software Quality Requirements and Evaluation (SQuaRE) – System and Software Quality Models, ISO/IEC 25010:2011, 2011.
+[33]	OWASP Foundation, “OWASP Top 10: 2021.” [Online]. Available: https://owasp.org/Top10/ (Accessed: Dec. 3, 2026).
+[34]	Creative Commons, “Attribution 4.0 International (CC BY 4.0).” [Online]. Available: https://creativecommons.org/licenses/by/4.0/ (Accessed: Dec. 3, 2026).
+[35]	L.-P. de las Heras, O. R. Terrades, S. Robles, and G. Sánchez, “CVC-FP and SGT: A new database for structural floor plan analysis and its groundtruthing tool,” Int. J. Document Analysis and Recognition, vol. 18, no. 1, pp. 15–30, 2015.
+[36]	H. Zhang, “3D model generation on architectural plan and section training through machine learning,” Technologies, vol. 7, no. 4, Art. no. 82, 2019.
+[37]	N. Nauata, K.-H. Chang, C.-Y. Cheng, G. Mori, and Y. Furukawa, “House-GAN: Relational generative adversarial networks for graph-constrained house layout generation,” in Proc. European Conf. Computer Vision (ECCV), 2020, pp. 162–177.
+[38]	W. Wu, X.-M. Fu, R. Tang, Y. Wang, Y.-H. Qi, and L. Liu, “Data-driven interior plan generation for residential buildings,” ACM Trans. Graphics, vol. 38, no. 6, Art. no. 234, 2019.
+[39]	L.-C. Chen, Y. Zhu, G. Papandreou, F. Schroff, and H. Adam, “Encoder-decoder with atrous separable convolution for semantic image segmentation,” in Proc. European Conf. Computer Vision (ECCV), 2018, pp. 801–818.
+[40]	K. He, X. Zhang, S. Ren, and J. Sun, “Deep residual learning for image recognition,” in Proc. IEEE Conf. Computer Vision and Pattern Recognition (CVPR), 2016, pp. 770–778.
+[41]	S. S. M. Salehi, D. Erdogmus, and A. Gholipour, “Tversky loss function for image segmentation using 3D fully convolutional deep networks,” in Proc. Int. Workshop Machine Learning in Medical Imaging (MLMI), 2017, pp. 379–387.
+[42]	I. Loshchilov and F. Hutter, “Decoupled weight decay regularization,” in Proc. Int. Conf. Learning Representations (ICLR), 2019.
+[43]	A. Paszke et al., “PyTorch: An imperative style, high-performance deep learning library,” in Advances in Neural Information Processing Systems (NeurIPS), vol. 32, 2019, pp. 8024–8035.
+[44]	P. Iakubovskii, “Segmentation Models PyTorch,” GitHub repository, 2019. [Online]. Available: https://github.com/qubvel-org/segmentation_models.pytorch (Accessed: Dec. 3, 2026).
+[45]	S. van der Walt et al., “scikit-image: Image processing in Python,” PeerJ, vol. 2, Art. no. e453, 2014.
+[46]	G. Bradski, “The OpenCV library,” Dr. Dobb’s Journal of Software Tools, 2000.
+[47]	Prisma, “Prisma ORM documentation.” [Online]. Available: https://www.prisma.io/docs (Accessed: Dec. 3, 2026).
+[48]	three.js authors, “three.js documentation.” [Online]. Available: https://threejs.org/docs/ (Accessed: Dec. 3, 2026).
+[49]	Poly Haven, “Poly Haven: The public 3D asset library.” [Online]. Available: https://polyhaven.com (Accessed: Dec. 3, 2026).
+[50]	C. Ericson, Real-Time Collision Detection. San Francisco, CA, USA: Morgan Kaufmann, 2004.
+APPENDIX B: PLAGIARISM REPORT
+[Attach the plagiarism report generated by the department’s tool here.]
+SUSTAINABLE DEVELOPMENT GOALS (SDG) MAPPING REPORT
+CPG No: 196
+Project Title: XPLOR: eXtended Platform for Floor Plan Layout and Realization
+SDGs Mapped:
+SDG 9 – Industry, Innovation and Infrastructure
+The project applies deep learning, real-time 3D graphics and a low-cost cloud architecture to automate a task that currently requires specialised software and expertise. It demonstrates how team-managed GPU hardware, open-source software and free service tiers can deliver an AI service as a usable product, which may support innovation in digital tools for the construction and housing sector.
+SDG 11 – Sustainable Cities and Communities
+By enabling homeowners, tenants and prospective buyers to interpret floor plans, room dimensions and furniture fit before purchasing, renting or renovating a property, XPLOR may support better-informed housing decisions and make spatial planning accessible to individuals without technical training.
+SDG 12 – Responsible Consumption and Production
+Digital walkthroughs may reduce reliance on printed drawings and physical mock-ups, the number of journeys undertaken solely to assess a space and the purchase of furniture that does not fit. The rendering engine draws frames only when the scene changes, which is expected to reduce energy consumption on users’ devices.
+Technologies Used
+Deep learning (semantic segmentation with a transformer encoder), computer vision, web 3D graphics (WebGL, three.js), cloud computing, PostgreSQL, Docker and secure tunnelling.

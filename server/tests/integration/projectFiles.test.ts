@@ -129,6 +129,9 @@ describe('POST /api/projects/:id/suggestions', () => {
       placement: { position: expect.any(Object), rotationY: expect.any(Number) },
     })
     expect(living.suggestions[0].item.styles).toContain('modern')
+    // P6.2: the room's set comes as one group too, its pieces placed together.
+    expect(living.groups[0]).toMatchObject({ id: 'living-set', label: 'Living set' })
+    expect(living.groups[0].pieces.map((p: { role: string }) => p.role)).toContain('sofa')
   })
 
   test('honours roomId and limit, and counts unsaved furniture', async () => {
