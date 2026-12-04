@@ -11,7 +11,11 @@ import { getUser, setSession } from '../services/session'
 import { API, server } from '../test/server'
 
 // The Firebase sign-out the account page runs after deleting an account.
-vi.mock('../firebase', () => ({ auth: { signOut: vi.fn() }, provider: {} }))
+vi.mock('../firebase', () => ({
+  auth: { signOut: vi.fn() },
+  provider: {},
+  googleSignInEnabled: true,
+}))
 
 const linkError = (message = 'This link is invalid or has expired. Please request a new one.') =>
   HttpResponse.json({ message, code: 'INVALID_EMAIL_LINK' }, { status: 400 })

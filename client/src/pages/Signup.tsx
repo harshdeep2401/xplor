@@ -2,7 +2,7 @@ import { useState } from 'react'
 import '../styles/auth.css'
 import { useNavigate, Link } from 'react-router-dom'
 import { signInWithPopup } from 'firebase/auth'
-import { auth, provider } from '../firebase'
+import { auth, googleSignInEnabled, provider } from '../firebase'
 import { googleLoginRequest, registerRequest } from '../services/authService'
 import { setSession } from '../services/session'
 import { getApiErrorMessage } from '../services/errors'
@@ -69,6 +69,7 @@ function Signup() {
   }
 
   const handleGoogleSignup = async () => {
+    if (!auth) return
     setSubmitting('google')
     try {
       setError('')
@@ -165,17 +166,21 @@ function Signup() {
             </button>
           </form>
 
-          <div className="divider">
-            <span>OR</span>
-          </div>
+          {googleSignInEnabled && (
+            <>
+              <div className="divider">
+                <span>OR</span>
+              </div>
 
-          <button
-            className="google-btn"
-            onClick={handleGoogleSignup}
-            disabled={submitting !== null}
-          >
-            {submitting === 'google' ? 'Waiting for Google…' : 'Continue with Google'}
-          </button>
+              <button
+                className="google-btn"
+                onClick={handleGoogleSignup}
+                disabled={submitting !== null}
+              >
+                {submitting === 'google' ? 'Waiting for Google…' : 'Continue with Google'}
+              </button>
+            </>
+          )}
 
           <p className="auth-footer-text">
             Already have an account? <Link to="/login">Log in</Link>

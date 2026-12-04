@@ -10,9 +10,14 @@ import { API, server } from '../test/server'
 // Google sign-in opens a Firebase popup; tests decide what it returns.
 const signInWithPopup = vi.fn()
 vi.mock('firebase/auth', () => ({ signInWithPopup: (...a: unknown[]) => signInWithPopup(...a) }))
-vi.mock('../firebase', () => ({ auth: {}, provider: {} }))
+// A build without the VITE_FIREBASE_ settings has no Google sign-in; tests flip it.
+const firebase = vi.hoisted(() => ({ auth: {}, provider: {}, googleSignInEnabled: true }))
+vi.mock('../firebase', () => firebase)
 
-beforeEach(() => signInWithPopup.mockReset())
+beforeEach(() => {
+  signInWithPopup.mockReset()
+  firebase.googleSignInEnabled = true
+})
 
 const session = { user: { id: 'u1', name: 'Ada', email: 'ada@example.test' } }
 
@@ -34,6 +39,13 @@ async function fillAndSubmit(email = 'ada@example.test', password = 'Testing123'
 }
 
 describe('Login', () => {
+  test('without Firebase settings there is no Google button', () => {
+    firebase.googleSignInEnabled = false
+    renderLogin()
+    expect(screen.queryByRole('button', { name: 'Continue with Google' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Log In' })).toBeInTheDocument()
+  })
+
   test('links to the password reset page', () => {
     renderLogin()
     expect(screen.getByRole('link', { name: 'Forgot your password?' })).toHaveAttribute(

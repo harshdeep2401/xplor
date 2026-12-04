@@ -223,6 +223,16 @@ chore(deps): bump prisma to 6.4.1
 - **Headers:** helmet on every response (nosniff, frame protection, HSTS, CSP, no `X-Powered-By`). Files
   are readable cross-origin so the client can load models and thumbnails; CORS still decides who may
   call the API.
+- **One origin in production (P7):** with `CLIENT_DIR` the server serves the built client too
+  (`services/webApp.ts`: static files, `index.html` for the app's pages, hashed `assets/` cached a
+  year, `index.html` never), so the cookie stays `SameSite=Lax` without a custom domain. Deployment:
+  `render.yaml` + `docs/guides/deploy-render.md`.
+  - **CSP** (`cspDirectives`): only this origin, the catalog (`CATALOG_PUBLIC_URL`), R2's endpoint,
+    Firebase sign-in and Sentry. `'wasm-unsafe-eval'` + `worker-src blob:` for the Draco / KTX2 /
+    meshopt decoders, and `'unsafe-eval'` because the Basis (KTX2) transcoder's embind bindings use
+    `new Function()` (measured: without it every compressed texture fails). No `'unsafe-inline'`
+    scripts. A new external host must be added there or the browser refuses it.
+  - **Opener policy** `same-origin-allow-popups`: the Google sign-in popup reports back to the page.
 - **Rate limits** (`middleware/security.ts`): all of `/api` (600 / 5 min per user or IP), failed sign-ins
   (10 / 15 min), mail-sending requests (5 / hour), floor-plan detection (20 / hour), other uploads (120 / 15 min). Over the limit → `429
   RATE_LIMITED` with `Retry-After`. Behind a proxy, set **`TRUST_PROXY`** or every user shares the

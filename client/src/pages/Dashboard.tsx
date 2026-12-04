@@ -52,7 +52,7 @@ function Dashboard() {
     clearSession()
     // Also end a Google (Firebase) sign-in. Firebase is loaded only now, so the
     // dashboard doesn't download it just for this.
-    void import('../firebase').then(({ auth }) => auth.signOut())
+    void import('../firebase').then(({ auth }) => auth?.signOut())
     navigate('/')
   }
 

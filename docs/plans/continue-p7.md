@@ -1,0 +1,63 @@
+# Continue P7: public launch (live handoff)
+
+If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
+`docs/plans/product-plan.md` §P7, then this file. The step-by-step deployment guide for the user is
+**`docs/guides/deploy-render.md`**.
+
+**State (2026-12-05): P7.1 deploy, code done and checked locally; not deployed yet.** The user
+follows `deploy-render.md` (Tailscale Funnel on the PC, Render Blueprint, then the address into
+`APP_URL` / `CORS_ORIGINS`, R2 CORS and Firebase authorized domains). Quotas (P7.2), onboarding,
+sharing, legal pages and monitoring (P7.3+) not started. Order fixed by the user: P6, P8, then P7.
+
+## Answers (user, 2026-12-05)
+
+- **No money for a domain.** So: one Render web service (free plan, Singapore next to Neon
+  `ap-southeast-1`) serves the API **and** the built client from one origin (`*.onrender.com`).
+  That keeps the cookie `SameSite=Lax` (separate free hosts would force `None`).
+- **AI service through Tailscale Funnel** (fixed `*.ts.net` address, free), not Cloudflare: a named
+  tunnel needs a domain, a quick tunnel changes address on every restart. The user signed up with a
+  personal account (the first try joined the university's tailnet: avoid).
+- **Security first** is the user's main concern; reported honestly in the chat of 2026-12-05.
+- **All keys rotated by the user on 2026-12-05:** Neon (main + test), JWT, `FASTAPI_SECRET`, R2,
+  Gemini, Resend; Firebase moved to the user's **own** project (the old one was a friend's; the friend
+  must delete the old leaked key). Sketchfab token not rotated (the user's choice: never used by the
+  deployed site).
+- **Email:** no domain, so `MAIL_FROM=XPLOR <onboarding@resend.dev>`: Resend delivers only to the
+  account owner. Sign-up still works (confirmation doesn't block use); password reset for other users
+  doesn't until there is a domain or another provider. **ASK USER** later.
+
+## What was built (P7.1)
+
+- `server/services/webApp.ts`: `clientApp(dir)` (static files, `index.html` for the app's pages,
+  `assets/` cached a year, `index.html` `no-cache`; `/api`, `/uploads`, `/static`, `/live`, `/ready`
+  stay the server's) and `cspDirectives` (helmet CSP). `CLIENT_DIR` and `CATALOG_PUBLIC_URL` in
+  `config/env.ts`. Opener policy `same-origin-allow-popups` for the Google popup.
+- Client: `resolveServerUrl` works with a relative `VITE_API_URL` (`/api`); Google sign-in is optional
+  (`googleSignInEnabled`: no button without the `VITE_FIREBASE_` settings).
+- `render.yaml` (Blueprint; secrets `sync: false`), `docs/guides/deploy-render.md`,
+  `docs/guides/ai-hosting.md` points to Funnel.
+- `db:deploy` is **not** a build step: main has every migration; run it by hand (direct host, user's
+  yes) after a schema change.
+
+## Findings
+
+- **CSP measured in a real browser** (Chrome via Playwright, the built client served by the server
+  on the test DB, catalog from R2): 3D editor, furniture added from suggestions (6 pieces, 29 files
+  from R2), 2D editor, dashboard, Google popup → no violations, no console errors.
+  - The Basis (KTX2) transcoder uses embind → `new Function()`: needs `'unsafe-eval'` (without it every
+    compressed texture fails, an uncaught `EvalError` in its worker). Draco/meshopt need only
+    `'wasm-unsafe-eval'` + `worker-src blob:`.
+  - Zod 4 probes `Function('')` once (caught; with `'unsafe-eval'` allowed it no longer reports).
+- **R2 CORS** only allows `http://localhost:5173`: the deployed address must be added on both
+  buckets, or every model is refused (measured on `localhost:5002`).
+- **Git Bash rewrites `/api`** in env values to `C:/Program Files/Git/api` (MSYS path conversion):
+  build the client locally from PowerShell (or `MSYS_NO_PATHCONV=1`). Render (Linux) is unaffected.
+- **Stale dev servers** fooled a Google sign-in check: `.env` changes need both `npm run dev` restarted
+  (an old process kept port 5001).
+
+## Open / next
+
+- After the first deploy: check `TRUST_PROXY=1` gives each user's IP (rate limits) on Render, memory
+  use on the 512 MB free plan, and a detection through Funnel end to end.
+- P7.2 quotas (numbers: **ASK USER**), P7.3 onboarding, P7.4 sharing link, P7.5 legal pages,
+  P7.6 uptime check on `/ready` + Neon restore confirmed.

@@ -148,7 +148,11 @@ available, main gets 60% of the budget; panel always shown; P8.3 panel done 2026
 `useAssistant` held by `EditorPage`, `AssistantPanel` above Suggestions in 2D and 3D, preview via
 `editor.preview`, Apply = one undo step, e2e against `e2e/fakeLlm.mjs`; P8.4 local model parked
 by the user 2026-12-05: chain main → fallback → local built, off unless `LLM_LOCAL_*` set; Gemma
-download, eval and tunnel route later; **P8 minimum done 2026-12-05. Now: P7 deployment**). The Progress table in
+download, eval and tunnel route later; **P8 minimum done 2026-12-05. Now: P7 deployment**:
+live handoff **`docs/plans/continue-p7.md`**, user guide **`docs/guides/deploy-render.md`**; user's
+answers 2026-12-05: no domain, so ONE Render service serves API + built client (`CLIENT_DIR`, CSP in
+`services/webApp.ts`), AI service via Tailscale Funnel; all keys rotated 2026-12-05 (Firebase now the
+user's own project); P7.1 code done, not deployed yet). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).
@@ -183,6 +187,8 @@ download, eval and tunnel route later; **P8 minimum done 2026-12-05. Now: P7 dep
 - **Before going live (user's reminder, 2026-12-03): rotate EVERY key and secret** (R2 token: its
   values were printed into a Claude session on 2026-12-03; Sketchfab, Firebase, Resend, JWT,
   `FASTAPI_SECRET`, database passwords). Remind the user when P7 / launch work starts.
+  **Done by the user 2026-12-05** (all but Sketchfab, which the deployed site never uses; Firebase
+  moved to the user's own project, the friend must still delete the old key).
 - Open items for the user: check git history for a committed real `.env` (rotate anything that leaked);
   the local `JWT_SECRET` is weak (production refuses it); a CI `TEST_DATABASE_URL` secret may not be set.
 - Known gap (in docs/05): an unconfirmed local account can be linked by a later Google sign-in for

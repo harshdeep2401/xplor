@@ -10,7 +10,13 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 }
 
-const app = initializeApp(firebaseConfig)
+// Google sign-in is optional: a build without the VITE_FIREBASE_ settings has
+// no Google button (Firebase would refuse to start without an API key).
+export const googleSignInEnabled = Boolean(
+  firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId,
+)
 
-export const auth = getAuth(app)
+const app = googleSignInEnabled ? initializeApp(firebaseConfig) : null
+
+export const auth = app ? getAuth(app) : null
 export const provider = new GoogleAuthProvider()

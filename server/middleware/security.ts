@@ -4,13 +4,25 @@ import { ipKeyGenerator, rateLimit, type Options, type Store } from 'express-rat
 import { env } from '../config/env'
 import { ForbiddenError, TooManyRequestsError } from '../errors'
 import { limiterStore } from '../services/rateLimitStore'
+import { cspDirectives } from '../services/webApp'
 
 // Security headers (helmet): no MIME sniffing, no framing, no X-Powered-By,
-// HSTS, a strict CSP for anything rendered... Furniture models, thumbnails and
-// uploads are loaded by the client from another origin (localhost:5173 →
-// :5001, or the deployed domains), so resources may be read cross-origin; the
-// CORS allow-list still decides which sites may call the API.
+// HSTS, and a CSP that allows only what the app loads (services/webApp.ts; it
+// matters for the pages this server serves with CLIENT_DIR). Furniture models,
+// thumbnails and uploads may be loaded from another origin (localhost:5173 →
+// :5001 in development), so resources may be read cross-origin; the CORS
+// allow-list still decides which sites may call the API. The opener policy
+// lets the Google sign-in popup report back to the page that opened it.
 export const securityHeaders = helmet({
+  contentSecurityPolicy: {
+    directives: cspDirectives({
+      catalogUrl: env.CATALOG_PUBLIC_URL,
+      storageUrl: env.STORAGE_DRIVER === 'r2' ? env.R2_ENDPOINT_URL : undefined,
+      firebaseProjectId: env.FIREBASE_PROJECT_ID,
+      production: env.NODE_ENV === 'production',
+    }),
+  },
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 })
 

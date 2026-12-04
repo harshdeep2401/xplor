@@ -9,7 +9,7 @@ import { API, server } from '../test/server'
 
 const signInWithPopup = vi.fn()
 vi.mock('firebase/auth', () => ({ signInWithPopup: (...a: unknown[]) => signInWithPopup(...a) }))
-vi.mock('../firebase', () => ({ auth: {}, provider: {} }))
+vi.mock('../firebase', () => ({ auth: {}, provider: {}, googleSignInEnabled: true }))
 
 function renderSignup() {
   render(

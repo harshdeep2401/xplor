@@ -65,7 +65,7 @@ function Account() {
     try {
       await deleteAccountRequest(email, password || undefined)
       clearSession()
-      void import('../firebase').then(({ auth }) => auth.signOut())
+      void import('../firebase').then(({ auth }) => auth?.signOut())
       navigate('/')
     } catch (err) {
       setDeleteError(getApiErrorMessage(err, 'Could not delete the account. Please try again.'))

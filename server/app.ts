@@ -18,6 +18,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler'
 import { requestLogger } from './middleware/requestLogger'
 import { apiLimiter, originCheck, securityHeaders } from './middleware/security'
 import { localUploadsHandler } from './services/storage'
+import { clientApp } from './services/webApp'
 
 export function createApp() {
   const app = express()
@@ -48,9 +49,15 @@ export function createApp() {
   // thumbnails at /static/furniture/<file> (listed by GET /api/assets).
   app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: '7d' }))
 
-  app.get('/', (_req: Request, res: Response) => {
-    res.send('XPLOR API Running')
-  })
+  // The built client (CLIENT_DIR): its files, and index.html for the app's
+  // pages, so app and API share one origin. Without it, / just says hello.
+  if (env.CLIENT_DIR) {
+    app.use(clientApp(env.CLIENT_DIR))
+  } else {
+    app.get('/', (_req: Request, res: Response) => {
+      res.send('XPLOR API Running')
+    })
+  }
 
   // Liveness — the process is up and accepting requests.
   app.get('/live', (_req: Request, res: Response) => {

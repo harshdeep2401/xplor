@@ -1,0 +1,106 @@
+# Render Blueprint (P7): ONE web service serves the API and the built client
+# from one origin (CLIENT_DIR), so the session cookie stays SameSite=Lax and no
+# custom domain is needed. The AI service stays on the GPU PC behind Tailscale
+# Funnel (FASTAPI_WEBHOOK_URL). Step-by-step guide: docs/guides/deploy-render.md
+#
+# Secrets are NOT in this file: every `sync: false` value is typed into the
+# Render dashboard when the Blueprint is created (Render asks for each one).
+services:
+  - type: web
+    name: xplor
+    runtime: node
+    plan: free
+    # Next to the Neon database (ap-southeast-1).
+    region: singapore
+    branch: main
+    autoDeploy: true
+    # NODE_ENV=production would make npm skip devDependencies, which the build
+    # (vite, tsc) and the start command (tsx) need: --include=dev.
+    buildCommand: >-
+      cd shared/home && npm ci &&
+      cd ../../server && npm ci --include=dev &&
+      cd ../client && npm ci --include=dev && npm run build
+    startCommand: cd server && npm start
+    healthCheckPath: /ready
+    envVars:
+      # --- Fixed settings ---
+      - key: NODE_VERSION
+        value: '24'
+      - key: NODE_ENV
+        value: production
+      # Build time: the client calls the API on its own origin.
+      - key: VITE_API_URL
+        value: /api
+      # Run time: the server serves the built client (relative to server/).
+      - key: CLIENT_DIR
+        value: ../client/dist
+      # Render's load balancer sits in front: rate limits need the user's IP.
+      - key: TRUST_PROXY
+        value: '1'
+      - key: STORAGE_DRIVER
+        value: r2
+      - key: MAIL_DRIVER
+        value: resend
+      - key: JOB_WORKER
+        value: 'on'
+      # The tunnel to the GPU PC adds latency; a detection may take longer.
+      - key: AI_SERVICE_TIMEOUT_MS
+        value: '60000'
+      - key: LLM_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: LLM_MODEL
+        value: gemini-3.5-flash-lite
+      - key: LLM_FALLBACK_MODEL
+        value: gemini-3.1-flash-lite
+
+      # --- Entered in the dashboard (secrets, or known only after creation) ---
+      # https://xplor-xxxx.onrender.com once Render shows the address.
+      - key: APP_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      # Neon main branch, DIRECT host (no -pooler).
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      # https://<pc>.<tailnet>.ts.net/process-floor-plan
+      - key: FASTAPI_WEBHOOK_URL
+        sync: false
+      - key: FASTAPI_SECRET
+        sync: false
+      - key: R2_ENDPOINT_URL
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
+      - key: CATALOG_PUBLIC_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+      # Build time (public by nature, baked into the client).
+      - key: VITE_FIREBASE_API_KEY
+        sync: false
+      - key: VITE_FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: VITE_FIREBASE_PROJECT_ID
+        sync: false
+      - key: VITE_FIREBASE_STORAGE_BUCKET
+        sync: false
+      - key: VITE_FIREBASE_MESSAGING_SENDER_ID
+        sync: false
+      - key: VITE_FIREBASE_APP_ID
+        sync: false

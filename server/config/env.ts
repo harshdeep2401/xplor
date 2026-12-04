@@ -57,6 +57,16 @@ const schema = z
 
     // The web app's address, used in the links emails carry (reset, verify).
     APP_URL: z.url().default('http://localhost:5173'),
+    // The built client (client/dist) for the server to serve itself, so app and
+    // API share one origin (one host, no custom domain). Relative paths are from
+    // the server folder. Blank = API only (development: Vite serves the app).
+    CLIENT_DIR: z
+      .string()
+      .optional()
+      .transform((dir) => (dir ? path.resolve(__dirname, '..', dir) : undefined)),
+    // The public furniture catalog's address (npm run catalog:publish). The page's
+    // Content Security Policy lets the app load models and thumbnails from it.
+    CATALOG_PUBLIC_URL: z.url().optional(),
 
     DATABASE_URL: z.string({ error: 'DATABASE_URL is required' }).min(1),
     JWT_SECRET: z.string({ error: 'JWT_SECRET is required' }).min(1),

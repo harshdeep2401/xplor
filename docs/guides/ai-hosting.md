@@ -1,5 +1,11 @@
 # Hosting the AI service from the GPU PC
 
+> **Current deployment (P7, 2026-12-05): Tailscale Funnel, not Cloudflare.** Without a domain of
+> our own a Cloudflare named tunnel isn't possible and a quick tunnel's address changes on every
+> restart. The live setup is in **`docs/guides/deploy-render.md`** §1 (uvicorn on 127.0.0.1:8000 +
+> `tailscale funnel --bg 8000`, a fixed `*.ts.net` address). This guide stays for the Docker +
+> Cloudflare route, e.g. once there is a domain.
+
 This guide is for running the floor-plan AI on **this Windows PC** (the one with the NVIDIA GPU) while
 the XPLOR server runs somewhere else, e.g. a cloud host. No networking knowledge needed: follow the
 steps in order.

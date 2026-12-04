@@ -4,7 +4,7 @@ import { describe, expect, test, vi } from 'vitest'
 import App from './App'
 
 vi.mock('firebase/auth', () => ({ signInWithPopup: vi.fn() }))
-vi.mock('./firebase', () => ({ auth: {}, provider: {} }))
+vi.mock('./firebase', () => ({ auth: {}, provider: {}, googleSignInEnabled: true }))
 
 const renderAt = (path: string) =>
   render(
