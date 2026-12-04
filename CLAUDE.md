@@ -127,7 +127,9 @@ with real models inside the ceilings). **Main DB seeded with both catalogs 2026-
 **Now: P6 suggestions v2** (§P6): live handoff **`docs/plans/continue-p6.md`** (user's answers
 2026-12-03: group card + singles, panel in 2D and 3D, never move existing pieces, metrics on the
 labelled test plans, v2 default once it beats v1; **order fixed by the user: P6, then P8, then P7**;
-P6.0 measure done 2026-12-04, v1 baseline in `server/scripts/suggestions-baseline.json`). The Progress table in
+P6.0 measure done 2026-12-04, v1 baseline in `server/scripts/suggestions-baseline.json`;
+P6.1 scoring done 2026-12-04: `rules-v2` (`scoredPlacement.ts`) beats v1 on every metric, v1
+still the default until P6.4). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).

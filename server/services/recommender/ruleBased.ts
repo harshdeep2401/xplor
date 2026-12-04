@@ -3,10 +3,17 @@ import { assignAssetRooms } from '../converter/sceneAssets'
 import { pointInPolygon, roomTypeFromShape } from '../converter/roomSemantics'
 import { type Box, polygonArea } from './geometry'
 import { type RoomSpace, place, boxOfPlacement } from './placement'
-import { KITS, ROLES, fillsRole, type Role } from './rules'
+import { KITS, ROLES, fillsRole, type KitEntry, type Role } from './rules'
 import { DEFAULT_STYLE } from '@xplor/home'
 import type { Style } from '../catalog'
-import type { CatalogItem, Recommender, RecommendInput, RoomSuggestions, Suggestion } from './types'
+import type {
+  CatalogItem,
+  Placement,
+  Recommender,
+  RecommendInput,
+  RoomSuggestions,
+  Suggestion,
+} from './types'
 
 // Rule-based recommender: each room type has a kit of roles (rules.ts). For
 // every role the room is short of, pick the best-fitting catalog item and find
@@ -30,6 +37,36 @@ const ANCHOR_BONUS = 0.15
 const DOOR_HEIGHT_M = 2.1
 // Kept clear on each side of a doorway so it can be walked through.
 const DOOR_CLEARANCE_M = 0.9
+// How far a window's zone reaches into the room past the wall's face (v2).
+const WINDOW_ZONE_M = 0.35
+
+// One piece to place: what it's for, its size, the room, the boxes of its
+// anchor (existing or suggested) and of everything in the room by role.
+export interface PlaceRequest {
+  role: Role
+  size: Vec3
+  space: RoomSpace
+  anchors: Box[]
+  faceTargets: Vec2[]
+  placed: Map<string, Box[]>
+  // Must-haves the room still needs after this piece (v2 leaves them room).
+  later: { role: Role; size: Vec3 }[]
+  // Only a clean spot (v2); false = the least bad one will do.
+  strict: boolean
+}
+
+// How a recommender places one piece. A placer that can be strict asks for a
+// clean spot first (every variant), then for any spot for a must-have.
+export interface Placer {
+  canBeStrict: boolean
+  place(request: PlaceRequest): Placement | null
+}
+
+// rules-v1: the first spot that fits, in a fixed order.
+export const firstFitPlacer: Placer = {
+  canBeStrict: false,
+  place: (r) => place(r.role.mode, r.size, r.space, r.anchors, r.faceTargets),
+}
 
 // What an existing asset occupies, from its saved size and transform.
 function assetBox(asset: SceneAsset): Box | null {
@@ -47,6 +84,32 @@ function assetBox(asset: SceneAsset): Box | null {
     y0: p.y,
     y1: p.y + Math.abs(size.y * s.y),
   }
+}
+
+// Windows: a zone across each (both sides of the wall) and its sill.
+function windowZones(walls: SceneWall[]): RoomSpace['windows'] {
+  const out: RoomSpace['windows'] = []
+  for (const w of walls) {
+    const dx = w.end.x - w.start.x
+    const dz = w.end.z - w.start.z
+    const len = Math.hypot(dx, dz)
+    if (len < 1e-6 || w.curvature) continue
+    for (const o of w.openings ?? []) {
+      if (o.type !== 'window') continue
+      out.push({
+        zone: {
+          centre: { x: w.start.x + dx * o.center, z: w.start.z + dz * o.center },
+          angle: Math.atan2(-dz, dx),
+          hw: o.width / 2,
+          hd: w.thickness / 2 + WINDOW_ZONE_M,
+          y0: 0,
+          y1: 100,
+        },
+        sill: o.sillHeight ?? 0,
+      })
+    }
+  }
+  return out
 }
 
 // Doorways: a clear zone across each door (both sides of the wall), plus the
@@ -85,6 +148,7 @@ function roomSpace(
   room: SceneRoom,
   obstacles: Box[],
   doors: ReturnType<typeof doorZones>,
+  windows: RoomSpace['windows'],
 ): RoomSpace {
   const walls = scene.walls
   const maxThickness = walls.reduce((m, w) => Math.max(m, w.thickness), 0.1)
@@ -93,7 +157,9 @@ function roomSpace(
     polygon: room.floorPolygon,
     wallMargin: maxThickness / 2 + 0.02,
     ceiling,
-    obstacles: [...obstacles, ...doors.map((d) => d.zone)],
+    obstacles: [...obstacles],
+    zones: doors.map((d) => d.zone),
+    windows,
     // A door counts for this room if a step inside from it lands in the room; the
     // normal is flipped to point inwards.
     doors: doors.flatMap((d) => {
@@ -152,12 +218,14 @@ function recommendRoom(
   byId: Map<string, CatalogItem>,
   allBoxes: Box[],
   doors: ReturnType<typeof doorZones>,
+  windows: RoomSpace['windows'],
   limit: number,
   style: Style | undefined,
+  placer: Placer,
 ): RoomSuggestions {
   const area = room.area ?? Math.abs(polygonArea(room.floorPolygon))
   const type = room.type ?? roomTypeFromShape(room.floorPolygon, area)
-  const space = roomSpace(scene, room, allBoxes, doors)
+  const space = roomSpace(scene, room, allBoxes, doors, windows)
   const roomWord = ROOM_WORDS[type] ?? 'room'
 
   // What this room already has, per role, with their boxes (for anchoring).
@@ -175,15 +243,10 @@ function recommendRoom(
     }
   }
 
-  const suggestions: Suggestion[] = []
-  for (const entry of KITS[type]) {
-    const role = ROLES[entry.role]
-    const need = entry.count(area)
-    const have = counts.get(role.id) ?? 0
-    if (need <= have) continue
-
-    const variants = catalog
-      .filter((item) => item.dimensions && fillsRole(item, role, type))
+  // The catalog items that fill an entry's role here, best first.
+  const variantsOf = (entry: KitEntry): CatalogItem[] =>
+    catalog
+      .filter((item) => item.dimensions && fillsRole(item, ROLES[entry.role], type))
       .map((item, i) => ({
         item,
         i,
@@ -193,7 +256,25 @@ function recommendRoom(
       .filter((v) => v.pref >= 0)
       .sort((a, b) => a.rank - b.rank || b.pref - a.pref || a.i - b.i)
       .map((v) => v.item)
+
+  const suggestions: Suggestion[] = []
+  for (const [index, entry] of KITS[type].entries()) {
+    const role = ROLES[entry.role]
+    const need = entry.count(area)
+    const have = counts.get(role.id) ?? 0
+    if (need <= have) continue
+
+    const variants = variantsOf(entry)
     if (!variants.length) continue
+    // The must-haves still to come, by their smallest variant: a strict placer
+    // leaves them room.
+    const later = KITS[type].slice(index + 1).flatMap((next) => {
+      if (!next.mustHave || next.count(area) <= (counts.get(next.role) ?? 0)) return []
+      const smallest = variantsOf(next)
+        .map((v) => v.dimensions!)
+        .sort((a, b) => a.x * a.z - b.x * b.z)[0]
+      return smallest ? [{ role: ROLES[next.role], size: smallest }] : []
+    })
 
     const anchorBoxes = role.anchor ? (anchors.get(role.anchor) ?? []) : []
     const faceTargets =
@@ -208,10 +289,30 @@ function recommendRoom(
       continue
     }
 
-    // First variant that fits somewhere wins; the rest are alternatives.
-    for (const item of variants) {
-      const placement = place(role.mode, item.dimensions!, space, anchorBoxes, faceTargets)
-      if (!placement) continue
+    // First variant that fits somewhere wins; the rest are alternatives. A
+    // strict placer wants a clean spot for some variant first; a must-have
+    // then takes any spot.
+    const passes = placer.canBeStrict && entry.mustHave ? [true, false] : [placer.canBeStrict]
+    const chosen = (() => {
+      for (const strict of passes) {
+        for (const item of variants) {
+          const placement = placer.place({
+            role,
+            size: item.dimensions!,
+            space,
+            anchors: anchorBoxes,
+            faceTargets,
+            placed: anchors,
+            later,
+            strict,
+          })
+          if (placement) return { item, placement }
+        }
+      }
+      return null
+    })()
+    if (chosen) {
+      const { item, placement } = chosen
       const anchorRole = role.anchor && anchorBoxes.length ? ROLES[role.anchor] : null
       const anchorIsExisting = !!role.anchor && (counts.get(role.anchor) ?? 0) > 0
       const anchorLabel = anchorRole
@@ -236,7 +337,6 @@ function recommendRoom(
         ...(anchors.get(role.id) ?? []),
         boxOfPlacement(placement, item.dimensions!),
       ])
-      break
     }
   }
 
@@ -251,21 +351,40 @@ function recommendRoom(
   return out
 }
 
-export const ruleBasedRecommender: Recommender = {
-  name: 'rules-v1',
-  recommend({
-    scene,
-    catalog,
-    roomId,
-    limit = DEFAULT_LIMIT,
-    style,
-  }: RecommendInput): RoomSuggestions[] {
-    const withRooms = assignAssetRooms(scene)
-    const byId = new Map(catalog.map((c) => [c.id, c]))
-    const boxes = (withRooms.assets ?? []).map(assetBox).filter((b): b is Box => b !== null)
-    const doors = doorZones(withRooms.walls)
-    return (withRooms.rooms ?? [])
-      .filter((r) => !roomId || r.id === roomId)
-      .map((room) => recommendRoom(withRooms, room, catalog, byId, boxes, doors, limit, style))
-  },
+// A rules recommender: the kits and roles of rules.ts, placed by `placer`.
+export function rulesRecommender(name: string, placer: Placer): Recommender {
+  return {
+    name,
+    recommend({
+      scene,
+      catalog,
+      roomId,
+      limit = DEFAULT_LIMIT,
+      style,
+    }: RecommendInput): RoomSuggestions[] {
+      const withRooms = assignAssetRooms(scene)
+      const byId = new Map(catalog.map((c) => [c.id, c]))
+      const boxes = (withRooms.assets ?? []).map(assetBox).filter((b): b is Box => b !== null)
+      const doors = doorZones(withRooms.walls)
+      const windows = windowZones(withRooms.walls)
+      return (withRooms.rooms ?? [])
+        .filter((r) => !roomId || r.id === roomId)
+        .map((room) =>
+          recommendRoom(
+            withRooms,
+            room,
+            catalog,
+            byId,
+            boxes,
+            doors,
+            windows,
+            limit,
+            style,
+            placer,
+          ),
+        )
+    },
+  }
 }
+
+export const ruleBasedRecommender: Recommender = rulesRecommender('rules-v1', firstFitPlacer)

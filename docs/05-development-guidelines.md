@@ -681,6 +681,18 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     `@xplor/home` walker on a 0.1 m grid), and sofa ↔ TV facing. The summary is compared with
     the committed `scripts/suggestions-baseline.json` (`--save-baseline` once a change is
     accepted). Every recommender is measured with the same yardstick.
+  - **Recommenders** (P6.1). `RECOMMENDER` picks one (`services/recommender/index.ts`); both
+    use the kits and roles of `rules.ts` through `rulesRecommender(name, placer)`
+    (`ruleBased.ts`). `rules-v1` (`firstFitPlacer`, the default until P6.4) takes the first
+    spot that fits. `rules-v2` (`scoredPlacement.ts`) scores every candidate spot: a window
+    hidden (counting what will stand on the piece), its own free floor missing (`NEEDS`, v2's
+    own rules: kept separate from the yardstick on purpose), another piece's free floor
+    covered, a TV stand not facing the sofa (each a broken rule), little floor in front of a
+    sofa (a preference); then takes the best spot that a walk grid (walker radius, 0.1 m)
+    says keeps the room's doors on its main floor and every piece reachable, and that leaves
+    a spot for each must-have still to come. Kit entries marked `mustHave` (the room's
+    essentials) take the least bad spot when no spot is clean; other pieces are left out.
+    Deterministic: candidates come in a fixed order and ties keep it.
   - **One editor page, two views** (H4). `/editor/:projectId` (`pages/EditorPage.tsx`) loads the
     document once (`useHomeDocument` + `useProjectHome`) and shows `pages/Editor2D` or
     `pages/Editor3D` with a 2D / 3D switch in the top bar (`components/Editor/ViewToggle`): one

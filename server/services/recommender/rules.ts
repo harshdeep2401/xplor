@@ -199,6 +199,10 @@ export interface KitEntry {
   count: (area: number) => number
   // Order variants (best first) — e.g. a double bed in a big bedroom.
   prefer?: (item: CatalogItem, area: number) => number
+  // What makes the room usable (P6.1): a placer that can be strict (v2) still
+  // places it, in the least bad spot, when no spot is clean, and leaves room
+  // for the must-haves after it. v1 ignores it.
+  mustHave?: boolean
 }
 
 const one = () => 1
@@ -214,6 +218,7 @@ export const KITS: Record<RoomType, KitEntry[]> = {
   bedroom: [
     {
       role: 'bed',
+      mustHave: true,
       weight: 1,
       count: one,
       // Double/queen in rooms of 11 m² and up, single below; bunks last.
@@ -239,6 +244,7 @@ export const KITS: Record<RoomType, KitEntry[]> = {
   living: [
     {
       role: 'sofa',
+      mustHave: true,
       weight: 1,
       count: one,
       // Corner sofas only in big rooms.
@@ -257,12 +263,13 @@ export const KITS: Record<RoomType, KitEntry[]> = {
   kitchen: [
     {
       role: 'fridge',
+      mustHave: true,
       weight: 1,
       count: one,
       prefer: (i, a) => (hasTag(i, 'small') ? (a < 6 ? 1 : -1) : 0),
     },
-    { role: 'stove', weight: 0.95, count: one },
-    { role: 'kitchenSink', weight: 0.95, count: one },
+    { role: 'stove', mustHave: true, weight: 0.95, count: one },
+    { role: 'kitchenSink', mustHave: true, weight: 0.95, count: one },
     { role: 'baseCabinet', weight: 0.6, count: (a) => Math.max(1, Math.min(4, Math.floor(a / 4))) },
     { role: 'hood', weight: 0.4, count: one },
     {
@@ -284,19 +291,20 @@ export const KITS: Record<RoomType, KitEntry[]> = {
   dining: [
     {
       role: 'diningTable',
+      mustHave: true,
       weight: 1,
       count: one,
       prefer: (i, a) => (hasTag(i, 'round') ? (a < 10 ? 1 : 0) : 0.5),
     },
-    { role: 'diningChair', weight: 0.85, count: (a) => (a >= 14 ? 6 : 4) },
+    { role: 'diningChair', mustHave: true, weight: 0.85, count: (a) => (a >= 14 ? 6 : 4) },
     { role: 'pendant', weight: 0.3, count: one },
     { role: 'sideboard', weight: 0.25, count: atLeast(10) },
     { role: 'rug', weight: 0.2, count: atLeast(12) },
     { role: 'plant', weight: 0.2, count: one },
   ],
   bathroom: [
-    { role: 'toilet', weight: 1, count: one },
-    { role: 'basin', weight: 0.9, count: one },
+    { role: 'toilet', mustHave: true, weight: 1, count: one },
+    { role: 'basin', mustHave: true, weight: 0.9, count: one },
     // A bathtub in bathrooms of 5 m² and up, a shower below.
     { role: 'bathtub', weight: 0.8, count: atLeast(5) },
     { role: 'shower', weight: 0.8, count: (a) => (a < 5 ? 1 : 0) },
@@ -307,11 +315,12 @@ export const KITS: Record<RoomType, KitEntry[]> = {
   office: [
     {
       role: 'desk',
+      mustHave: true,
       weight: 1,
       count: one,
       prefer: (i, a) => (hasTag(i, 'corner') ? (a >= 9 ? 1 : -1) : 0.5),
     },
-    { role: 'officeChair', weight: 0.9, count: one },
+    { role: 'officeChair', mustHave: true, weight: 0.9, count: one },
     { role: 'monitor', weight: 0.6, count: one },
     { role: 'keyboard', weight: 0.4, count: one },
     { role: 'bookcase', weight: 0.5, count: one },

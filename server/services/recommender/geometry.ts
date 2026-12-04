@@ -67,7 +67,7 @@ export function collides(a: Box, b: Box, clearance = 0.05): boolean {
   return footprintsOverlap(a, b, clearance)
 }
 
-function distanceToSegment(p: Vec2, s: Vec2, e: Vec2): number {
+export function distanceToSegment(p: Vec2, s: Vec2, e: Vec2): number {
   const d = sub(e, s)
   const len2 = dot(d, d)
   const t = len2 > 0 ? Math.max(0, Math.min(1, dot(sub(p, s), d) / len2)) : 0

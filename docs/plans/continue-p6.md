@@ -6,7 +6,8 @@ then this file.
 
 **State (2026-12-03): started. Order fixed by the user: P6, then P8, then P7 ("Do not change this
 order please").** Questions answered (below). **P6.0 measure done 2026-12-04** (v1 baseline
-below); next: P6.1 scoring.
+below); **P6.1 scoring done 2026-12-04** (`rules-v2` beats v1 on every metric, see "P6.1
+results"); next: P6.2 groups.
 
 Method (as in P1 to P5): measure first, change one thing, measure again, report with numbers and
 before / after screenshots, stop for review and commit after each step.
@@ -79,7 +80,7 @@ Stretch: an optimiser over the score, "rearrange this room", learning from what 
 | Step | Status | What |
 |---|---|---|
 | P6.0 Measure | ✅ done 2026-12-04 (see "P6.0 results") | metrics script on the fixed room set: coverage of essentials, overlaps, blocked doors / windows, missing clearances, unreachable spots; v1 baseline numbers |
-| P6.1 Scoring | not started | candidate set per piece + layout score (paths, clearances, facing, openings, wall alignment); deterministic; v2 single pieces |
+| P6.1 Scoring | ✅ done 2026-12-04 (see "P6.1 results") | candidate set per piece + layout score (paths, clearances, facing, openings, wall alignment); deterministic; v2 single pieces |
 | P6.2 Groups | not started | groups per room type placed as one unit; API answer carries groups |
 | P6.3 Panel | not started | group card + "Add all" (one `addItems`, one undo) above the single pieces; the panel in 2D as well as 3D (answers 1, 2) |
 | P6.4 Done | not started | v1 vs v2 metrics, e2e, full DoD, docs |
@@ -150,3 +151,64 @@ Findings:
   "doors cut".
 - A pendant hanging lower than 1.8 m blocks the walker (P3's rule, head height): the ring
   around a pendant is not walkable. Real, not a metric bug.
+
+## P6.1 results (2026-12-04)
+
+Built:
+- `ruleBased.ts` takes a **placer**: `rulesRecommender(name, placer)`. `rules-v1` =
+  `firstFitPlacer` (unchanged: its numbers and tests are the same), `rules-v2` =
+  `scoredPlacer` (`scoredPlacement.ts`), selectable with `RECOMMENDER=rules-v2`. v1 stays the
+  default until P6.4 (the user's answer: v2 becomes the default once it beats v1, measured at
+  the end of P6).
+- **Candidates:** every wall spot (each edge, 0.1 m steps), every anchored spot, up to 200 floor
+  spots for middle pieces (both orientations). **Cost** per spot: a broken rule = 1 (hides a
+  window, counting what will stand on it: a lamp on a nightstand, a TV on its stand; misses its
+  own free floor (`NEEDS`, the yardstick's depths + 0.1 m, kept separate from
+  `layoutMetrics.ts` on purpose); covers another piece's free floor unless it belongs there; a
+  TV stand and sofa not within 30° of facing), plus preferences (facing angle, 2.2 m of floor
+  in front of a sofa). **Walk check** on the best 40 spots: a walk grid of the room (walker
+  radius 0.25 m, 0.1 m cells) must keep as many doors on the room's main floor and every piece
+  that was reachable reachable, including the new one. **Lookahead:** the spot must leave one
+  spot for each must-have still to come (those that fit now).
+- **Must-haves** are explicit: `mustHave` on the kit entries that are the room's essentials
+  (bed; sofa; fridge, stove, sink; toilet, basin; dining table + chairs; office desk + chair).
+  With no clean spot in any variant, a must-have takes the least bad spot (leaving room,
+  then walkable, then cheapest); any other piece is left out (a designer wouldn't cram it).
+- Eval runs both recommenders; `scripts/suggestions-baseline.json` now holds both summaries.
+
+**v1 vs v2** (399 plans, the same rooms and yardstick as P6.0):
+
+| | essentials | rooms complete | conflicts | doors blocked | windows blocked | clearance missed | cut off | doors cut | sofa ↔ TV facing | pieces | s / plan |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| rules-v1 | 87.2% | 84.4% | 0 | 0.0% | 48.9% | 47.5% | 34.4% | 0.3% | 41.8% | 19,278 | 0.52 |
+| rules-v2 | **88.0%** | **85.7%** | 0 | 0.0% | **0.1%** | **11.6%** | **12.6%** | **0.1%** | **100%** | 17,314 | 1.03 |
+
+Per role (v1 → v2, share of the role's pieces): wardrobe clearance 65% → 5%, cut off 29% → 9%;
+desk clearance 80% → 5%; toilet clearance 66% → 30%; basin 56% → 19%; bed window 27% → 0%,
+clearance 41% → 12%; fridge / stove clearance 51% / 54% → 8% / 6%.
+
+Findings:
+- **10% fewer pieces:** optional pieces with no clean spot are left out. The biggest drops:
+  bathtubs 110 → 32 (in small bathrooms the tub has no free floor in front), desks in
+  bedrooms 584 → 194, TV stands 609 → 410 (no wall facing the sofa within 30°), dining tables in
+  kitchens 121 → 66. Essentials are not affected (they're must-haves).
+- **Lookahead mattered:** without it v2 lost 0.9 points of essentials (a toilet in the middle
+  of the only wall the basin fit on, in 2.6–4.2 m² bathrooms). It must ignore must-haves that
+  don't fit at all (a shower too big for the room), or no spot ever "leaves room".
+- Bathrooms remain the worst rooms (toilet 30%, basin 19% clearance missed): many are too
+  small for both fixtures with 0.6 m in front; they're must-haves, so they're placed anyway.
+- v2 sometimes picks a variant from another style when the home style's piece has no clean
+  spot (a classic pedestal basin in a modern home): clean placement first, then style. P6.2 or
+  P6.4 may want to weigh this.
+- Speed: ~1 s per plan for every room at limit 20 (the API's single-room request is far less).
+- One piece per role per request (as v1): a dining room gets one chair, not the kit's 4–6.
+  The whole set is P6.2's group.
+- A per-room check over all 399 plans: no room where v1 places an essential and v2 doesn't.
+
+Checks: server `npm run check` 360 passed + 5 skipped / 50 files, then with the last 2 tests
+362 + 5 (coverage run); coverage 96.23 / 86.37 / 97.61 / 97.48 (floors 95 / 85 / 97 / 96;
+`scoredPlacement.ts` 95.54 / 84.41 / 98.21 / 97.3); lint, format and typecheck clean after the
+last change. The eval: 400 plans, 399 measured, both recommenders ~7 min. Not run: client
+checks, build and e2e (no client code changed; the API answer's shape is unchanged);
+`db:check-migrations` (no schema change); no screenshots (nothing visible changed: v2 is not
+the default yet; the picture comparison belongs with P6.3's panel).

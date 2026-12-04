@@ -12,6 +12,7 @@ import fs from 'fs'
 import path from 'path'
 import { readCatalogs } from '../services/catalogSeed'
 import { ruleBasedRecommender } from '../services/recommender/ruleBased'
+import { scoredRecommender } from '../services/recommender/scoredPlacement'
 import { catalogItems, evalSuggestions, type EvalInput, type Summary } from './evalSuggestionsFacts'
 
 const BASELINE = path.join(__dirname, 'suggestions-baseline.json')
@@ -28,7 +29,11 @@ const outAt = args.indexOf('--out')
 const out = outAt >= 0 ? args[outAt + 1] : undefined
 
 const input = JSON.parse(fs.readFileSync(file, 'utf8')) as EvalInput
-const result = evalSuggestions(input, [ruleBasedRecommender], catalogItems(readCatalogs()))
+const result = evalSuggestions(
+  input,
+  [ruleBasedRecommender, scoredRecommender],
+  catalogItems(readCatalogs()),
+)
 
 const baseline: Record<string, Summary> = fs.existsSync(BASELINE)
   ? (JSON.parse(fs.readFileSync(BASELINE, 'utf8')) as { summary: Record<string, Summary> }).summary
