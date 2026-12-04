@@ -39,7 +39,9 @@ export function legacyToHome({ canvas, scene, grid }: LegacyInput): LegacyResult
   }
 
   const wallIds = new Map<string, string>()
-  const walls = canvas.walls.map((w) => {
+  // A wall with no length is refused by the editors (wallSchema): leave it out.
+  const drawn = canvas.walls.filter((w) => w.start.x !== w.end.x || w.start.y !== w.end.y)
+  const walls = drawn.map((w) => {
     const id = claim(w.id, 'Wall')
     wallIds.set(w.id, id)
     return {

@@ -53,6 +53,8 @@ const RATES = new Set<keyof Summary>([
   'unreachable',
   'doorsCut',
   'facingOk',
+  'inStyle',
+  'otherStyle',
 ])
 const show = (key: Shown, v: number) => (RATES.has(key) ? `${(v * 100).toFixed(1)}%` : String(v))
 

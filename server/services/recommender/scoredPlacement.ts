@@ -234,6 +234,18 @@ function cellsUnder(g: Grid, b: Box, fn: (k: number) => void) {
   }
 }
 
+// What a light may hang low over.
+const HANG_OVER = new Set(['diningTable', 'coffeeTable', 'bed'])
+
+// Every cell `b` would take from a walker is taken already (or never was free).
+function overBlockedFloor(g: Grid, b: Box): boolean {
+  let free = false
+  cellsUnder(g, b, (k) => {
+    if (g.open[k] && !g.blockedBy[k]) free = true
+  })
+  return !free
+}
+
 function gridFor(space: RoomSpace): Grid {
   const known = grids.get(space)
   if (known) return known
@@ -459,10 +471,19 @@ export function placeScored(req: PlaceRequest): Placement | null {
     insideRoom(b, space.polygon, space.wallMargin) && !blocked(b, near) && !blocked(b, space.zones)
 
   if (role.mode.kind === 'ceiling') {
-    const [box] = candidates(req, fitsHere)
-    // A light hanging into head height is in the way of walking.
-    if (!box || (strict && blocksWalker(box))) return null
-    return commit(box, space)
+    // Nearest the room's centre. A light hanging into head height is in the
+    // way of walking there; it may hang centred over a table or a bed, where
+    // nobody walks anyway (P6.4: so a long pendant of the home's style isn't
+    // swapped for a short one of another).
+    const [centre] = candidates(req, fitsHere)
+    if (centre && (!strict || !blocksWalker(centre))) return commit(centre, space)
+    if (!strict) return null
+    const y0 = Math.max(0, space.ceiling - req.size.y)
+    const box = [...HANG_OVER]
+      .flatMap((r) => req.placed.get(r) ?? [])
+      .map((o) => boxAt(o.centre, o.angle, req.size, y0))
+      .find((b) => fitsHere(b) && overBlockedFloor(gridFor(space), b))
+    return box ? commit(box, space) : null
   }
 
   const reserved = reservedFloor(req, near)
@@ -500,7 +521,10 @@ export function placeScored(req: PlaceRequest): Placement | null {
 
   // Room left for the must-haves still to come (one spot each, their
   // smallest variant): the toilet may not take the basin's only wall.
-  const roomFor = (next: PlaceRequest['later'][number], extra: Box | null): boolean => {
+  // Its spots with `extra` in the room too; null = nothing to check (its
+  // anchor isn't there yet).
+  type Later = PlaceRequest['later'][number]
+  const spotsFor = (next: Later, extra: Box | null): Box[] | null => {
     const anchors = next.role.anchor
       ? [
           ...(extra && next.role.anchor === role.id ? [extra] : []),
@@ -508,21 +532,43 @@ export function placeScored(req: PlaceRequest): Placement | null {
         ]
       : []
     const needsAnchor = ['on', 'around', 'front'].includes(next.role.mode.kind)
-    // Its anchor isn't there yet: nothing to check.
-    if (needsAnchor && !anchors.length) return true
+    if (needsAnchor && !anchors.length) return null
     if (extra) space.obstacles.push(extra)
     const nearToo = extra ? [...near, extra] : near
     const fitsToo = (x: Box) =>
       insideRoom(x, space.polygon, space.wallMargin) &&
       !blocked(x, nearToo) &&
       !blocked(x, space.zones)
-    const ok = candidates({ ...req, role: next.role, size: next.size, anchors }, fitsToo).length > 0
+    const spots = candidates({ ...req, role: next.role, size: next.size, anchors }, fitsToo)
     if (extra) space.obstacles.pop()
-    return ok
+    return spots
+  }
+  const roomFor = (next: Later, extra: Box | null): boolean => {
+    const spots = spotsFor(next, extra)
+    return spots === null || spots.length > 0
+  }
+  // Its spots as the room is now, worked out once (P6.4: speed). A spot the
+  // new piece doesn't cover stays good, so that answers most checks; only a
+  // "no" is worked out again in full, unless the spots are a wall's (a fixed
+  // list, only filtered: with the new piece there are none). Same answers.
+  const spotsNow = new Map<Later, Box[] | null>()
+  const nowOf = (next: Later): Box[] | null => {
+    if (!spotsNow.has(next)) spotsNow.set(next, spotsFor(next, null))
+    return spotsNow.get(next)!
+  }
+  const roomWith = (next: Later, b: Box): boolean => {
+    if (next.role.anchor === role.id) return roomFor(next, b)
+    const spots = nowOf(next)
+    if (spots === null || spots.some((x) => !blocked(x, [b]))) return true
+    return next.role.mode.kind === 'wall' ? false : roomFor(next, b)
   }
   // Only the ones that fit now count (a shower too big for the room doesn't).
-  const later = req.later.filter((next) => next.role.anchor === role.id || roomFor(next, null))
-  const leavesRoom = (b: Box): boolean => later.every((next) => roomFor(next, b))
+  const later = req.later.filter((next) => {
+    if (next.role.anchor === role.id) return true
+    const spots = nowOf(next)
+    return spots === null || spots.length > 0
+  })
+  const leavesRoom = (b: Box): boolean => later.every((next) => roomWith(next, b))
 
   // Best first: clean (strict), walkable, leaving room; a must-have that
   // can't have all of it takes what it can, in that order.

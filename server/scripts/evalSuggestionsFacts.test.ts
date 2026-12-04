@@ -145,6 +145,13 @@ describe('furnish', () => {
     expect(done.pieces.map((p) => p.role).sort()).toEqual(['bed', 'sofa'])
     expect(done.refused).toBe(0)
     expect(done.home.levels[0].items).toHaveLength(2)
+    // Both pieces are modern, the default style.
+    expect(done).toMatchObject({ inStyle: 2, otherStyle: 0 })
+    // A classic home: both are of another style.
+    expect(furnish(home, ruleBasedRecommender, catalog, 'classic')).toMatchObject({
+      inStyle: 0,
+      otherStyle: 2,
+    })
 
     // A recommender that offers the same spot twice, and a piece without a size.
     const twice: Recommender = {

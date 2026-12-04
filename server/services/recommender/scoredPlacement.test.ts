@@ -303,6 +303,39 @@ test('rules-v2 hallway, dining room and office: mat at the door, light overhead,
   assert.ok(byRole(o, 'desk') && byRole(o, 'officeChair'))
 })
 
+test('rules-v2 hangs a long pendant over the table, never over open floor at head height', () => {
+  // A modern pendant 1.2 m long: on a 2.8 m ceiling it hangs to 1.6 m.
+  const long: CatalogItem = {
+    ...catalog.find((c) => c.tags.includes('pendant'))!,
+    id: 'long-pendant',
+    dimensions: { x: 0.4, y: 1.2, z: 0.4 },
+    styles: ['modern'],
+  }
+  const withLong = [long, ...catalog]
+  const ask = (scene: SceneV1) =>
+    scoredRecommender.recommend({ scene, catalog: withLong, limit: 20, style: 'modern' })[0]
+
+  const dining = room(4, 3.6, 'Dining room', [{ wall: 'w', at: 0.3, type: 'door', width: 0.9 }])
+  const d = ask(dining)
+  const light = byRole(d, 'pendant')!
+  assert.equal(light.item.id, 'long-pendant', 'the home style piece')
+  const table = boxOf(byRole(d, 'diningTable')!)
+  const p = light.placement.position
+  assert.ok(
+    Math.abs(p.x - table.centre.x) < table.hw + table.hd &&
+      Math.abs(p.z - table.centre.z) < table.hw + table.hd,
+    'over the table',
+  )
+
+  // A hall has nothing to hang it over: the short one, above head height.
+  const hall = ask(room(2.2, 3.5, 'Hall', [{ wall: 's', at: 0.5, type: 'door', width: 0.9 }]))
+  const hallLight = byRole(hall, 'pendant')
+  if (hallLight) {
+    assert.notEqual(hallLight.item.id, 'long-pendant')
+    assert.ok(hallLight.placement.position.y >= 1.8)
+  }
+})
+
 test('rules-v2 works around furniture already there and keeps its free floor', () => {
   // A wardrobe against the north wall, facing south: 0.8 m in front stays free.
   const scene = room(3.6, 3.6, 'Bedroom', [{ wall: 's', at: 0.8, type: 'door', width: 0.9 }])

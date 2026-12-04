@@ -1,17 +1,12 @@
 import { env } from '../../config/env'
 import type { Recommender } from './types'
-import { ruleBasedRecommender } from './ruleBased'
-import { scoredRecommender } from './scoredPlacement'
+import { DEFAULT_RECOMMENDER, RECOMMENDERS } from './registry'
 
 export * from './types'
+export { DEFAULT_RECOMMENDER } from './registry'
+export { recommendOffThread } from './thread'
 
-// The active recommender. Rules today; a learned model plugs in here by
-// implementing Recommender (the API and the editor don't change).
-const RECOMMENDERS: Record<string, Recommender> = {
-  [ruleBasedRecommender.name]: ruleBasedRecommender,
-  [scoredRecommender.name]: scoredRecommender,
-}
-
+// The active recommender: RECOMMENDER names one, else the default (rules-v2).
 export function getRecommender(): Recommender {
-  return RECOMMENDERS[env.RECOMMENDER ?? ''] ?? ruleBasedRecommender
+  return RECOMMENDERS[env.RECOMMENDER ?? ''] ?? DEFAULT_RECOMMENDER
 }

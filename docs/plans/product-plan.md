@@ -26,7 +26,7 @@
 | Plan inputs | **Clean digital images** (works today) and **CAD (DXF/DWG)**. Not PDFs or phone photos for now. |
 | Multi-floor | **Later** (after this plan) — but keep the data model ready for it. |
 | AI editor | **Small, now** — a first conversational editor with a handful of commands. |
-| AI editor model | **A small local LLM on the GPU PC** (not a hosted API). |
+| AI editor model | **Swappable by config** (user, 2026-12-04): Gemini's free API while building and for demos; real beta users get a small local LLM on the GPU PC or a paid tier (decided at P7). No fallback to a hosted API. See `continue-p8.md`. |
 | Hosting | **Low-cost managed, ~$0–25/month** (managed API host, static client host, Neon, R2, AI on the GPU PC via a named Cloudflare tunnel). |
 | Pricing | **Free beta with usage limits** (caps on AI detections, photoreal renders and AI-editor messages per user). |
 

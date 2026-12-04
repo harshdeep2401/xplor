@@ -67,9 +67,23 @@ export async function deriveHome(
   })
 }
 
+// Imports before 2026-12-04 could store a wall with no length, which the editors
+// refuse. Leave such walls (and anything on them) out; the next save drops them.
+function withoutEmptyWalls(home: HomeV1): HomeV1 {
+  return {
+    ...home,
+    levels: home.levels.map((level) => {
+      const walls = level.walls.filter((w) => w.start.x !== w.end.x || w.start.y !== w.end.y)
+      const ids = new Set(walls.map((w) => w.id))
+      return { ...level, walls, openings: level.openings.filter((o) => ids.has(o.wallId)) }
+    }),
+  }
+}
+
 export async function loadHome(project: ProjectForHome): Promise<LoadedHome> {
   if (project.document !== null && validateHomeV1(project.document)) {
-    return { home: project.document, version: project.documentVersion, derived: false, notes: [] }
+    const home = withoutEmptyWalls(project.document)
+    return { home, version: project.documentVersion, derived: false, notes: [] }
   }
   const { home, notes } = await deriveHome(project)
   // Nothing stored yet: a new project, which starts in the default style (P5.6).

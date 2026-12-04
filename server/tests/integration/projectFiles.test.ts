@@ -112,7 +112,7 @@ describe('POST /api/projects/:id/suggestions', () => {
       .send({ home })
       .expect(200)
 
-    expect(res.body.recommender).toBe('rules-v1')
+    expect(res.body.recommender).toBe('rules-v2')
     expect(res.body.rooms.map((r: { type: string }) => r.type).sort()).toEqual([
       'bedroom',
       'living',

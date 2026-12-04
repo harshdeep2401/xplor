@@ -66,7 +66,9 @@ export default defineConfig({
         'schemas/**/*.ts',
         'services/**/*.ts',
       ],
-      exclude: ['**/*.test.ts', 'config/db.ts'],
+      // worker.ts runs in its own thread, which coverage can't see (its work,
+      // registry.ts `answer`, is tested on this one).
+      exclude: ['**/*.test.ts', 'config/db.ts', 'services/recommender/worker.ts'],
       reporter: ['text-summary', 'text', 'html'],
       // Floors raised in P6.0 to the level reached (95.74 / 85.88 / 97.01 / 96.82); raise them as tests are added.
       thresholds: { statements: 95, branches: 85, functions: 97, lines: 96 },

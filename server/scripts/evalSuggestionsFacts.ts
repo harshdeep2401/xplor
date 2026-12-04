@@ -30,6 +30,7 @@ import type { DetectionV1 } from '../services/converter/types'
 import type { Catalog } from '../services/catalogSeed'
 import { assetRows } from '../services/catalogSeed'
 import type { CatalogItem, Recommender, Suggestion } from '../services/recommender'
+import { styleRank } from '../services/recommender/ruleBased'
 import {
   layoutMetrics,
   type LayoutMetrics,
@@ -114,6 +115,10 @@ export interface Furnished {
   pieces: PlacedPiece[]
   offered: number
   refused: number
+  // Pieces of the home's style, and of another style (neither it nor the
+  // simple kit: P5.4's ranking, styleRank 2).
+  inStyle: number
+  otherStyle: number
 }
 
 // How a room is furnished: every single suggestion one by one ('singles'),
@@ -143,6 +148,8 @@ export function furnish(
   const pieces: PlacedPiece[] = []
   let offered = 0
   let refused = 0
+  let inStyle = 0
+  let otherStyle = 0
   let n = 0
   const itemOf = (s: Suggestion): Item | null => {
     const d = s.item.dimensions
@@ -178,14 +185,19 @@ export function furnish(
       return
     }
     doc = applied.doc
-    batch.forEach((s, i) => pieces.push({ itemId: items[i]!.id, role: s.role, roomId }))
+    batch.forEach((s, i) => {
+      pieces.push({ itemId: items[i]!.id, role: s.role, roomId })
+      const rank = styleRank(s.item, style ?? home.style)
+      if (rank === 0) inStyle++
+      if (rank === 2) otherStyle++
+    })
   }
   if (mode === 'groups') {
     for (const room of ask(doc)) for (const g of room.groups) add(g.pieces, room.roomId)
   }
   // The single pieces (after the groups: asked again, as the panel does).
   for (const room of ask(doc)) for (const s of room.suggestions) add([s], room.roomId)
-  return { home: doc, pieces, offered, refused }
+  return { home: doc, pieces, offered, refused, inStyle, otherStyle }
 }
 
 // Per role: pieces placed and the problems they had (layoutMetrics' `problems`).
@@ -202,6 +214,8 @@ export interface PlanRow extends Omit<LayoutMetrics, 'problems'> {
   recommender: string
   offered: number
   refused: number
+  inStyle: number
+  otherStyle: number
   ms: number
   roles: Record<string, RoleTally>
 }
@@ -246,6 +260,9 @@ export interface Summary {
   unreachable: number
   doorsCut: number
   facingOk: number
+  // Share of the pieces in the home's style / in another style (P6.4).
+  inStyle: number
+  otherStyle: number
   msPerPlan: number
   roles: Record<string, RoleTally>
 }
@@ -277,6 +294,8 @@ export function summarize(rows: PlanRow[]): Summary {
     unreachable: rate(sum('unreachable'), sum('accessChecks')),
     doorsCut: rate(sum('doorsCut'), sum('passableDoors')),
     facingOk: rate(sum('facingOk'), sum('facingPairs')),
+    inStyle: rate(sum('inStyle'), sum('pieces')),
+    otherStyle: rate(sum('otherStyle'), sum('pieces')),
     msPerPlan: rows.length ? Math.round(sum('ms') / rows.length) : 0,
     roles,
   }
@@ -339,6 +358,8 @@ export function evalSuggestions(
           recommender: runName(recommender, mode),
           offered: done.offered,
           refused: done.refused,
+          inStyle: done.inStyle,
+          otherStyle: done.otherStyle,
           ms,
           ...measured,
           roles: tallyRoles(done.pieces, problems),

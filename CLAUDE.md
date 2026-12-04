@@ -86,7 +86,7 @@ Monorepo on Windows:
 ## Product decisions already made (don't re-ask)
 
 Homeowners first; user + Claude, public beta goal; free licensed 3D content; inputs = clean images +
-DXF/DWG; AI editor small and local (a small LLM on the GPU PC); managed hosting at roughly $0–25/mo;
+DXF/DWG; AI editor small, model swappable by config (Gemini free API for dev/demos only, local LLM or paid tier for users; `docs/plans/continue-p8.md`); managed hosting at roughly $0–25/mo;
 free beta with per-user quotas; multi-floor later. Full table in `docs/plans/product-plan.md` §1.
 Order: foundations F1–F9 first (F10, e2e in CI, only if asked), then P1 import accuracy → P2 realism →
 P3 walkthrough → P5 catalog/styles → P6 suggestions v2 → P7 public launch → P8 small AI editor → P4
@@ -132,7 +132,11 @@ P6.1 scoring done 2026-12-04: `rules-v2` (`scoredPlacement.ts`) beats v1 on ever
 still the default until P6.4; P6.2 groups done 2026-12-04: rooms' answers carry `groups`
 (`rules.ts` `GROUPS`), added with "Add all" then the singles they match v2's quality with more
 pieces); P6.3 panel done 2026-12-04: set cards + "Add all" (one `addItems`) above the singles,
-in 2D and 3D; walls reaching into a room are obstacles, 0 refused adds on the eval). The Progress table in
+in 2D and 3D; walls reaching into a room are obstacles, 0 refused adds on the eval); **P6.4 done
+2026-12-04: P6 minimum done** (`rules-v2` the default, `RECOMMENDER=rules-v1` for comparison;
+suggestions run on a worker thread, `services/recommender/thread.ts`; style share measured, the
+user chose clean layout before style). **Next: P8 small AI editor** (the user's order; design and answers agreed 2026-12-04 in
+**`docs/plans/continue-p8.md`**, nothing built yet). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).

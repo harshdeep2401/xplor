@@ -8,7 +8,8 @@ then this file.
 order please").** Questions answered (below). **P6.0 measure done 2026-12-04** (v1 baseline
 below); **P6.1 scoring done 2026-12-04** (`rules-v2` beats v1 on every metric, see "P6.1
 results"); **P6.2 groups done 2026-12-04** (see "P6.2 results"); **P6.3 panel done
-2026-12-04** (see "P6.3 results"); next: P6.4 done (v1 vs v2, v2 the default, full DoD).
+2026-12-04** (see "P6.3 results"); **P6.4 done 2026-12-04** (see "P6.4 results"): v2 is
+the default, suggestions run on a worker thread. **P6 minimum done**; next is P8 (the user's order).
 
 Method (as in P1 to P5): measure first, change one thing, measure again, report with numbers and
 before / after screenshots, stop for review and commit after each step.
@@ -84,7 +85,7 @@ Stretch: an optimiser over the score, "rearrange this room", learning from what 
 | P6.1 Scoring | ✅ done 2026-12-04 (see "P6.1 results") | candidate set per piece + layout score (paths, clearances, facing, openings, wall alignment); deterministic; v2 single pieces |
 | P6.2 Groups | ✅ done 2026-12-04 (see "P6.2 results") | groups per room type placed as one unit; API answer carries groups |
 | P6.3 Panel | ✅ done 2026-12-04 (see "P6.3 results") | group card + "Add all" (one `addItems`, one undo) above the single pieces; the panel in 2D as well as 3D (answers 1, 2) |
-| P6.4 Done | not started | v1 vs v2 metrics, e2e, full DoD, docs |
+| P6.4 Done | ✅ done 2026-12-04 (see "P6.4 results") | v1 vs v2 metrics, v2 the default, style share measured, suggestions on a worker thread, e2e, full DoD, docs |
 
 ## P6.0 results (2026-12-04)
 
@@ -330,3 +331,69 @@ clean; client `npm run build` OK; `npm run e2e` 37 passed (new `e2e/suggestions.
 bedroom set in 2D and a living set in 3D, each added with one click, in its room, no
 conflict, gone with one Undo). Not run: `db:check-migrations` (no schema change); the AI
 service checks (nothing there changed).
+
+## P6.4 results (2026-12-04)
+
+Built:
+- **v2 is the default** (the user's answer 4: it beats v1 on every layout metric).
+  `services/recommender/registry.ts` holds the recommenders and `DEFAULT_RECOMMENDER`
+  (rules-v2); `RECOMMENDER=rules-v1` brings v1 back; an unknown name falls back to v2.
+- **Style share in the eval** (§P6 minimum 3, "style-aware picks"): pieces in the home's
+  style, and in another style (neither it nor the simple kit). It showed v2 at 58.8% in style
+  against v1's 68.5%. Per role, the biggest cause was the ceiling light: 0% in style with v2.
+  The modern pendant is 0.95 m long, so on a 2.7 m ceiling it hangs to ~1.75 m, under the
+  walker's 1.8 m head height; v2 refused it everywhere and took the Kenney lamp. Now a light
+  that would hang into head height hangs **centred over a dining table, coffee table or bed**
+  (and only if it takes no walkable floor); in-style ceiling lights 0% → 43% (first 100 plans).
+- **The user's answer (2026-12-04): clean layout before style.** The rest of the gap is v2
+  taking a simple-kit piece when the home's piece has no clean spot (first 100 plans, v1 → v2
+  in style: wardrobe 92% → 80%, TV stand 91% → 64%, basin 81% → 62%). Kept as is.
+- **Speed.** Timing one whole-home request (as the panel asks) on the first 100 test plans
+  showed v2 at p50 650 ms, p95 2.2 s, **worst 22.6 s** (v1: 146 / 461 / 811 ms). The worst was
+  one 5.9 × 6.8 m kitchen with a 17-point outline: the lookahead worked out every later
+  must-have's spots again for each of 40 spots. It now lists them once per placement and only
+  re-checks in full when the new piece covers them all (exact: the eval's layout numbers are
+  identical before and after): 23.9 s → 3.3 s for that kitchen. After it: p50 569 ms, p95
+  2.1 s, worst 5.9 s (a 19 × 11 m open plan with a 35-point outline, 4.6 s for that room).
+- **Suggestions on a worker thread** (the user's choice, 2026-12-04, over "speed up v2 itself"
+  and "ship as is"). `thread.ts` `recommendOffThread`: one long-lived worker (`worker.ts`,
+  `--import tsx`, unref'd), asks answered in turn; past 30 s or if the worker dies, a 503
+  `SUGGESTIONS_UNAVAILABLE` and a new worker on the next ask. The controller awaits it.
+  Measured on the 6.2 s plan: on the main thread the API is stalled the whole 6.2 s; on the
+  worker the main thread's longest pause was 16 ms (the ask took 6.7 s).
+
+**v1 vs v2, final** (399 plans; the same rooms and yardstick as P6.0):
+
+| | essentials | rooms complete | refused | conflicts | doors blocked | windows blocked | clearance missed | cut off | doors cut | facing | in style | other style | pieces |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| rules-v1 | 87.2% | 84.5% | 0 | 0 | 0.0% | 48.9% | 47.5% | 34.5% | 0.3% | 41.9% | **68.5%** | 1.1% | 19,300 |
+| rules-v1 groups | 87.2% | 84.5% | 0 | 0 | 0.0% | 51.3% | 47.0% | 38.4% | 0.3% | 41.9% | 66.6% | 1.1% | 21,349 |
+| rules-v2 | **88.1%** | **85.8%** | 0 | 0 | 0.0% | **0.1%** | **11.5%** | **12.7%** | **0.1%** | **100%** | 62.5% | 2.3% | 17,336 |
+| rules-v2 groups | **88.1%** | **85.8%** | 0 | 0 | 0.0% | **0.1%** | **11.3%** | 13.3% | **0.1%** | **100%** | 59.9% | 2.0% | 19,214 |
+
+`scripts/suggestions-baseline.json` saved from this run. Eval time per plan for v2: 1.8 s →
+1.25 s (singles), 2.5 s → 1.9 s (groups mode).
+
+Findings:
+- **Not my change, in the working tree:** `shared/home/src/legacy.ts` and
+  `server/services/home.ts` were changed at 10:47 (imports no longer keep zero-length walls).
+  They move v1 by 3 pieces (19,297 → 19,300) and v2 by 7; every number above includes them.
+- The open-plan rooms the import merges (a 19 × 11 m "dining" room) are the slow ones: v2's
+  floor spots scan a 0.1 m grid over the whole room for each variant (8 dining-table variants,
+  none clean, in both the singles and the groups pass). Faster for those is possible (fewer
+  spots past a size) but changes placements: not done.
+- e2e `account.spec.ts` "forgot password" failed once (`/me` answered 500 instead of 401)
+  while the eval ran on the same PC; it passed when re-run alone (6 / 6). Not related to
+  suggestions; the server log isn't in the e2e output, so the cause isn't known.
+- A worker thread on Node 22 (the Dockerfile's version) is not tested here (the PC runs
+  Node 24); `--import tsx` in a worker's `execArgv` is supported on 22, but check it on the
+  first deploy.
+
+Checks: server typecheck, contracts, lint, format and tests 381 passed + 5 skipped / 53 files
+(P6.3: 375 + 5 / 51); coverage 96.55 / 86.97 / 97.75 / 97.79 (P6.3: 96.61 / 87.01 / 97.82 /
+97.77; floors 95 / 85 / 97 / 96; `thread.ts` 94.73 / 85.71 / 88.88 / 100, `registry.ts` 100;
+`worker.ts` excluded: it runs in its own thread, its work is `registry.ts` `answer`); client
+`npm run check` 340 passed / 52 files, lint, format, typecheck clean, `npm run build` OK (run
+earlier the same day; no client code changed in P6.4); `npm run e2e` 37 passed (with v2 the
+default and the worker thread). The eval: 400 plans, 399 measured, four runs. Not run:
+`db:check-migrations` (no schema change); AI service checks (nothing there changed).

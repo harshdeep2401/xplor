@@ -682,11 +682,13 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     `@xplor/home` walker on a 0.1 m grid), and sofa ↔ TV facing. The summary is compared with
     the committed `scripts/suggestions-baseline.json` (`--save-baseline` once a change is
     accepted). Every recommender is measured with the same yardstick, adding its single pieces
-    one by one and (P6.2) its groups one `addItems` each.
+    one by one and (P6.2) its groups one `addItems` each. Since P6.4 it also counts the
+    pieces in the home's style and in another style (neither it nor the simple kit).
   - **Recommenders** (P6.1). `RECOMMENDER` picks one (`services/recommender/index.ts`); both
     use the kits and roles of `rules.ts` through `rulesRecommender(name, placer)`
-    (`ruleBased.ts`). `rules-v1` (`firstFitPlacer`, the default until P6.4) takes the first
-    spot that fits. `rules-v2` (`scoredPlacement.ts`) scores every candidate spot: a window
+    (`ruleBased.ts`). `rules-v2` is the default since P6.4 (it beat v1 on the eval);
+    `RECOMMENDER=rules-v1` brings v1 back for comparison. `rules-v1` (`firstFitPlacer`)
+    takes the first spot that fits. `rules-v2` (`scoredPlacement.ts`) scores every candidate spot: a window
     hidden (counting what will stand on the piece), its own free floor missing (`NEEDS`, v2's
     own rules: kept separate from the yardstick on purpose), another piece's free floor
     covered, a TV stand not facing the sofa (each a broken rule), little floor in front of a
@@ -694,7 +696,19 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     says keeps the room's doors on its main floor and every piece reachable, and that leaves
     a spot for each must-have still to come. Kit entries marked `mustHave` (the room's
     essentials) take the least bad spot when no spot is clean; other pieces are left out.
-    Deterministic: candidates come in a fixed order and ties keep it.
+    Deterministic: candidates come in a fixed order and ties keep it. A light that would
+    hang into head height (a long pendant) may hang centred over a dining table, coffee table
+    or bed instead, where nobody walks (P6.4); its own free floor is then not taken. The
+    lookahead lists each later must-have's spots once per placement and only re-checks in
+    full when the new piece covers all of them (P6.4: same answers, a 23 s kitchen now 3 s).
+  - **Suggestions run on their own thread** (P6.4). rules-v2 takes ~0.6 s for a typical home
+    (p95 ~2 s, a 19 × 11 m open plan ~6 s): on the API's thread every other request would
+    wait. `services/recommender/thread.ts` `recommendOffThread(name, input)` sends the ask to
+    one long-lived worker (`worker.ts`, started on the first ask with `--import tsx`, unref'd),
+    which answers asks in turn through `registry.ts` `answer` (the registry has no config, so
+    the worker never loads `env`). An ask past 30 s, or a worker that dies, gets a 503
+    `SUGGESTIONS_UNAVAILABLE`; the next ask starts a new worker. Code that needs a recommender
+    directly (the eval, tests) calls it as before.
   - **Groups** (P6.2). Each room's answer carries `groups` (best first, not cut by `limit`)
     above its single `suggestions`. A group (`rules.ts` `GROUPS`: bedroom set, living set,
     kitchen fittings + dining corner, dining set, bathroom fittings, workspace, entry set) is
