@@ -12,6 +12,7 @@ import {
   setSession,
 } from './session'
 import { fetchSuggestions, roomLabel } from './suggestions'
+import { askAssistant } from './assistant'
 import { resolveServerUrl } from './serverUrl'
 import { UnexpectedResponseError } from './apiSchemas'
 import { API, server } from '../test/server'
@@ -151,6 +152,31 @@ describe('suggestions service', () => {
     expect(roomLabel(rooms[0], 0)).toBe('Kitchen (room 1) · 10 m²')
     expect(roomLabel({ ...rooms[0], name: 'Galley', type: 'mystery' }, 0)).toBe('Galley · 10 m²')
     expect(roomLabel({ ...rooms[0], type: 'mystery' }, 2)).toBe('Room (room 3) · 10 m²')
+  })
+})
+
+describe('assistant service', () => {
+  test('sends the request and checks the answer; an answer of another shape is refused', async () => {
+    let body: unknown
+    const answer = { kind: 'suggest', roomId: 'room-1', reply: 'Here are ideas.' }
+    server.use(
+      http.post(`${API}/projects/p1/assistant`, async ({ request }) => {
+        body = await request.json()
+        return HttpResponse.json(answer)
+      }),
+    )
+    const home = { version: 'home-v1' } as never
+    expect(await askAssistant('p1', { home, message: 'ideas?' })).toEqual(answer)
+    expect(body).toEqual({ home, message: 'ideas?' })
+
+    server.use(
+      http.post(`${API}/projects/p1/assistant`, () =>
+        HttpResponse.json({ kind: 'change', command: { type: 'explode' }, reply: 'Done.' }),
+      ),
+    )
+    await expect(askAssistant('p1', { home, message: 'x' })).rejects.toBeInstanceOf(
+      UnexpectedResponseError,
+    )
   })
 })
 

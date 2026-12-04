@@ -4,11 +4,14 @@ If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §P8, `docs/plans/continue-p6.md` (the recommender and its
 placement, which P8 reuses), then this file.
 
-**State (2026-12-04): P8.0, P8.1, P8.2 and P8.2b (fallback model) done** (intent-v2, the `openai-compatible` adapter, `npm run
+**State (2026-12-05): P8 minimum done (P8.0–P8.3, P8.5); P8.4 local model parked by the user** (intent-v2, the `openai-compatible` adapter, `npm run
 eval:assistant` at 56 / 56 on `gemini-3.5-flash-lite`; `resolve.ts` turns intents into checked
 home commands; `POST /api/projects/:id/assistant` with a time budget, a quota and "not available";
 results and findings below; P8.2b: `gemini-3.1-flash-lite` answers when the main model is not
-available). Next: P8.3 panel. Order fixed by the user: P6, then P8,
+available; P8.3: the chat panel in both views, preview, Apply / Discard; P8.4: the chain
+main → fallback → local is built and tested but off (no `LLM_LOCAL_*` set); the user parked the
+Gemma download, its eval and the tunnel route on 2026-12-05 to move on to deployment (P7)).
+Next: P7. Order fixed by the user: P6, then P8,
 then P7. Method as in P1 to P6: measure first, change one thing, measure again, stop for review
 and commit after each step.
 
@@ -72,12 +75,17 @@ and commit after each step.
     unusable answer; built as its own step before P8.3; whether a hosted fallback is allowed
     for real beta users is **decided at P7** with the main model (answer 1).
 
+12. **(P8.4) Local model** (user, 2026-12-04): **Ollama** (least setup; llama.cpp's own server
+    is only a few percent faster), model **Gemma 4** (`gemma4:26b` = 26B-A4B, the one measured
+    hosted in P8.0), **kept loaded** on the GPU PC.
+13. **(P8.4) Order: free Gemini main → Gemini fallback → the local model as the last resort**,
+    used when both hosted models are not available or have used up too much time (so the local
+    model keeps a reserved share of the time budget). The local model is not the main model.
+
 ## Still open (ask when the step comes)
 
 - Hosted models (main and fallback) for real beta users: at P7 (answers 1 and 11).
 
-- The local model and how it runs on the GPU PC (Ollama or llama.cpp; a 7–8B instruct model,
-  e.g. Qwen 2.5 7B, next to the segmentation model in memory, or loaded on demand): P8.4.
 - Quota numbers per user: with P7.
 - ~~A Gemini API key in `server/.env`~~: added 2026-12-04 (`LLM_API_KEY`; never printed).
 
@@ -89,9 +97,9 @@ and commit after each step.
 | P8.1 Resolve | done 2026-12-04 | intents → `@xplor/home` commands, deterministic, tested with no model (names → ids, placement from the recommender, refusals) |
 | P8.2 API | done 2026-12-04 | `POST /api/projects/:id/assistant`, quota, timeouts, "not available" |
 | P8.2b Fallback | done 2026-12-04 | a second model (`LLM_FALLBACK_MODEL`) when the main one is not available |
-| P8.3 Panel | not started | chat panel in 2D and 3D, preview, Apply (one undo) / Discard, e2e with a fake model |
-| P8.4 Local model | not started | the GPU PC's model through the tunnel; the eval compared with Gemini |
-| P8.5 Done | not started | full DoD, docs |
+| P8.3 Panel | done 2026-12-04 | chat panel in 2D and 3D, preview, Apply (one undo) / Discard, e2e with a fake model |
+| P8.4 Local model | parked 2026-12-05 (code done, off; stand-in measured; Gemma download, its eval and the tunnel route later) | the GPU PC's model through the tunnel; the eval compared with Gemini |
+| P8.5 Done | done 2026-12-05 | full DoD, docs |
 
 ## P8.0 results (2026-12-04)
 
@@ -246,3 +254,77 @@ else the main model's), `index.ts` `getFallbackProvider` / `getAssistantModels` 
   with what is left, an unusable answer is not a reason, both down / no fallback / a bug, a
   hang), `env.test.ts` +1, `answer.test.ts` +1, `tests/integration/assistant.test.ts` +1
   (fallback answers 200; both down 503).
+
+## P8.3 results (2026-12-04): the panel
+
+Built (client): `services/assistant.ts` `askAssistant` + `apiSchemas.ts` `assistantAnswer`
+(change / suggest / refuse; `reason` left open), `pages/home/useAssistant.ts` (held by
+`EditorPage`, passed to both views as `assistant`), `components/Editor/AssistantPanel.tsx` at the
+top of the right sidebar in 2D (`PropertiesSidebar` `assistant` slot) and 3D, above Suggestions.
+
+- **Flow:** the user types (1–500 chars, Enter or Send); one request at a time ("Thinking…").
+  `change` → the reply with **Apply / Discard**, the change drawn in the open view through
+  `editor.preview` (no undo step, nothing saved). Apply = one `dispatch` (one undo step,
+  autosaved), then the piece in `select` is selected. Discard, or a new request, drops it.
+  `suggest` → the reply, and the Suggestions panel turns to that room. `refuse` → the reply only
+  (the server's sentence, answer 8). 503 / quota / network → the server's sentence in red.
+- **Choices made while building** (the user may want to revisit): the chat lives on the page,
+  so it and a pending change survive the 2D / 3D switch; the conversation is kept for the visit
+  only (never stored, last 40 messages); what is sent is the committed home (not a gesture in
+  progress) and, as "this", a single selected furniture piece (rooms can't be selected in either
+  view, so `selectedRoomId` is never sent); a gesture or another edit ends the preview and
+  "Show" brings it back; a change that no longer fits (an edit made while the answer was on its
+  way) says "It no longer fits the plan: …" and offers no Apply.
+- **Tests:** `AssistantPanel.test.tsx` (8: preview then Apply as one undo step and select;
+  Discard; a new request discards; Show after another edit; no longer fits, at Show and on
+  arrival; suggest; not available; empty message), `services.test.ts` +1 (request body, an
+  answer of another shape refused). e2e `assistant.spec.ts` (2) against a fake OpenAI-compatible
+  model (`e2e/fakeLlm.mjs`, port 5302, `LLM_BASE_URL` in `playwright.config.ts`) and the server's
+  real resolve: 2D sofa shown, not saved, applied (saved in the living room, no conflict), one
+  undo; a piano refused by the server; "busy" → not available; the chat still there in 3D. 3D:
+  Discard saves nothing; "ideas for the bedroom" turns Suggestions to the bedroom; a sofa
+  applied, saved and selected.
+- Not covered: the preview is checked in the document the views draw (unit test) and by eye
+  (a 2D screenshot), not in pixels by e2e; the real Gemini models were not called in this step.
+
+## P8.4 progress (2026-12-05): the local model as the last resort
+
+Built (server): env `LLM_LOCAL_BASE_URL` / `LLM_LOCAL_MODEL` / `LLM_LOCAL_API_KEY` /
+`LLM_LOCAL_KEEP_ALIVE` / `LLM_LOCAL_REASONING_EFFORT` / `LLM_LOCAL_RESERVE_MS` (default 8000;
+must be under `LLM_TIMEOUT_MS`; the local model needs a main model). `index.ts`:
+`getLocalProvider`, `modelDeadlines`, `askModels` is now a chain main → fallback → local
+(`ModelFailure`, `ModelsUnavailableError` replace `BothUnavailableError`; facts carry
+`passedOver`). Deadlines from the start of the request: the hosted models share
+`LLM_TIMEOUT_MS − LLM_LOCAL_RESERVE_MS` (main 60% of it with a fallback), the local model has
+until the end. The main model is always asked; a later one only with ≥ 1 s left. Only "not
+available" moves on, never an unusable answer. `provider.ts` sends `keep_alive` (Ollama: `-1` =
+stay loaded; checked: `ollama ps` shows "Forever" through the OpenAI-compatible endpoint).
+`server.ts` warms the local model at start and every 15 minutes (`keepLocalModelWarm`), because
+a cold load took **79 s** (qwen3:30b). `npm run eval:assistant -- --local [--model x]`. Tests:
+`index.test.ts` +6, `env.test.ts` +1; 134 / 134 assistant + env tests pass.
+
+Measured with a stand-in while Gemma downloads (`qwen3:30b`, 30B MoE ~3B active, 18 GB, like
+Gemma 4 26B-A4B; Ollama 0.40.21 on the P6000, context 4096; our prompt is 964 tokens):
+
+| qwen3:30b local | Correct | Invalid after repair | Errors | p50 / p95 |
+|---|---|---|---|---|
+| thinking on (default) | 54 / 56 (96.4%) | 0% | 0 | 7.3 s / 22.1 s |
+| `LLM_LOCAL_REASONING_EFFORT=none` | 47 / 56 (83.9%) | 16.1% | 0 | 1.0 s / 1.6 s |
+
+With thinking off every miss is a missing field (the server refuses it, no wrong change).
+GPU memory with qwen3:30b loaded and the segmentation model running its eval (5 plans, cuda):
+peak **19.5 of 23 GB**. `qwen3:14b` (dense) was worse: 0 / 3, it put the furniture in `name`.
+
+Findings:
+- 2026-12-05 00:28 the Ollama app's model location was changed to `D:\Ollama_models` (C: has
+  15 GB free; Gemma needs 18.7 GB), which restarted Ollama and cut the first download. The old
+  models are still in `C:\Users\PC\.ollama\models`; `qwen3:30b` was copied (not moved) to D:.
+- Downloads run at ~1.6–2 MB/s and the connection drops at times (Neon "can't reach database"
+  in three server integration tests during the download; two passed on a rerun, the DXF one
+  kept hitting the network error).
+
+**Parked by the user 2026-12-05** ("download and implement the local model later on"): the
+download was stopped (the partial one stays in `D:\Ollama_models`, `ollama pull gemma4:26b`
+resumes it) and qwen3:30b unloaded from the GPU. When it resumes: Gemma 4 (`gemma4:26b`) eval with and without thinking; choose
+`LLM_LOCAL_RESERVE_MS` / `LLM_TIMEOUT_MS` from its numbers; the production route to Ollama
+through the tunnel (Ollama has no authentication: ask the user); docs/05; full checks.

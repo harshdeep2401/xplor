@@ -13,6 +13,7 @@ import PageLoader from '../components/PageLoader'
 import ViewToggle from '../components/Editor/ViewToggle'
 import { useHomeDocument } from './home/useHomeDocument'
 import { useProjectHome } from './home/useProjectHome'
+import { useAssistant } from './home/useAssistant'
 import '../styles/editor.css'
 
 // Each view loads the first time it's shown (Konva and three.js are big).
@@ -28,6 +29,8 @@ export default function EditorPage() {
 
   const editor = useHomeDocument()
   const home = useProjectHome(projectId, editor)
+  // The AI editor's chat (P8.3): here, so it survives the 2D / 3D switch.
+  const assistant = useAssistant({ projectId: projectId ?? '', editor })
 
   if (!projectId) return <Navigate to="/dashboard" replace />
   if (home.loadError) {
@@ -48,6 +51,7 @@ export default function EditorPage() {
     projectId,
     project: home.project,
     editor,
+    assistant,
     saveStatus: home.saveStatus,
     saveNow: home.saveNow,
     onBack: () => navigate('/dashboard'),
@@ -69,6 +73,7 @@ export type EditorViewProps = {
   projectId: string
   project: NonNullable<ReturnType<typeof useProjectHome>['project']>
   editor: ReturnType<typeof useHomeDocument>
+  assistant: ReturnType<typeof useAssistant>
   saveStatus: string
   saveNow: () => Promise<boolean>
   onBack: () => void

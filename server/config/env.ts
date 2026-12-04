@@ -139,6 +139,19 @@ const schema = z
     LLM_FALLBACK_MODEL: z.string().optional(),
     LLM_FALLBACK_BASE_URL: z.url().optional(),
     LLM_FALLBACK_API_KEY: z.string().optional(),
+    // The last resort (P8.4, the user's choice 2026-12-04): a model on the GPU
+    // PC (Ollama), asked only when the main and fallback models are not
+    // available or have used up their time. It keeps LLM_LOCAL_RESERVE_MS of
+    // LLM_TIMEOUT_MS for itself. LLM_LOCAL_KEEP_ALIVE is sent as Ollama's
+    // keep_alive (-1 = stay loaded); blank = not sent (other servers).
+    LLM_LOCAL_BASE_URL: z.url().optional(),
+    LLM_LOCAL_MODEL: z.string().optional(),
+    LLM_LOCAL_API_KEY: z.string().optional(),
+    LLM_LOCAL_KEEP_ALIVE: z.string().optional(),
+    // Its own reasoning_effort ("none" = answer without thinking first: Qwen 3
+    // and Gemma 4 take seconds longer when they think).
+    LLM_LOCAL_REASONING_EFFORT: z.string().optional(),
+    LLM_LOCAL_RESERVE_MS: z.coerce.number().int().positive().default(8000),
     // Answered assistant requests per user per hour (P8.2; real quotas in P7).
     ASSISTANT_LIMIT_PER_HOUR: z.coerce.number().int().positive().default(50),
   })
@@ -177,6 +190,18 @@ const schema = z
     }
     if (env.LLM_FALLBACK_MODEL && !env.LLM_MODEL) {
       demand(false, 'LLM_MODEL', 'is required when LLM_FALLBACK_MODEL is set')
+    }
+    if (Boolean(env.LLM_LOCAL_BASE_URL) !== Boolean(env.LLM_LOCAL_MODEL)) {
+      const missing = env.LLM_LOCAL_BASE_URL ? 'LLM_LOCAL_MODEL' : 'LLM_LOCAL_BASE_URL'
+      demand(false, missing, 'is required when the other LLM_LOCAL_ setting is set')
+    }
+    if (env.LLM_LOCAL_MODEL) {
+      demand(Boolean(env.LLM_MODEL), 'LLM_MODEL', 'is required when LLM_LOCAL_MODEL is set')
+      demand(
+        env.LLM_LOCAL_RESERVE_MS < env.LLM_TIMEOUT_MS,
+        'LLM_LOCAL_RESERVE_MS',
+        'must be less than LLM_TIMEOUT_MS',
+      )
     }
     if (env.NODE_ENV !== 'production') return
     // Reset and verification links are secrets: never leave them in logs or files.

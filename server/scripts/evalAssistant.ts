@@ -3,6 +3,7 @@
 //
 //   npm run eval:assistant
 //     [--model <name>]        another model at the same LLM_BASE_URL
+//     [--local]               the local model instead (LLM_LOCAL_BASE_URL / _MODEL, P8.4)
 //     [--only <id,id>]        just these cases
 //     [--delay-ms <n>]        wait between requests (free tiers' requests per minute)
 //     [--out results.json]    every case's answer (not committed)
@@ -16,6 +17,7 @@ import { env } from '../config/env'
 import {
   askForIntent,
   getAssistantProvider,
+  getLocalProvider,
   LlmRateLimitedError,
   LlmUnavailableError,
   summarizeHome,
@@ -41,14 +43,21 @@ const option = (name: string) => {
   const at = args.indexOf(name)
   return at >= 0 ? args[at + 1] : undefined
 }
-const model = option('--model') ?? env.LLM_MODEL
+const local = args.includes('--local')
+const model = option('--model') ?? (local ? env.LLM_LOCAL_MODEL : env.LLM_MODEL)
 const only = option('--only')?.split(',')
 const delayMs = Number(option('--delay-ms') ?? 0)
 const out = option('--out')
 
-const provider = getAssistantProvider({ ...env, LLM_MODEL: model })
+const provider = local
+  ? getLocalProvider({ ...env, LLM_LOCAL_MODEL: model })
+  : getAssistantProvider({ ...env, LLM_MODEL: model })
 if (!provider) {
-  console.error('Set LLM_BASE_URL and LLM_MODEL in server/.env first.')
+  console.error(
+    local
+      ? 'Set LLM_BASE_URL / LLM_MODEL and LLM_LOCAL_BASE_URL / LLM_LOCAL_MODEL in server/.env first.'
+      : 'Set LLM_BASE_URL and LLM_MODEL in server/.env first.',
+  )
   process.exit(1)
 }
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

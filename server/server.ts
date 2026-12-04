@@ -13,6 +13,7 @@ import { startJobWorker } from './services/jobs/worker'
 import { flushErrorTracking } from './services/errorTracking'
 import { closeRateLimitStore } from './services/rateLimitStore'
 import { purgeAuditLog } from './services/audit'
+import { getAssistantModels, keepLocalModelWarm } from './services/assistant'
 
 if (env.JWT_SECRET.length < 32) {
   logger.warn('JWT_SECRET is shorter than 32 characters; production will refuse to start.')
@@ -37,6 +38,12 @@ const purgeAudit = () =>
     .catch((err: unknown) => logger.warn({ err }, 'Could not trim the audit log'))
 void purgeAudit()
 setInterval(() => void purgeAudit(), 24 * 3600 * 1000).unref()
+
+// The AI editor's last-resort model on the GPU PC (P8.4): loaded now and kept
+// loaded, so it answers in time when the hosted models are not available.
+keepLocalModelWarm(getAssistantModels(), (err) =>
+  logger.warn({ err: err.message.slice(0, 200) }, 'Could not warm up the local assistant model'),
+)
 
 // Stop taking requests and let the job in flight finish its attempt.
 const shutdown = (signal: string) => {

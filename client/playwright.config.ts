@@ -50,6 +50,8 @@ export const API_URL = `http://localhost:${API_PORT}/api`
 // A stand-in for the AI service (e2e/fakeAiService.mjs); nothing real is called.
 export const FAKE_AI_PORT = 5301
 const FAKE_AI_SECRET = 'e2e-fake-ai-secret-0123456789-abcdefghij'
+// A stand-in for the AI editor's model (e2e/fakeLlm.mjs, OpenAI-compatible).
+export const FAKE_LLM_PORT = 5302
 
 // Settings for the API server under test; also used by globalSetup/Teardown.
 export const serverEnv = {
@@ -70,6 +72,8 @@ export const serverEnv = {
   APP_URL: `http://localhost:${APP_PORT}`,
   FASTAPI_WEBHOOK_URL: `http://127.0.0.1:${FAKE_AI_PORT}/process-floor-plan`,
   FASTAPI_SECRET: FAKE_AI_SECRET,
+  LLM_BASE_URL: `http://127.0.0.1:${FAKE_LLM_PORT}/v1`,
+  LLM_MODEL: 'fake-intent-model',
   E2E: '1',
 }
 
@@ -105,6 +109,12 @@ export default defineConfig({
     {
       command: `node e2e/fakeAiService.mjs ${FAKE_AI_PORT} ${FAKE_AI_SECRET}`,
       url: `http://127.0.0.1:${FAKE_AI_PORT}/status`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+    {
+      command: `node e2e/fakeLlm.mjs ${FAKE_LLM_PORT}`,
+      url: `http://127.0.0.1:${FAKE_LLM_PORT}/status`,
       reuseExistingServer: false,
       timeout: 30_000,
     },

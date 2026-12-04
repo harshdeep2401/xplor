@@ -508,7 +508,8 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
   - *state and behaviour* (hooks, one concern each): `client/src/pages/home/` — the document and its
     undo history (`useHomeDocument`), loading, autosave and the view a project opens in
     (`useProjectHome`), and what both views share: adding furniture and suggestions
-    (`useAddFurniture`), the suggestions list (`useSuggestions`), restyle — then
+    (`useAddFurniture`), the suggestions list (`useSuggestions`), restyle, the assistant's chat
+    (`useAssistant`, held by the page) — then
     `client/src/pages/editor2d/` — selection, viewport, pointer tools, shortcuts, export — and
     `client/src/pages/editor3d/` — the scene objects, placing things, keyboard, exports;
   - *rendering*: `client/src/components/Editor2D/` — top bar, tool palette, properties sidebar, and
@@ -774,11 +775,17 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
       and key unless `LLM_FALLBACK_BASE_URL` / `LLM_FALLBACK_API_KEY`; `index.ts` `askModels`)
       is asked once with what is left of the budget (with a fallback the main model gets 60% of
       it, so one that hangs still leaves time), the repair on the same model; never for an
-      unusable answer. No fallback, or it fails too: 503 `ASSISTANT_UNAVAILABLE` ("not
-      available right now"), no retry. Quota: `assistantLimiter`, `ASSISTANT_LIMIT_PER_HOUR` answered
+      unusable answer. Then, as the last resort, the **local model** (P8.4, `LLM_LOCAL_*`, off
+      unless set; e.g. Ollama on the GPU PC): the hosted models share `LLM_TIMEOUT_MS` less
+      `LLM_LOCAL_RESERVE_MS`, the local model has until the end (`modelDeadlines`); the main
+      model is always asked, a later one only with 1 s or more left. `LLM_LOCAL_KEEP_ALIVE=-1`
+      keeps it loaded in Ollama and `server.ts` warms it at start and every 15 minutes (a cold
+      load takes over a minute); `LLM_LOCAL_REASONING_EFFORT=none` answers without thinking.
+      Measure it with `npm run eval:assistant -- --local`. None answered: 503
+      `ASSISTANT_UNAVAILABLE` ("not available right now"), no retry. Quota: `assistantLimiter`, `ASSISTANT_LIMIT_PER_HOUR` answered
       requests per user (failed ones don't count; real numbers in P7). Logs carry the provider,
-      action, attempts, the model that answered (`fallback: true` + a warning with the main
-      model's failure), times and outcome, never the user's words. Tests swap the models with
+      action, attempts, the model that answered (`fallback: true` + a warning for each model
+      passed over and why), times and outcome, never the user's words. Tests swap the models with
       `replaceAssistantModels` (`tests/integration/assistant.test.ts`).
     - **Measure every change** of model, prompt (`prompt.ts`, `PROMPT_VERSION`) or intent shape
       with `npm run eval:assistant` (server; `-- --model <name>` for another model at the same
@@ -786,6 +793,17 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
       homes (`scripts/assistant-cases.json`, `scripts/assistantEvalHomes.ts`) with the intent
       expected; it reports accuracy, invalid answers before and after the repair, errors and
       latency against `scripts/assistant-baseline.json` (one entry per model).
+    - **The panel (P8.3)**: "Assistant" at the top of the right sidebar in both views
+      (`components/Editor/AssistantPanel`), above Suggestions. Its state is `pages/home/useAssistant`,
+      held by `EditorPage` (not a view), so the conversation and a pending change survive the 2D /
+      3D switch; the view adds its selection (`selectedItemId`) and where a `suggest` answer goes
+      (the Suggestions panel's room) when it sends, and how to select the changed piece on Apply.
+      A `change` is shown with `editor.preview(command)` (never an undo step) until **Apply** (one
+      `dispatch`, one undo step, autosaved) or **Discard**; a new request discards it. Another
+      edit or gesture ends the preview; "Show" brings it back, and a change that no longer fits
+      says why and offers no Apply. The conversation is kept for the visit only, never stored.
+      e2e runs the server against a fake OpenAI-compatible model (`client/e2e/fakeLlm.mjs`, its
+      answer picked from the user's words; "busy" = 503).
   - **One editor page, two views** (H4). `/editor/:projectId` (`pages/EditorPage.tsx`) loads the
     document once (`useHomeDocument` + `useProjectHome`) and shows `pages/Editor2D` or
     `pages/Editor3D` with a 2D / 3D switch in the top bar (`components/Editor/ViewToggle`): one

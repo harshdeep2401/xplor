@@ -114,6 +114,23 @@ export const restyleResponse = z.object({
 })
 export type RestylePlan = z.infer<typeof restyleResponse>
 
+// POST /api/projects/:id/assistant (P8.2). Mirrors server/services/assistant
+// (AssistantAnswer): one checked change to preview and apply as one undo step
+// (`select` = the piece to select after), a room to show suggestions for, or a
+// refusal in the server's (or, for `none`, the model's) words. `reason` is
+// open: the server may add new ones.
+export const assistantAnswer = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('change'),
+    command: homeCommandSchema,
+    reply: z.string(),
+    select: z.string().optional(),
+  }),
+  z.object({ kind: z.literal('suggest'), roomId: z.string(), reply: z.string() }),
+  z.object({ kind: z.literal('refuse'), reason: z.string(), reply: z.string() }),
+])
+export type AssistantAnswer = z.infer<typeof assistantAnswer>
+
 // GET /api/projects/:id/document: the project's home-v1 (F9), the version to
 // save against, the view it opens in, and whether it was built from the old
 // 2D/3D data (with what couldn't be carried over).

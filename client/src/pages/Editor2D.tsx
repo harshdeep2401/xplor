@@ -34,6 +34,7 @@ import { assetFromDrag, useAddFurniture } from './home/useAddFurniture'
 import { useRestyle } from './home/useRestyle'
 import RestylePanel from '../components/Editor/RestylePanel'
 import SuggestionsPanel from '../components/Editor/SuggestionsPanel'
+import AssistantPanel from '../components/Editor/AssistantPanel'
 import { useSuggestions } from './home/useSuggestions'
 import type { Tool } from './editor2d/types'
 import '../styles/editor.css'
@@ -45,6 +46,7 @@ function Editor2D({
   projectId,
   project,
   editor,
+  assistant,
   saveStatus,
   onBack,
   viewToggle,
@@ -307,6 +309,26 @@ function Editor2D({
           run={run}
           onDuplicate={selection.duplicateSelection}
           onDelete={selection.deleteSelection}
+          assistant={
+            <AssistantPanel
+              assistant={assistant}
+              onSend={(message) =>
+                void assistant.send(message, {
+                  selectedItemId:
+                    selection.selectedKind === 'item'
+                      ? (selection.selectedId ?? undefined)
+                      : undefined,
+                  onSuggest: suggestions.setRoomId,
+                })
+              }
+              onApply={() =>
+                assistant.apply((id) => {
+                  setActiveTool('select')
+                  selection.setSelection([id])
+                })
+              }
+            />
+          }
           suggestions={
             <SuggestionsPanel
               rooms={suggestions.rooms}

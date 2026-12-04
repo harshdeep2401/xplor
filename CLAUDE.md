@@ -144,7 +144,11 @@ other` refused by name), eval 56 / 56; P8.2 API done 2026-12-04: `POST /api/proj
 `LLM_TIMEOUT_MS` = whole-request budget, 503 `ASSISTANT_OFF` / `ASSISTANT_UNAVAILABLE`, quota
 `ASSISTANT_LIMIT_PER_HOUR` (answered requests only, 50/hour); P8.2b fallback done 2026-12-04:
 `LLM_FALLBACK_MODEL` (`gemini-3.1-flash-lite`, 55 / 56) asked only when the main model is not
-available, main gets 60% of the budget; panel always shown; next P8.3 panel). The Progress table in
+available, main gets 60% of the budget; panel always shown; P8.3 panel done 2026-12-04:
+`useAssistant` held by `EditorPage`, `AssistantPanel` above Suggestions in 2D and 3D, preview via
+`editor.preview`, Apply = one undo step, e2e against `e2e/fakeLlm.mjs`; P8.4 local model parked
+by the user 2026-12-05: chain main → fallback → local built, off unless `LLM_LOCAL_*` set; Gemma
+download, eval and tunnel route later; **P8 minimum done 2026-12-05. Now: P7 deployment**). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).

@@ -38,16 +38,44 @@ export function getFallbackProvider(source = env): LlmProvider | null {
   })
 }
 
+// The last resort (P8.4, the user's choice 2026-12-04): the GPU PC's model
+// (Ollama), asked only when the hosted ones are not available or out of time.
+// null without a main model or without LLM_LOCAL_BASE_URL / LLM_LOCAL_MODEL.
+export function getLocalProvider(source = env): LlmProvider | null {
+  if (!getAssistantProvider(source) || !source.LLM_LOCAL_BASE_URL || !source.LLM_LOCAL_MODEL) {
+    return null
+  }
+  return openAiCompatible({
+    baseUrl: source.LLM_LOCAL_BASE_URL,
+    model: source.LLM_LOCAL_MODEL,
+    apiKey: source.LLM_LOCAL_API_KEY,
+    responseFormat: source.LLM_RESPONSE_FORMAT,
+    keepAlive: source.LLM_LOCAL_KEEP_ALIVE,
+    reasoningEffort: source.LLM_LOCAL_REASONING_EFFORT,
+    timeoutMs: source.LLM_TIMEOUT_MS,
+  })
+}
+
 export interface AssistantModels {
   main: LlmProvider
   fallback?: LlmProvider
+  local?: LlmProvider
+  // With a local model: the part of the budget kept for it.
+  localReserveMs?: number
 }
 
 export function getAssistantModels(source = env): AssistantModels | null {
   const main = getAssistantProvider(source)
   if (!main) return null
+  const models: AssistantModels = { main }
   const fallback = getFallbackProvider(source)
-  return fallback ? { main, fallback } : { main }
+  if (fallback) models.fallback = fallback
+  const local = getLocalProvider(source)
+  if (local) {
+    models.local = local
+    models.localReserveMs = source.LLM_LOCAL_RESERVE_MS
+  }
+  return models
 }
 
 // The models the API uses: the configured ones, unless a test put others in
@@ -113,59 +141,104 @@ export async function askForIntent(
     : { intent: null, problems: [checked.problem, rechecked.problem], attempts: 2, ms }
 }
 
-// With a fallback, the main model may use this share of the budget, so one
-// that hangs still leaves the fallback time to answer.
+// With a fallback, the main model may use this share of the hosted models'
+// time, so one that hangs still leaves the fallback time to answer.
 export const MAIN_BUDGET_SHARE = 0.6
+
+// A model passed over because it was not available.
+export interface ModelFailure {
+  model: string
+  error: LlmUnavailableError
+}
 
 export interface ModelsAnswer extends IntentAnswer {
   // The model that answered (its provider name).
   model: string
-  // Why the main model was passed over, when the fallback answered.
-  mainFailure?: LlmUnavailableError
+  // The models asked before it, and why they didn't answer.
+  passedOver: ModelFailure[]
 }
 
-// askForIntent on the main model; when it is not available, once more on the
-// fallback with what is left of the budget (one conversation, one model: the
-// repair goes to the model that gave the first answer). Without a fallback,
-// or when the fallback is not available either, the error is thrown (the
-// fallback's, the main one beside it in BothUnavailableError).
+// When each model must have answered, in ms from the start of the request
+// (undefined = its own timeout): the hosted models share the budget less the
+// local model's reserve (the main one MAIN_BUDGET_SHARE of it when there is a
+// fallback), the local model has until the end.
+export function modelDeadlines(
+  models: AssistantModels,
+  budgetMs?: number,
+): { provider: LlmProvider; deadline?: number }[] {
+  const { main, fallback, local } = models
+  if (budgetMs === undefined) {
+    return [main, fallback, local].filter((p) => p !== undefined).map((provider) => ({ provider }))
+  }
+  const hosted = local ? budgetMs - (models.localReserveMs ?? 0) : budgetMs
+  const steps: { provider: LlmProvider; deadline?: number }[] = [
+    { provider: main, deadline: fallback ? Math.round(hosted * MAIN_BUDGET_SHARE) : hosted },
+  ]
+  if (fallback) steps.push({ provider: fallback, deadline: hosted })
+  if (local) steps.push({ provider: local, deadline: budgetMs })
+  return steps
+}
+
+// askForIntent on the main model; when it is not available, on the fallback,
+// then on the local model, each until its deadline (one conversation, one
+// model: the repair goes to the model that gave the first answer). A model
+// after the main one with under MIN_REPAIR_MS left is not asked. Only "not available" passes a
+// request on, never an unusable answer or another error. None answered: the
+// one model's error, or ModelsUnavailableError with all of them.
 export async function askModels(
   models: AssistantModels,
   summary: HomeSummary,
   request: string,
   budgetMs?: number,
 ): Promise<ModelsAnswer> {
-  const { main, fallback } = models
   const started = performance.now()
-  const mainBudget =
-    fallback && budgetMs !== undefined ? Math.round(budgetMs * MAIN_BUDGET_SHARE) : budgetMs
-  try {
-    const answer = await askForIntent(main, summary, request, mainBudget)
-    return { ...answer, model: main.name }
-  } catch (error) {
-    if (!fallback || !(error instanceof LlmUnavailableError)) throw error
+  const passedOver: ModelFailure[] = []
+  for (const [i, { provider, deadline }] of modelDeadlines(models, budgetMs).entries()) {
     let left: number | undefined
-    if (budgetMs !== undefined) {
-      left = Math.round(budgetMs - (performance.now() - started))
-      if (left < MIN_REPAIR_MS) throw error
+    if (deadline !== undefined) {
+      left = Math.round(deadline - (performance.now() - started))
+      // The main model is always asked; the next ones only with time to answer.
+      if (i > 0 && left < MIN_REPAIR_MS) continue
     }
     try {
-      const answer = await askForIntent(fallback, summary, request, left)
-      return { ...answer, model: fallback.name, mainFailure: error }
-    } catch (fallbackError) {
-      if (!(fallbackError instanceof LlmUnavailableError)) throw fallbackError
-      throw new BothUnavailableError(error, fallbackError)
+      const answer = await askForIntent(provider, summary, request, left)
+      return { ...answer, model: provider.name, passedOver }
+    } catch (error) {
+      if (!(error instanceof LlmUnavailableError)) throw error
+      passedOver.push({ model: provider.name, error })
     }
+  }
+  if (passedOver.length === 1) throw passedOver[0].error
+  if (passedOver.length === 0) throw new LlmUnavailableError('No time was left to ask a model.')
+  throw new ModelsUnavailableError(passedOver)
+}
+
+// No model was available: the last one's message and status, all failures kept.
+export class ModelsUnavailableError extends LlmUnavailableError {
+  constructor(readonly failures: ModelFailure[]) {
+    const last = failures[failures.length - 1].error
+    super(last.message, last.status, { cause: last })
+    this.name = 'ModelsUnavailableError'
   }
 }
 
-// Neither model is available: the fallback's message and status, both errors kept.
-export class BothUnavailableError extends LlmUnavailableError {
-  constructor(
-    readonly main: LlmUnavailableError,
-    readonly fallback: LlmUnavailableError,
-  ) {
-    super(fallback.message, fallback.status, { cause: fallback })
-    this.name = 'BothUnavailableError'
+// Load the local model before anyone needs it (Ollama loads on the first
+// request; with keep_alive -1 it then stays), and again now and then in case
+// the PC restarted. Best effort: a failure is only logged.
+export const WARM_EVERY_MS = 15 * 60_000
+export function keepLocalModelWarm(
+  models: AssistantModels | null,
+  log: (error: LlmUnavailableError | Error) => void,
+): (() => void) | null {
+  const local = models?.local
+  if (!local) return null
+  const warm = () => {
+    local
+      .complete([{ role: 'user', content: 'Reply with {}' }], { timeoutMs: 120_000 })
+      .catch((error: Error) => log(error))
   }
+  warm()
+  const timer = setInterval(warm, WARM_EVERY_MS)
+  timer.unref()
+  return () => clearInterval(timer)
 }

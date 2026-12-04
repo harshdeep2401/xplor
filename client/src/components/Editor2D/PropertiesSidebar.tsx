@@ -31,7 +31,9 @@ interface PropertiesSidebarProps {
   run: Run
   onDuplicate: () => void
   onDelete: () => void
-  // Furniture suggestions (P6.3), at the top (not while measuring or calibrating).
+  // The assistant's chat (P8.3) and the furniture suggestions (P6.3), at the
+  // top (not while measuring or calibrating).
+  assistant?: ReactNode
   suggestions?: ReactNode
 }
 
@@ -44,7 +46,7 @@ const KIND_NAMES: Record<ObjectKind, string> = {
 }
 
 // The right sidebar: help for the Measure and Calibrate tools; otherwise the
-// furniture suggestions (P6.3) above actions for a multi-selection, the
+// assistant (P8.3) and furniture suggestions (P6.3) above actions for a multi-selection, the
 // selected object's properties, or (with nothing selected) the keyboard
 // shortcuts.
 export default function PropertiesSidebar(props: PropertiesSidebarProps) {
@@ -61,7 +63,12 @@ export default function PropertiesSidebar(props: PropertiesSidebarProps) {
 
   return (
     <div className="editor-sidebar right-sidebar">
-      {activeTool !== 'measure' && activeTool !== 'calibrate' && props.suggestions}
+      {activeTool !== 'measure' && activeTool !== 'calibrate' && (
+        <>
+          {props.assistant}
+          {props.suggestions}
+        </>
+      )}
       <h3>{title}</h3>
       {activeTool === 'measure' ? (
         <MeasurePanel measure={props.measure} />

@@ -38,6 +38,8 @@ export interface OpenAiCompatibleConfig {
   // OpenAI's reasoning_effort ("none", "low", ...), for models that think
   // before answering. Left out unless set.
   reasoningEffort?: string
+  // Ollama's keep_alive ("-1" = stay loaded, "10m"...). Left out unless set.
+  keepAlive?: string
   timeoutMs?: number
   fetchImpl?: typeof fetch
 }
@@ -82,6 +84,11 @@ export function openAiCompatible(config: OpenAiCompatibleConfig): LlmProvider {
         body.response_format = { type: 'json_object' }
       }
       if (config.reasoningEffort) body.reasoning_effort = config.reasoningEffort
+      if (config.keepAlive) {
+        // A number of seconds is sent as a number, a duration ("10m") as text.
+        const seconds = Number(config.keepAlive)
+        body.keep_alive = Number.isFinite(seconds) ? seconds : config.keepAlive
+      }
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
       if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`
 

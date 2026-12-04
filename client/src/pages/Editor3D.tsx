@@ -33,6 +33,7 @@ import Toolbar from '../components/Editor/Toolbar'
 import SceneList from '../components/Editor/SceneList'
 import PropertiesPanel from '../components/Editor/PropertiesPanel'
 import SuggestionsPanel from '../components/Editor/SuggestionsPanel'
+import AssistantPanel from '../components/Editor/AssistantPanel'
 import TransformModeBar from '../components/Editor/TransformModeBar'
 import ExportGlbModal from '../components/Editor/ExportGlbModal'
 import QualityToggle from '../components/Editor/QualityToggle'
@@ -65,6 +66,7 @@ export default function Editor3D({
   projectId,
   project,
   editor,
+  assistant,
   saveStatus,
   saveNow,
   onBack,
@@ -313,6 +315,16 @@ export default function Editor3D({
 
         {!walking && (
           <div className="w-80 bg-surface border-0 border-l border-solid border-line p-4 overflow-y-auto">
+            <AssistantPanel
+              assistant={assistant}
+              onSend={(message) =>
+                void assistant.send(message, {
+                  selectedItemId: handlesKind === 'item' ? (selectedId ?? undefined) : undefined,
+                  onSuggest: suggestions.setRoomId,
+                })
+              }
+              onApply={() => assistant.apply(setSelected)}
+            />
             <SuggestionsPanel
               rooms={suggestions.rooms}
               loading={suggestions.loading}

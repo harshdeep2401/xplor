@@ -121,3 +121,20 @@ test('the fallback model needs a main model, and its own address or key need its
   assert.throws(() => loadEnv({ ...main, LLM_FALLBACK_API_KEY: 'k' }), /LLM_FALLBACK_MODEL/)
   assert.throws(() => loadEnv({ ...main, LLM_FALLBACK_BASE_URL: 'not a url' }), /LLM_FALLBACK/)
 })
+
+test('the local model needs a main model, its address and name, and a reserve under the budget', async () => {
+  const { loadEnv } = await import('./env')
+  const main = { ...base, LLM_BASE_URL: 'https://gemini.test/v1', LLM_MODEL: 'lite' }
+  const local = { LLM_LOCAL_BASE_URL: 'http://localhost:11434/v1', LLM_LOCAL_MODEL: 'gemma4:26b' }
+  const on = loadEnv({ ...main, ...local, LLM_LOCAL_KEEP_ALIVE: '-1' })
+  assert.equal(on.LLM_LOCAL_MODEL, 'gemma4:26b')
+  assert.equal(on.LLM_LOCAL_KEEP_ALIVE, '-1')
+  assert.equal(on.LLM_LOCAL_RESERVE_MS, 8000)
+  assert.throws(() => loadEnv({ ...base, ...local }), /LLM_MODEL/)
+  assert.throws(() => loadEnv({ ...main, LLM_LOCAL_MODEL: 'gemma4:26b' }), /LLM_LOCAL_BASE_URL/)
+  assert.throws(() => loadEnv({ ...main, LLM_LOCAL_BASE_URL: 'http://pc/v1' }), /LLM_LOCAL_MODEL/)
+  assert.throws(
+    () => loadEnv({ ...main, ...local, LLM_TIMEOUT_MS: '8000', LLM_LOCAL_RESERVE_MS: '8000' }),
+    /LLM_LOCAL_RESERVE_MS/,
+  )
+})

@@ -4,9 +4,10 @@ import { ServiceUnavailableError } from '../errors'
 import { assertOwnsProject, currentUserId } from '../services/access'
 import {
   assistantModels,
-  BothUnavailableError,
   LlmRateLimitedError,
   LlmUnavailableError,
+  ModelsUnavailableError,
+  type ModelFailure,
 } from '../services/assistant'
 import { answerRequest } from '../services/assistant/answer'
 import { listCatalog } from '../services/catalog'
@@ -24,8 +25,8 @@ export const ASSISTANT_UNAVAILABLE =
 // names an intent; the server places and checks (services/assistant). Nothing
 // is stored. No model configured: 503 ASSISTANT_OFF. The main model unreachable,
 // too slow or rate-limited: the fallback model when one is configured (P8.2b),
-// else (or when it fails too) 503 ASSISTANT_UNAVAILABLE. Nothing is sent to a
-// model the configuration doesn't name.
+// then the local model (P8.4); none answered: 503 ASSISTANT_UNAVAILABLE.
+// Nothing is sent to a model the configuration doesn't name.
 export const askAssistant = async (
   req: Request<IdParams, unknown, AssistantBody>,
   res: Response,
@@ -37,18 +38,15 @@ export const askAssistant = async (
   const catalog = await listCatalog()
   try {
     const { answer, facts } = await answerRequest(models, catalog, req.body, env.LLM_TIMEOUT_MS)
-    const { mainFailure, ...rest } = facts
-    if (mainFailure) {
-      req.log.warn(
-        failureFacts(models.main.name, mainFailure),
-        'Assistant main model not available',
-      )
+    const { passedOver, ...rest } = facts
+    for (const failure of passedOver) {
+      req.log.warn(failureFacts(failure), 'Assistant model not available, the next one asked')
     }
     // What happened, never what the user typed.
     req.log.info(
       {
         ...rest,
-        fallback: Boolean(mainFailure),
+        fallback: passedOver.length > 0,
         kind: answer.kind,
         reason: answer.kind === 'refuse' ? answer.reason : undefined,
       },
@@ -57,23 +55,21 @@ export const askAssistant = async (
     res.status(200).json(answer)
   } catch (error) {
     if (!(error instanceof LlmUnavailableError)) throw error
-    if (error instanceof BothUnavailableError && models.fallback) {
-      req.log.warn(failureFacts(models.main.name, error.main), 'Assistant main model not available')
-      req.log.warn(
-        failureFacts(models.fallback.name, error.fallback),
-        'Assistant model not available',
-      )
-    } else {
-      req.log.warn(failureFacts(models.main.name, error), 'Assistant model not available')
+    const failures: ModelFailure[] =
+      error instanceof ModelsUnavailableError
+        ? error.failures
+        : [{ model: models.main.name, error }]
+    for (const failure of failures) {
+      req.log.warn(failureFacts(failure), 'Assistant model not available')
     }
     throw new ServiceUnavailableError(ASSISTANT_UNAVAILABLE, 'ASSISTANT_UNAVAILABLE')
   }
 }
 
 // A model's failure for the log: its status and the start of its message.
-function failureFacts(provider: string, error: LlmUnavailableError) {
+function failureFacts({ model, error }: ModelFailure) {
   return {
-    provider,
+    provider: model,
     status: error.status,
     rateLimited: error instanceof LlmRateLimitedError,
     err: error.message.slice(0, 200),

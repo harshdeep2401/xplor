@@ -1,14 +1,14 @@
 // One request to the AI editor, start to end (P8.2): the home in short ids,
 // the model's intent (askModels: one try and at most one repair, on the
-// fallback model when the main one is not available), then the
+// fallback, then the local model when the ones before are not available), then the
 // deterministic resolve into one checked command. Nothing is stored: the
 // editor previews the change and applies it as one undo step, or discards it.
 // Provider errors (unreachable, too slow, rate-limited; both models when
-// there are two) are thrown: the caller
+// there are several) are thrown: the caller
 // answers "not available right now".
 import type { HomeV1 } from '@xplor/home'
 import type { CatalogItem } from '../recommender/types'
-import { askModels, type AssistantModels, type LlmUnavailableError } from '.'
+import { askModels, type AssistantModels, type ModelFailure } from '.'
 import type { Action } from './intent'
 import { resolveIntent, type RefusalReason, type Resolution } from './resolve'
 import { summarizeHome } from './summary'
@@ -32,9 +32,9 @@ export type AssistantAnswer =
 export interface AnswerFacts {
   action: Action | null
   attempts: number
-  // The model that answered, and why the main one didn't when that was the fallback.
+  // The model that answered, and the ones passed over before it (and why).
   model: string
-  mainFailure?: LlmUnavailableError
+  passedOver: ModelFailure[]
   modelMs: number
   resolveMs: number
 }
@@ -57,7 +57,7 @@ export async function answerRequest(
     action: asked.intent?.action ?? null,
     attempts: asked.attempts,
     model: asked.model,
-    mainFailure: asked.mainFailure,
+    passedOver: asked.passedOver,
     modelMs: asked.ms,
     resolveMs: 0,
   }
