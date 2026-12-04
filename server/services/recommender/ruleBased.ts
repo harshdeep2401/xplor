@@ -1,4 +1,12 @@
-import type { SceneAsset, SceneRoom, SceneV1, SceneWall, Vec2, Vec3 } from '../converter/types'
+import type {
+  RoomType,
+  SceneAsset,
+  SceneRoom,
+  SceneV1,
+  SceneWall,
+  Vec2,
+  Vec3,
+} from '../converter/types'
 import { assignAssetRooms } from '../converter/sceneAssets'
 import { pointInPolygon, roomTypeFromShape } from '../converter/roomSemantics'
 import { type Box, distanceToSegment, polygonArea } from './geometry'
@@ -54,6 +62,9 @@ export interface PlaceRequest {
   later: { role: Role; size: Vec3 }[]
   // Only a clean spot (v2); false = the least bad one will do.
   strict: boolean
+  // An extra cost for a spot (v2): the AI editor's "near the window" or
+  // "facing the TV" (P8.1). BREAK when the spot isn't what was asked for.
+  prefer?: (box: Box) => number
 }
 
 // How a recommender places one piece. A placer that can be strict asks for a
@@ -70,7 +81,7 @@ export const firstFitPlacer: Placer = {
 }
 
 // What an existing asset occupies, from its saved size and transform.
-function assetBox(asset: SceneAsset): Box | null {
+export function assetBox(asset: SceneAsset): Box | null {
   // Primitives are 1 m shapes; a model with no saved size can't be measured here.
   const size: Vec3 | null =
     asset.baseSize ?? (asset.kind === 'primitive' ? { x: 1, y: 1, z: 1 } : null)
@@ -244,7 +255,7 @@ function article(word: string): string {
   return /^[aeiou]/i.test(word) ? `an ${word}` : `a ${word}`
 }
 
-const ROOM_WORDS: Record<string, string> = {
+export const ROOM_WORDS: Record<string, string> = {
   living: 'living room',
   bedroom: 'bedroom',
   kitchen: 'kitchen',
@@ -517,6 +528,34 @@ function recommendRoom(
   }
   if (room.name) out.name = room.name
   return out
+}
+
+// One room ready to place pieces in one at a time (the AI editor, P8.1): its
+// type, floor area and space (its outline, everything in the way, doorways and
+// windows), as a recommender sees them. Null when the scene has no such room.
+export interface RoomForPlacing {
+  type: RoomType
+  area: number
+  space: RoomSpace
+}
+
+export function roomForPlacing(scene: SceneV1, roomId: string): RoomForPlacing | null {
+  const withRooms = assignAssetRooms(scene)
+  const room = withRooms.rooms?.find((r) => r.id === roomId)
+  if (!room) return null
+  const area = room.area ?? Math.abs(polygonArea(room.floorPolygon))
+  const boxes = (withRooms.assets ?? []).map(assetBox).filter((b): b is Box => b !== null)
+  return {
+    type: room.type ?? roomTypeFromShape(room.floorPolygon, area),
+    area,
+    space: roomSpace(
+      withRooms,
+      room,
+      boxes,
+      doorZones(withRooms.walls),
+      windowZones(withRooms.walls),
+    ),
+  }
 }
 
 // A rules recommender: the kits and roles of rules.ts, placed by `placer`.

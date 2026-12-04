@@ -99,4 +99,12 @@ test('the JSON Schema offers the same choices as the check', () => {
   assert.deepEqual(INTENT_JSON_SCHEMA.properties.action.enum, [...ACTIONS])
   assert.deepEqual(INTENT_JSON_SCHEMA.properties.what.enum, WHATS)
   assert.ok(WHATS.includes('sofa') && WHATS.includes('coatStand'))
+  assert.equal(WHATS[WHATS.length - 1], 'other')
+})
+
+test("furniture not in the library: what other, with the user's words", () => {
+  const result = check({ action: 'add', what: 'other', otherWhat: ' a piano ', reply: 'x' })
+  assert.ok(result.ok)
+  assert.equal(result.intent.otherWhat, 'a piano')
+  assert.match(problem({ action: 'add', what: 'piano', reply: 'x' }), /"what"/)
 })

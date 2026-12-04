@@ -11,10 +11,11 @@ import { z } from 'zod'
 import { STYLES } from '@xplor/home'
 import { ROLES } from '../recommender/rules'
 
-export const INTENT_VERSION = 'intent-v1'
+export const INTENT_VERSION = 'intent-v2'
 
 export const ACTIONS = [
-  'add', // a new piece of furniture (`what`), optionally in `room`, `near` / `facing` a `target`
+  'add', // a new piece of furniture (`what`), optionally in `room`, `near` / `facing` a `target`;
+  // `what: other` = not in the library (`otherWhat` says what): the server refuses it
   'move', // an existing `item` to a `room`, or near / facing a `target`
   'rotate', // an existing `item` by `degrees`, or to face a `target`
   'delete', // an existing `item`
@@ -28,8 +29,12 @@ export type Action = (typeof ACTIONS)[number]
 
 export const RELATIONS = ['near', 'facing'] as const
 
-// What can be added: the recommender's roles, so placement knows each one.
-export const WHATS = Object.keys(ROLES) as [string, ...string[]]
+// What can be added: the recommender's roles, so placement knows each one,
+// and `other` for anything else (intent-v2, the user's answer: refused by name,
+// so a weak model needn't pick the nearest role, a piano becoming a table).
+export const OTHER = 'other'
+const [firstRole, ...otherRoles] = Object.keys(ROLES)
+export const WHATS: [string, ...string[]] = [firstRole, ...otherRoles, OTHER]
 
 // Ids are the short ones the home summary hands out (summary.ts).
 const ref = z.string().trim().min(1).max(20)
@@ -41,6 +46,8 @@ export const intentSchema = z.object({
   action: z.enum(ACTIONS),
   item: optional(ref),
   what: optional(z.enum(WHATS)),
+  // The user's words for a `what: other` ("a piano").
+  otherWhat: optional(z.string().trim().min(1).max(60)),
   room: optional(ref),
   target: optional(ref),
   relation: optional(z.enum(RELATIONS)),
@@ -61,6 +68,7 @@ export const INTENT_JSON_SCHEMA = {
     action: { type: 'string', enum: [...ACTIONS] },
     item: { type: 'string', description: 'id of an existing item (i1, i2, ...)' },
     what: { type: 'string', enum: [...WHATS], description: 'kind of furniture to add' },
+    otherWhat: { type: 'string', description: "with what = other: the user's words for it" },
     room: { type: 'string', description: 'id of a room (r1, r2, ...)' },
     target: { type: 'string', description: 'id of an item or an opening (i…, o…)' },
     relation: { type: 'string', enum: [...RELATIONS] },

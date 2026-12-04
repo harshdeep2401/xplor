@@ -734,14 +734,28 @@ The stack must work the same on macOS, Windows and Linux (CI and containers are 
     (the spots may be stale).
   - **AI editor (P8)** (`server/services/assistant/`; plan and decisions in
     `docs/plans/continue-p8.md`). **The model never edits the home**: it answers with one small
-    **intent** (`intent.ts`, `intent-v1`: `add`, `move`, `rotate`, `delete`, `recolor`, `restyle`,
-    `renameRoom`, `suggest`, or `none` with a reason), one flat JSON object. `checkIntent` parses it
+    **intent** (`intent.ts`, `intent-v2`: `add`, `move`, `rotate`, `delete`, `recolor`, `restyle`,
+    `renameRoom`, `suggest`, or `none` with a reason; `add` with `what: other` + `otherWhat` for
+    furniture not in the library, refused by name), one flat JSON object. `checkIntent` parses it
     (Zod), checks what each action needs and refuses ids the home doesn't have. `askForIntent` asks
     once more, saying what was wrong, when an answer can't be used. The model sees a short text
     summary of the home (`summary.ts`: rooms, their furniture, windows and doors under short ids
     `r1` / `i1` / `o1`, the style and the selection), never the document; `refs` maps the short
     ids back. It never gives coordinates: `add` names a recommender role (`what`, one of
-    `rules.ts` `ROLES`), and placement is the server's (P8.1).
+    `rules.ts` `ROLES`), and placement is the server's.
+    - **Resolve (P8.1, `resolve.ts` `resolveIntent`)**: deterministic, model-free. Short ids back
+      to document ids; new and moved pieces placed by the recommender's scored placer in one room
+      (`ruleBased.ts` `roomForPlacing` + `placeScored`, with the `PlaceRequest.prefer` cost for
+      "near" / "facing" a target); every change ONE command that `applyHomeCommand` has accepted
+      (one undo step). Answer: `change` (command + reply + piece to select), `suggest` (a room id)
+      or `refuse` (a reason code + sentence). The model's reply is shown only for a change made as
+      asked, a suggestion or `none`; when the server refuses or adjusts (no space where asked =
+      best spot in the room and says so; a turn nudged clear of a wall; what stood on a deleted
+      piece) the server writes the sentence. What stands on a piece moves, turns or goes with it
+      (`restyle.ts` `restingOn`). Only pieces that stand ON something (a lamp, a TV, a microwave)
+      need it in the room; a coffee table with no sofa goes in the middle, a chair with no table
+      by a wall. "Clockwise seen from above" is a negative `rotation.y` (the plan draws y down).
+      `resolve.test.ts` resolves every expected intent of the eval cases.
     - **The model** is any OpenAI-compatible chat-completions server (`provider.ts`
       `openAiCompatible`: Gemini's compatible endpoint, Ollama, llama.cpp, vLLM...), chosen by
       `LLM_BASE_URL` + `LLM_MODEL` (+ `LLM_API_KEY`) in the server's env: off unless both are

@@ -3,13 +3,13 @@
   "runs": {
     "openai-compatible gemini-3.5-flash-lite": {
       "cases": 56,
-      "accuracy": 0.982,
+      "accuracy": 1,
       "actionAccuracy": 1,
       "invalidFirst": 0,
       "invalidFinal": 0,
       "errors": 0,
-      "p50Ms": 3245,
-      "p95Ms": 6671,
+      "p50Ms": 2083,
+      "p95Ms": 8862,
       "byAction": {
         "add": {
           "cases": 15,
@@ -25,7 +25,7 @@
         },
         "rotate": {
           "cases": 5,
-          "correct": 4
+          "correct": 5
         },
         "delete": {
           "cases": 6,
@@ -52,8 +52,8 @@
           "correct": 7
         }
       },
-      "intent": "intent-v1",
-      "prompt": "prompt-v1"
+      "intent": "intent-v2",
+      "prompt": "prompt-v2"
     }
   }
 }

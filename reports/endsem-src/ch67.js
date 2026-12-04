@@ -151,7 +151,7 @@ module.exports = () => [
     'Relative to its proposal, XPLOR delivered greater depth and a somewhat different breadth than originally planned. The import pipeline, the editors and the end-to-end integration were delivered and quantitatively evaluated, using a segmentation model with a transformer encoder in place of the proposed YOLOv5 detector. The walkthrough was delivered in the browser rather than on VR headsets, a deliberate decision to serve homeowners on standard computers first. The recommendation system was delivered as an explainable rule-based engine behind an interface that permits its later replacement by a learned model.',
   ),
   P(
-    'The principal limitations have been measured and documented. The wall-count target is met only on ground-truth masks, doors remain the weakest class, room classification requires OCR, real smartphone photographs have not yet been evaluated, the realistic catalogue has been built but not yet loaded into the deployed database, and no frame rate has been measured on a laptop.',
+    'The principal limitations have been measured and documented. The wall-count target is met only on ground-truth masks, doors remain the weakest class, room classification requires OCR, real smartphone photographs have not yet been evaluated, and no frame rate has been measured on a laptop.',
   ),
   P(
     'The strengths of the work are equally concrete. The results reported here are produced by reproducible scripts and tests, and the architecture allows each limitation to be addressed without rework elsewhere in the system.',

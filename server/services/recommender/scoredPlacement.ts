@@ -422,7 +422,7 @@ function costOf(
     const depth = viewDepth(b, space.polygon, space.wallMargin)
     cost += Math.min(0.6, Math.max(0, SOFA_VIEW_M - depth) * 0.4)
   }
-  return cost
+  return cost + (req.prefer?.(b) ?? 0)
 }
 
 // The floor other pieces in the room need, still clear now (for a bed, its

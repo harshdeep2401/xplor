@@ -4,8 +4,9 @@ If a chat runs out of context, the next one starts here. Read `CLAUDE.md`, then
 `docs/plans/product-plan.md` §P8, `docs/plans/continue-p6.md` (the recommender and its
 placement, which P8 reuses), then this file.
 
-**State (2026-12-04): P8.0 done** (intent-v1, the `openai-compatible` adapter, `npm run
-eval:assistant`, baseline on `gemini-3.5-flash-lite`; results and findings below). Order fixed by the user: P6, then P8,
+**State (2026-12-04): P8.0 and P8.1 done** (intent-v2, the `openai-compatible` adapter, `npm run
+eval:assistant` at 56 / 56 on `gemini-3.5-flash-lite`; `resolve.ts` turns intents into checked
+home commands; results and findings below). Next: P8.2 API. Order fixed by the user: P6, then P8,
 then P7. Method as in P1 to P6: measure first, change one thing, measure again, stop for review
 and commit after each step.
 
@@ -44,11 +45,21 @@ and commit after each step.
    API the configuration didn't name.
 4. **Panel in 2D and 3D** (as the suggestions panel in P6), the preview drawn in the open view.
 
+5. **(P8.1) Keep all 8 actions** of intent-v1 (add, move, rotate, delete, recolor, restyle,
+   renameRoom, suggest; `none` refuses).
+6. **(P8.1) Furniture not in the library is refused by name:** `what: "other"` plus the
+   user's words (`otherWhat`); the answer says "I can't add a piano yet: it isn't in the
+   furniture library."
+7. **(P8.1) No space where asked:** place at the best free spot in the same room and say so
+   ("There's no space facing the TV, so I put it …"); the preview lets the user discard it.
+8. **(P8.1) The server writes refusals:** the model's `reply` is shown for a change it can make
+   and for `none`; when the server refuses (no space at all, unknown item, would conflict) it
+   shows its own fixed sentence, so a model can never claim a change that didn't happen.
+
 ## Still open (ask when the step comes)
 
 - The local model and how it runs on the GPU PC (Ollama or llama.cpp; a 7–8B instruct model,
   e.g. Qwen 2.5 7B, next to the segmentation model in memory, or loaded on demand): P8.4.
-- The exact intent list and phrasing of refusals ("I can't do that yet"): P8.1.
 - Quota numbers per user: with P7.
 - ~~A Gemini API key in `server/.env`~~: added 2026-12-04 (`LLM_API_KEY`; never printed).
 
@@ -57,7 +68,7 @@ and commit after each step.
 | Step | Status | What |
 |---|---|---|
 | P8.0 Measure | done 2026-12-04 | intent schema v1, ~50 test requests with expected intents, `eval:assistant`, the `openai-compatible` adapter; Gemini baseline (accuracy, invalid JSON, latency) |
-| P8.1 Resolve | not started | intents → `@xplor/home` commands, deterministic, tested with no model (names → ids, placement from the recommender, refusals) |
+| P8.1 Resolve | done 2026-12-04 | intents → `@xplor/home` commands, deterministic, tested with no model (names → ids, placement from the recommender, refusals) |
 | P8.2 API | not started | `POST /api/projects/:id/assistant`, quota, timeouts, "not available" |
 | P8.3 Panel | not started | chat panel in 2D and 3D, preview, Apply (one undo) / Discard, e2e with a fake model |
 | P8.4 Local model | not started | the GPU PC's model through the tunnel; the eval compared with Gemini |
@@ -102,3 +113,39 @@ Findings:
   it is a candidate for the GPU PC in P8.4 next to Qwen 2.5 7B (memory on the P6000 to check).
 - The eval needs the network; a drop mid-run shows as errors ("could not be reached").
 
+## P8.1 results (2026-12-04)
+
+Built: `server/services/assistant/resolve.ts` `resolveIntent({ home, summary, intent, catalog })`
+→ `change` (one command `applyHomeCommand` accepted, the reply, the piece to select), `suggest`
+(a room id) or `refuse` (reason code + the server's sentence). Model-free and deterministic.
+
+- **Placement** reuses the recommender: `ruleBased.ts` `roomForPlacing` (one room's space, as
+  the recommender sees it) and the scored placer (`placeScored`) with a new
+  `PlaceRequest.prefer` cost: BREAK when a spot isn't near / facing the target, plus a little
+  per metre. Passes: clean and as asked → clean anywhere in the room (reply says so, answer 7)
+  → least bad, as asked if it can be. Up to 4 library sizes of a piece are tried, the home's
+  style first. Roles of existing pieces come from their catalog entry, else their name
+  ("Double bed" → bed).
+- **Intent-v2 / prompt-v2:** `what: other` + `otherWhat` (answer 6). The eval counts it as the
+  refusal it becomes. Re-measured: **56 / 56 (100%)** on `gemini-3.5-flash-lite` (was 55 / 56;
+  "turn the dining table around" now 180°), 0 invalid, 0 errors, p50 2.1 s / p95 8.9 s
+  (one run; the free tier's latency varies). Baseline updated.
+- **Model-free check:** `resolve.test.ts` resolves every expected intent of the 56 eval cases
+  (a perfect model's answers): all resolve to an accepted change / suggestion / the model's
+  refusal, except two honest refusals the eval homes cause (their furniture is not from the
+  library, so restyling one room has nothing to swap; the eval kitchen has no counter for a
+  microwave).
+
+Findings and choices made while building (the user may want to revisit):
+- **What stands on a piece goes with it**: moved and turned with it, deleted with it (the reply
+  adds ""Table lamp" on it goes too."), rather than left floating.
+- **Only pieces that stand ON something need it** (lamp, TV, monitor, microwave): refused with
+  "A microwave stands on a counter cabinet, and "Kitchen" has none yet: add one first." A
+  coffee table with no sofa goes in the middle, a chair with no table by a wall.
+- **A turn that hits a wall is nudged** up to 1 m within its room ("It moves a little to fit.");
+  refused with the home's reason only when nothing fits.
+- **"Make the sofa face the TV"** in the same room with no free wall facing it turns the sofa
+  where it stands (the eval flat has no free 2.1 m of living-room wall).
+- Placing one piece takes ~60 ms (the whole 56-case check runs in well under a second), so P8.2
+  can call it on the request thread; to re-check there with a big home.
+- Placement uses the rules-v2 placer whatever `RECOMMENDER` says (v1 has no scoring).

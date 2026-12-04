@@ -105,6 +105,13 @@ test('the selection and the answer are put in document terms', () => {
   )
 })
 
+test('furniture not in the library counts as the refusal it becomes', () => {
+  const home = EVAL_HOMES.flat
+  const summary = summarizeHome(home)
+  const intent = { action: 'add', what: 'other', otherWhat: 'a piano', reply: 'x' } as const
+  assert.deepEqual(inDocumentTerms(intent, summary, home), { action: 'none' })
+})
+
 test('only the expected fields are compared; lists, numbers and null', () => {
   const expect: EvalCase['expect'] = {
     action: ['move', 'rotate'],

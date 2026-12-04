@@ -2,7 +2,7 @@
 // with the expected one, and the numbers that come out. The script around it
 // (evalAssistant.ts) asks the model.
 import { levelRooms, type HomeV1 } from '@xplor/home'
-import type { Intent } from '../services/assistant/intent'
+import { OTHER, type Intent } from '../services/assistant/intent'
 import type { HomeSummary, SummaryOptions } from '../services/assistant/summary'
 
 // An expected value: one, any of a list, or null = must be left out.
@@ -73,6 +73,8 @@ export function inDocumentTerms(
   summary: HomeSummary,
   home: HomeV1,
 ): Record<string, unknown> {
+  // Furniture not in the library (intent-v2) is refused by the server: a refusal.
+  if (intent.action === 'add' && intent.what === OTHER) return { action: 'none' }
   const roomNames = new Map(levelRooms(home.levels[0]).map((r) => [r.id, r.name ?? r.id]))
   const out: Record<string, unknown> = { ...intent }
   delete out.reply

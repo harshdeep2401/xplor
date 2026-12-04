@@ -138,7 +138,9 @@ suggestions run on a worker thread, `services/recommender/thread.ts`; style shar
 user chose clean layout before style). **Now: P8 small AI editor** (the user's order; live handoff **`docs/plans/continue-p8.md`**;
 P8.0 measure done 2026-12-04: intent-v1, `services/assistant/` with the `openai-compatible`
 adapter (`LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY`), `npm run eval:assistant` (56 requests),
-baseline `gemini-3.5-flash-lite` 98.2%; `gemini-3.5-flash` free tier = 20 requests/day). The Progress table in
+baseline `gemini-3.5-flash-lite` 98.2%; `gemini-3.5-flash` free tier = 20 requests/day;
+P8.1 resolve done 2026-12-04: `services/assistant/resolve.ts`, intent-v2 / prompt-v2 (`what:
+other` refused by name), eval 56 / 56; next P8.2 API). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
   `UserAsset` dropped. `AuditLog` holds security events since F7 (`services/audit.ts`, 90-day purge).

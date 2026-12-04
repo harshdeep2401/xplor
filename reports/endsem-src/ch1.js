@@ -205,7 +205,7 @@ module.exports = () => [
       ['3', 'Main API with user accounts, projects, jobs, image and DXF import, suggestions and restyling', 'Delivered'],
       ['4', 'Web client with a dashboard, a 2D editor and a 3D editor with realism, navigation and dollhouse modes', 'Delivered'],
       ['5', 'Shared home document package (@xplor/home) and four JSON Schema contracts', 'Delivered'],
-      ['6', 'Furniture catalogue pipeline and 95 realistic CC0 and CC BY items with attribution', 'Built; upload to cloud storage in progress'],
+      ['6', 'Furniture catalogue pipeline and 95 realistic CC0 and CC BY items with attribution', 'Delivered; published to cloud storage and loaded into the deployed database'],
       ['7', 'Automated tests (unit, integration, end-to-end, visual and performance) and CI', 'Delivered'],
       ['8', 'Docker images, Cloudflare Tunnel hosting of the AI service and a deployment guide', 'Delivered; public deployment in progress'],
       ['9', 'Documentation: architecture, development guidelines, plans and this report', 'Delivered'],

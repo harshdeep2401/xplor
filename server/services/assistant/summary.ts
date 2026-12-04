@@ -92,7 +92,7 @@ export const knownRefs = (summary: HomeSummary): KnownRefs => ({
 })
 
 // Its own name, else its model file's ("chair.glb" -> "chair").
-function itemName(item: Item): string {
+export function itemName(item: Item): string {
   const name = item.name?.trim()
   if (name) return name
   const file = item.source.split(/[/\\]/).pop() ?? item.source
@@ -101,7 +101,7 @@ function itemName(item: Item): string {
 
 // The rooms on either side of an opening (one for an outside wall, two for a
 // door between rooms): points just off the wall at the opening's middle.
-function roomsBeside(opening: Opening, level: Level, rooms: RoomFact[]): RoomFact[] {
+export function roomsBeside(opening: Opening, level: Level, rooms: RoomFact[]): RoomFact[] {
   const wall = level.walls.find((w) => w.id === opening.wallId)
   if (!wall) return []
   const sides = sidePoints(wall, opening.offset)

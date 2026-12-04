@@ -88,7 +88,7 @@ const inStyle = (item: CatalogItem, style: Style): boolean =>
 const kitRoles = (type: RoomType | undefined): Role[] =>
   type ? KITS[type].map((e) => ROLES[e.role]) : []
 
-function roleOf(item: CatalogItem, type: RoomType | undefined): Role | null {
+export function roleOf(item: CatalogItem, type: RoomType | undefined): Role | null {
   return [...kitRoles(type), ...ROLE_LIST].find((role) => fillsRole(item, role)) ?? null
 }
 
@@ -100,7 +100,7 @@ function roleOrder(role: Role | null, type: RoomType | undefined): number {
   return inKit >= 0 ? inKit : 1000 + ROLE_LIST.indexOf(role)
 }
 
-const realSize = (item: Item) => ({
+export const realSize = (item: Item) => ({
   x: Math.abs(item.baseSize.x * item.scale.x),
   y: Math.abs(item.baseSize.y * item.scale.y),
   z: Math.abs(item.baseSize.z * item.scale.z),
@@ -148,17 +148,8 @@ function swapFor(level: Level, old: Item, next: CatalogItem, role: Role) {
     rotation: old.rotation,
     scale: { x: 1, y: 1, z: 1 },
   }
-  const before = itemSolid(old)
-  const lift = itemSolid(item).top - before.top
-  const resting =
-    Math.abs(lift) < 1e-9
-      ? []
-      : level.items.filter(
-          (o) =>
-            o.id !== old.id &&
-            Math.abs(itemSolid(o).bottom - before.top) <= RESTING_M &&
-            pointInPolygon(o.position, before.footprint),
-        )
+  const lift = itemSolid(item).top - itemSolid(old).top
+  const resting = Math.abs(lift) < 1e-9 ? [] : restingOn(level, old)
   const commands: HomeCommand[] = [
     { type: 'removeObjects', levelId: level.id, ids: [old.id] },
     { type: 'addItems', levelId: level.id, items: [item] },
@@ -170,6 +161,17 @@ function swapFor(level: Level, old: Item, next: CatalogItem, role: Role) {
     })),
   ]
   return { item, commands }
+}
+
+// What stands on top of `item` (a lamp on a nightstand, a TV on its stand).
+export function restingOn(level: Level, item: Item): Item[] {
+  const below = itemSolid(item)
+  return level.items.filter(
+    (o) =>
+      o.id !== item.id &&
+      Math.abs(itemSolid(o).bottom - below.top) <= RESTING_M &&
+      pointInPolygon(o.position, below.footprint),
+  )
 }
 
 const sameSpot = (a: Item['position'], b: Item['position']) =>
