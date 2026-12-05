@@ -120,6 +120,10 @@ const schema = z
     // then unavailable); required in production.
     FASTAPI_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
     AI_SERVICE_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+    // An HTTP proxy for the calls to the AI service only (everything else goes
+    // out directly). On Render: tailscaled's proxy, so the AI service is
+    // reached privately through the tailnet (scripts/render-start.sh).
+    AI_SERVICE_PROXY_URL: z.url().optional(),
 
     // The background job worker (services/jobs), started by server.ts. "off" runs
     // an API-only process (jobs then wait for a worker elsewhere).

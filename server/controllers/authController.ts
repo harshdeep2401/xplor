@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 import bcrypt from 'bcryptjs'
 import { prisma } from '../config/db'
 import { firebaseAuth } from '../config/firebaseAdmin'
+import { logger } from '../config/logger'
 import { signAppToken, verifyAppToken } from '../services/tokens'
 import { clearSessionCookie, readSessionCookie, setSessionCookie } from '../services/sessionCookie'
 import { reportMailFailure, sendVerificationEmail } from '../services/accountEmails'
@@ -87,7 +88,13 @@ const googleLogin = async (req: Request<object, unknown, GoogleLoginBody>, res: 
   let auth
   try {
     auth = firebaseAuth()
-  } catch {
+  } catch (err) {
+    // The reason (missing setting, unreadable private key...) for whoever runs
+    // the server; the key itself never appears in these messages.
+    logger.error(
+      { reason: err instanceof Error ? err.message : String(err) },
+      'Google sign-in is not configured correctly (FIREBASE_* settings)',
+    )
     throw new ServiceUnavailableError(
       'Google sign-in is not available right now. Sign in with your email instead.',
       'GOOGLE_SIGN_IN_UNAVAILABLE',

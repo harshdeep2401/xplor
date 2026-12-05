@@ -15,6 +15,7 @@ import { z } from 'zod'
 import { env } from '../config/env'
 import { logger } from '../config/logger'
 import { aiBaseUrl, describeRoute, recordAiCall } from './aiActivity'
+import { aiFetch } from './aiTransport'
 
 // FASTAPI_WEBHOOK_URL is the *full* endpoint (e.g. http://127.0.0.1:8000/process-floor-plan),
 // so we call it as-is and do NOT append a path.
@@ -101,7 +102,7 @@ export const processFloorPlan = async ({
   }
 
   try {
-    response = await fetch(AI_SERVICE_ENDPOINT, {
+    response = await aiFetch(AI_SERVICE_ENDPOINT, {
       method: 'POST',
       headers: { Authorization: `Bearer ${secret}`, 'X-Request-Id': requestId },
       body: form,
@@ -165,7 +166,7 @@ export const getAiStatus = async () => {
     }
   }
   try {
-    const response = await fetch(`${aiBaseUrl(AI_SERVICE_ENDPOINT)}/status`, {
+    const response = await aiFetch(`${aiBaseUrl(AI_SERVICE_ENDPOINT)}/status`, {
       headers: { Authorization: `Bearer ${secret}` },
       signal: AbortSignal.timeout(5000),
     })

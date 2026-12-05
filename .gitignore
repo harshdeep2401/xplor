@@ -73,3 +73,6 @@ new_folder/
 client/perf/results/
 # Asset pipeline (server: npm run catalog:build): downloads and built models, not committed.
 server/catalog-work/
+
+# Tailscale binaries downloaded by the Render build (server/scripts/render-tailscale-install.sh)
+server/.tailscale/

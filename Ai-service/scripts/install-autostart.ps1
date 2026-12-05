@@ -16,8 +16,8 @@
   the service itself when it stops; the task is also restarted if it ends.
 
   Also needed once, outside this script (docs/guides/deploy-render.md section 1b):
-  - Tailscale's "Run unattended" (tray icon -> Settings/Preferences), so the
-    tailnet and Funnel stay up with no one logged in;
+  - Tailscale's "Run unattended" (tailscale set --unattended), so the tailnet
+    stays up with no one logged in;
   - in the BIOS/UEFI: "Restore on AC Power Loss" = Power On, so the PC starts
     when the power comes back.
 #>

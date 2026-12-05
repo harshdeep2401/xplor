@@ -1,7 +1,9 @@
 # Render Blueprint (P7): ONE web service serves the API and the built client
 # from one origin (CLIENT_DIR), so the session cookie stays SameSite=Lax and no
-# custom domain is needed. The AI service stays on the GPU PC behind Tailscale
-# Funnel (FASTAPI_WEBHOOK_URL). Step-by-step guide: docs/guides/deploy-render.md
+# custom domain is needed. The AI service stays on the GPU PC, reached PRIVATELY
+# through the tailnet: the start script joins it in userspace mode
+# (server/scripts/render-start.sh, TS_AUTHKEY) and the PC shares the service
+# with `tailscale serve` (never public). Guide: docs/guides/deploy-render.md
 #
 # Secrets are NOT in this file: every `sync: false` value is typed into the
 # Render dashboard when the Blueprint is created (Render asks for each one).
@@ -17,10 +19,11 @@ services:
     # NODE_ENV=production would make npm skip devDependencies, which the build
     # (vite, tsc) and the start command (tsx) need: --include=dev.
     buildCommand: >-
+      bash server/scripts/render-tailscale-install.sh &&
       cd shared/home && npm ci &&
       cd ../../server && npm ci --include=dev &&
       cd ../client && npm ci --include=dev && npm run build
-    startCommand: cd server && npm start
+    startCommand: bash server/scripts/render-start.sh
     healthCheckPath: /ready
     envVars:
       # --- Fixed settings ---
@@ -68,8 +71,12 @@ services:
         sync: false
       - key: RESEND_API_KEY
         sync: false
-      # https://<pc>.<tailnet>.ts.net/process-floor-plan
+      # https://<pc>.<tailnet>.ts.net/process-floor-plan (tailnet-only address)
       - key: FASTAPI_WEBHOOK_URL
+        sync: false
+      # Tailscale OAuth client secret (tskey-client-..., tag:xplor-render):
+      # lets the server join the tailnet to reach the AI PC.
+      - key: TS_AUTHKEY
         sync: false
       - key: FASTAPI_SECRET
         sync: false

@@ -151,7 +151,8 @@ by the user 2026-12-05: chain main → fallback → local built, off unless `LLM
 download, eval and tunnel route later; **P8 minimum done 2026-12-05. Now: P7 deployment**:
 live handoff **`docs/plans/continue-p7.md`**, user guide **`docs/guides/deploy-render.md`**; user's
 answers 2026-12-05: no domain, so ONE Render service serves API + built client (`CLIENT_DIR`, CSP in
-`services/webApp.ts`), AI service via Tailscale Funnel; all keys rotated 2026-12-05 (Firebase now the
+`services/webApp.ts`), AI service reached privately through the tailnet (Render joins it in userspace mode,
+`server/scripts/render-start.sh`; the PC uses `tailscale serve`; public Funnel failed from Render); all keys rotated 2026-12-05 (Firebase now the
 user's own project); P7.1 code done, not deployed yet). The Progress table in
 `docs/plans/foundations-plan.md` is the source of truth for F1–F9. Decisions from F1–F9:
 - Data: `AuditLog`, `SubscriptionPlan`, `UserSubscription`, `VrOutput` kept; `EditorSession` and
